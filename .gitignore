@@ -1,0 +1,22 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+.obsidian/workspace*.json
+
+# Temporary & Office lock files
+~$*
+*.tmp
+*.bak
+*.swp
+
+# Large local study materials (PDFs, videos, audio)
+materials/
+*.pdf
+*.mp4
+*.mkv
+*.mp3
+*.zip
+*.rar
