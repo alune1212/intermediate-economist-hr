@@ -1,0 +1,114 @@
+// 浏览器本地存储的学习状态（进度、复习打卡、错题、自测成绩、考试日期）
+import { reactive, watch } from 'vue'
+
+export type Status = 'todo' | 'learning' | 'done' | 'solid'
+
+export const STATUS_LABEL: Record<Status, string> = {
+  todo: '未开始',
+  learning: '学习中',
+  done: '一轮完成',
+  solid: '已巩固'
+}
+
+export const REVIEW_DAYS = [2, 7, 21]
+
+export interface ProgressRec {
+  status: Status
+  firstDate?: string // 首次开始学习的日期 YYYY-MM-DD
+  reviews: boolean[] // 与 REVIEW_DAYS 对应
+}
+
+export interface MistakeRec {
+  chapter: string
+  addedAt: string
+  wrong: number
+  streak: number // 在错题本中连续做对次数，≥2 自动移出
+}
+
+export interface QuizRec {
+  best: number
+  total: number
+  last: number
+  at: string
+}
+
+interface State {
+  progress: Record<string, ProgressRec>
+  mistakes: Record<string, MistakeRec>
+  quiz: Record<string, QuizRec>
+  examDate?: string
+}
+
+const KEY = 'ehr:v1'
+
+export const state = reactive<State>({ progress: {}, mistakes: {}, quiz: {} })
+
+let loaded = false
+
+export function today(): string {
+  const d = new Date()
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+
+export function addDays(date: string, n: number): string {
+  const d = new Date(date + 'T00:00:00')
+  d.setDate(d.getDate() + n)
+  const p = (x: number) => String(x).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+
+function apply(raw: string | null) {
+  let data: Partial<State> = {}
+  try {
+    data = raw ? JSON.parse(raw) : {}
+  } catch {
+    data = {}
+  }
+  state.progress = data.progress ?? {}
+  state.mistakes = data.mistakes ?? {}
+  state.quiz = data.quiz ?? {}
+  state.examDate = data.examDate
+}
+
+/** 只在客户端 onMounted 中调用 */
+export function loadState() {
+  if (loaded || typeof window === 'undefined') return
+  loaded = true
+  apply(localStorage.getItem(KEY))
+  watch(state, () => localStorage.setItem(KEY, JSON.stringify(state)), { deep: true })
+  window.addEventListener('storage', (e) => {
+    if (e.key === KEY) apply(e.newValue)
+  })
+}
+
+export function getProgress(id: string): ProgressRec {
+  return state.progress[id] ?? { status: 'todo', reviews: [false, false, false] }
+}
+
+export function setStatus(id: string, status: Status) {
+  const rec = { ...getProgress(id), status }
+  if (status !== 'todo' && !rec.firstDate) rec.firstDate = today()
+  state.progress[id] = rec
+}
+
+export function toggleReview(id: string, i: number) {
+  const rec = getProgress(id)
+  const reviews = [...rec.reviews]
+  reviews[i] = !reviews[i]
+  state.progress[id] = { ...rec, reviews, firstDate: rec.firstDate ?? today() }
+}
+
+export function exportState(): string {
+  return JSON.stringify({ app: 'intermediate-economist-hr', version: 1, exportedAt: new Date().toISOString(), ...state }, null, 2)
+}
+
+export function importState(text: string) {
+  const data = JSON.parse(text)
+  if (typeof data !== 'object' || !data) throw new Error('文件格式不正确')
+  apply(JSON.stringify(data))
+}
+
+export function resetState() {
+  apply('{}')
+}

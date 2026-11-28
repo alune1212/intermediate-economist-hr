@@ -1,0 +1,18 @@
+{
+  "name": "intermediate-economist-hr",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "中级经济师（人力资源管理）系统学习站",
+  "scripts": {
+    "dev": "vitepress dev",
+    "build": "vitepress build",
+    "preview": "vitepress preview",
+    "validate": "node scripts/validate.mjs",
+    "check": "npm run validate && npm run build"
+  },
+  "devDependencies": {
+    "vitepress": "^1.6.3",
+    "vue": "^3.5.13"
+  }
+}
