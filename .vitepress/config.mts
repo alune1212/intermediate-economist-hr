@@ -1,5 +1,6 @@
 import { defineConfig, type DefaultTheme } from 'vitepress'
 import { chapters, parts, subjects, chapterLink, type Subject } from './data/chapters'
+import { localSearchAssets } from './local-search-assets'
 
 function subjectSidebar(subject: Subject): DefaultTheme.SidebarItem[] {
   const s = subjects[subject]
@@ -70,6 +71,7 @@ export default defineConfig({
   srcExclude: ['README.md', 'templates/**', 'node_modules/**'],
   head: [['meta', { name: 'theme-color', content: '#0f766e' }]],
   markdown: { lineNumbers: false },
+  vite: { plugins: [localSearchAssets()] },
   themeConfig: {
     nav: [
       { text: '首页', link: '/' },
