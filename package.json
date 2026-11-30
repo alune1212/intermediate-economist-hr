@@ -4,15 +4,24 @@
   "private": true,
   "type": "module",
   "description": "中级经济师（人力资源管理）系统学习站",
+  "engines": {
+    "node": ">=22.18.0"
+  },
   "scripts": {
     "dev": "vitepress dev",
     "build": "vitepress build",
     "preview": "vitepress preview",
     "validate": "node scripts/validate.mjs",
-    "check": "npm run validate && npm run build"
+    "typecheck": "vue-tsc --noEmit",
+    "test": "node --test 'scripts/test-*.mjs'",
+    "verify:build": "node scripts/verify-build.mjs",
+    "check": "npm run validate && npm run typecheck && npm test && npm run build && npm run verify:build"
   },
   "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^6.0.3",
     "vitepress": "^1.6.3",
-    "vue": "^3.5.13"
+    "vue": "^3.5.13",
+    "vue-tsc": "^3.3.14"
   }
 }
