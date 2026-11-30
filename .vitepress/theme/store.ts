@@ -1,5 +1,5 @@
 // 浏览器本地存储的学习状态（进度、复习打卡、错题、自测成绩、考试日期、阅读与做题模式）
-import { reactive, watch } from 'vue'
+import { reactive, ref, watch } from 'vue'
 
 export type Status = 'todo' | 'learning' | 'done' | 'solid'
 export type ReadingMode = 'guided' | 'review'
@@ -53,10 +53,12 @@ export const state = reactive<State>({
   quizMode: 'instant'
 })
 
+/** 每次整份状态被加载、导入、重置或跨标签页同步时递增，供视图重建会话快照 */
+export const stateVersion = ref(0)
+
 let loaded = false
 
-export function today(): string {
-  const d = new Date()
+export function today(d = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }
@@ -81,6 +83,7 @@ function apply(raw: string | null) {
   state.examDate = data.examDate
   state.readingMode = data.readingMode === 'review' ? 'review' : 'guided'
   state.quizMode = data.quizMode === 'exam' ? 'exam' : 'instant'
+  stateVersion.value++
 }
 
 /** 只在客户端 onMounted 中调用 */

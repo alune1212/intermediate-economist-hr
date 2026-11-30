@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { loadState, exportState, importState, resetState } from '../store'
+import { exportState, importState, loadState, resetState } from '../store'
 
 const msg = ref('')
+const isError = ref(false)
+const fileInput = ref<HTMLInputElement | null>(null)
+
 onMounted(loadState)
 
 function doExport() {
@@ -12,37 +15,100 @@ function doExport() {
   a.download = `economist-progress-${new Date().toISOString().slice(0, 10)}.json`
   a.click()
   URL.revokeObjectURL(a.href)
-  msg.value = '已导出进度文件。'
+  isError.value = false
+  msg.value = '已导出本地学习进度 JSON 文件。'
+}
+
+function triggerImport() {
+  fileInput.value?.click()
 }
 
 async function doImport(e: Event) {
-  const file = (e.target as HTMLInputElement).files?.[0]
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
   if (!file) return
   try {
     importState(await file.text())
-    msg.value = '导入成功。'
+    isError.value = false
+    msg.value = '导入成功，章节进度、复习记录、自测成绩、错题本与目标日期已同步。'
   } catch (err) {
+    isError.value = true
     msg.value = '导入失败：' + (err as Error).message
+  } finally {
+    input.value = ''
   }
 }
 
 function doReset() {
   if (confirm('确定清空全部学习进度、错题和自测记录吗？此操作不可恢复。')) {
     resetState()
-    msg.value = '已清空。'
+    isError.value = false
+    msg.value = '已清空本地学习进度与错题记录。'
   }
 }
 </script>
 
 <template>
-  <div class="ehr-card ehr-io">
-    <strong>进度备份</strong>
-    <span class="ehr-muted">进度只保存在当前浏览器里，建议定期导出备份。</span>
-    <div class="ehr-quiz-actions">
-      <button class="ehr-btn" @click="doExport">导出 JSON</button>
-      <label class="ehr-btn">导入 JSON<input type="file" accept="application/json" hidden @change="doImport" /></label>
-      <button class="ehr-btn danger" @click="doReset">清空</button>
-      <span class="ehr-muted">{{ msg }}</span>
+  <section class="ehr-card ehr-io" aria-label="本地学习进度备份与恢复">
+    <div class="ehr-io-head">
+      <strong>本地进度备份与恢复</strong>
+      <span class="ehr-muted">学习记录保存在当前浏览器（ehr:v1），换设备或清理缓存前可导出 JSON 备份。</span>
     </div>
-  </div>
+
+    <div class="ehr-quiz-actions">
+      <button type="button" class="ehr-btn-outline ehr-btn-compact" @click="doExport">
+        导出 JSON
+      </button>
+      <button type="button" class="ehr-btn-outline ehr-btn-compact" @click="triggerImport">
+        导入 JSON
+      </button>
+      <input
+        ref="fileInput"
+        type="file"
+        accept="application/json,.json"
+        class="ehr-sr-only"
+        tabindex="-1"
+        aria-hidden="true"
+        @change="doImport"
+      />
+      <button type="button" class="ehr-btn danger ehr-btn-compact" @click="doReset">
+        清空本地数据
+      </button>
+    </div>
+
+    <p v-if="msg" class="ehr-io-msg" :class="{ error: isError }" role="status" aria-live="polite">
+      {{ msg }}
+    </p>
+  </section>
 </template>
+
+<style scoped>
+.ehr-io {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ehr-s-3);
+}
+
+.ehr-io-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--ehr-s-2) var(--ehr-s-3);
+}
+
+.ehr-io-head strong {
+  font-size: 16px;
+  color: var(--ehr-ink);
+}
+
+.ehr-io-msg {
+  margin: 0 !important;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ehr-ok);
+}
+
+.ehr-io-msg.error {
+  color: var(--ehr-bad);
+}
+</style>

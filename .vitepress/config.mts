@@ -68,18 +68,106 @@ export default defineConfig({
   base: '/intermediate-economist-hr/',
   cleanUrls: true,
   lastUpdated: true,
-  srcExclude: ['README.md', 'templates/**', 'node_modules/**', 'openspec/**'],
-  head: [['meta', { name: 'theme-color', content: '#0f766e' }]],
-  markdown: { lineNumbers: false },
+  srcExclude: [
+    'README.md',
+    'templates/**',
+    'node_modules/**',
+    'openspec/**',
+    'design-demos/**',
+    'refs/**',
+    'design-spec.md',
+    'direction-approved.md',
+    'directions.md',
+    'polish-log.md'
+  ],
+  head: [
+    ['meta', { name: 'color-scheme', content: 'light dark' }],
+    ['meta', { name: 'theme-color', content: '#1E4EC7', 'data-ehr-theme-color': 'true' }],
+    ['link', { rel: 'preconnect', href: 'https://fonts.googleapis.com' }],
+    ['link', { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' }],
+    [
+      'link',
+      {
+        rel: 'stylesheet',
+        href: 'https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap'
+      }
+    ]
+  ],
+  markdown: {
+    lineNumbers: false,
+    config(md) {
+      // 由滚动外层管理焦点，内表沿用 Markdown 的原生属性渲染。
+      md.renderer.rules.table_open = (tokens, idx, options, _env, renderer) =>
+        renderer.renderToken(tokens, idx, options)
+
+      // 完成 Markdown 属性解析后再包装数据表。
+      md.core.ruler.push('ehr_table_wrap', (state) => {
+        const out: typeof state.tokens = []
+        let lastHeading = ''
+        let inThead = false
+        const labelCounts = new Map<string, number>()
+
+        for (let i = 0; i < state.tokens.length; i++) {
+          const tok = state.tokens[i]
+
+          if (tok.type === 'heading_open') {
+            const next = state.tokens[i + 1]
+            if (next && next.type === 'inline') {
+              const text = (next.children ?? [])
+                .filter((c) => c.type === 'text' || c.type === 'code_inline')
+                .map((c) => c.content)
+                .join('')
+                .replace(/\s+/g, ' ')
+                .trim()
+              if (text) lastHeading = text
+            }
+          }
+
+          if (tok.type === 'thead_open') inThead = true
+          else if (tok.type === 'thead_close') inThead = false
+          else if (inThead && tok.type === 'th_open' && tok.attrGet('scope') === null) {
+            tok.attrSet('scope', 'col')
+          }
+
+          if (tok.type === 'table_open') {
+            const baseLabel = lastHeading ? `${lastHeading}数据表` : '数据对照表'
+            const seen = (labelCounts.get(baseLabel) ?? 0) + 1
+            labelCounts.set(baseLabel, seen)
+            const ariaLabel = seen > 1 ? `${baseLabel}（${seen}）` : baseLabel
+
+            const wrapOpen = new state.Token('ehr_table_wrap_open', 'div', 1)
+            wrapOpen.attrSet('class', 'ehr-table-wrap')
+            wrapOpen.attrSet('role', 'region')
+            wrapOpen.attrSet('aria-label', ariaLabel)
+            out.push(wrapOpen)
+            out.push(tok)
+            continue
+          }
+
+          if (tok.type === 'table_close') {
+            out.push(tok)
+            const wrapClose = new state.Token('ehr_table_wrap_close', 'div', -1)
+            out.push(wrapClose)
+            continue
+          }
+
+          out.push(tok)
+        }
+
+        state.tokens = out
+      })
+    }
+  },
   vite: { plugins: [localSearchAssets()] },
   themeConfig: {
+    siteTitle: '中级经济师 人力资源',
     nav: [
-      { text: '首页', link: '/' },
-      { text: '经济基础', link: '/01-economics-basics/', activeMatch: '^/01-economics-basics/' },
-      { text: '人力实务', link: '/02-hr-management/', activeMatch: '^/02-hr-management/' },
+      { text: '今日学习', link: '/' },
+      { component: 'SubjectNavLink', props: { subject: 'hr' } },
+      { component: 'SubjectNavLink', props: { subject: 'econ' } },
       { text: '速查', link: '/04-cheat-sheets/', activeMatch: '^/04-cheat-sheets/' },
-      { text: '错题本', link: '/03-practice/mistakes/' },
-      { text: '学习计划', link: '/docs/study-plan' }
+      { text: '错题本', link: '/03-practice/mistakes/', activeMatch: '^/03-practice/' },
+      { text: '学习计划', link: '/docs/study-plan', activeMatch: '^/docs/' }
     ],
     sidebar: {
       '/01-economics-basics/': subjectSidebar('econ'),
@@ -90,7 +178,6 @@ export default defineConfig({
       '/05-logs/': toolsSidebar
     },
     outline: { level: [2, 3], label: '本页目录' },
-    socialLinks: [{ icon: 'github', link: 'https://github.com/alune1212/intermediate-economist-hr' }],
     search: {
       provider: 'local',
       options: {

@@ -1,0 +1,1957 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>中级经济师 人力资源学习站 — 方向一：精装活页书房</title>
+<!--
+方向卡摘要（方向一 · 精装活页书房）：
+- 逻辑与来源：最佳设计师 · 吕敬人书籍设计思维（版心呼吸、书脊书目、旁注系统）
+- 色彩推导：从「2026 精装法商教材 + 蓝黑墨水 + 铅笔荧光批注」采样并压低 chroma：
+  纸面底 oklch(0.972 0.008 85) (#F8F6F1)，内页纸白 #FDFCF9，墨靛主字 #1B2330，
+  法典蓝靛主色 #2B518A，复习琥珀 #B07718，松绿已掌握 #246A52，砖朱错题警示 #B33A2B。
+- 字体配对：Source Serif 4 + Noto Serif SC（章题与书眉）× IBM Plex Sans + Noto Sans SC（长文正文与控件）。
+- 主角素材：首屏「两卷 56 根可交互实体书脊进度图谱」（数据即图像，高度反映考频，色彩反映掌握度）。
+- form 来自内容的哪里：考证本质是把两本厚教材读薄、在页边反复批注复习，因此界面就是摊开在书桌上、插好今日书签的精装活页书。
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --paper: #F8F6F1;
+    --paper-bright: #FDFCF9;
+    --paper-soft: #F0ECE2;
+    --paper-hover: #EAE4D7;
+    --ink: #1B2330;
+    --ink-2: #4B5563;
+    --ink-3: #6C7480;
+    --rule: #DDD6C8;
+    --rule-strong: #C5BCAE;
+    --indigo: #2B518A;
+    --indigo-deep: #1E3B68;
+    --indigo-soft: #E8EFF8;
+    --indigo-mid: #7A9BC8;
+    --amber: #A66E14;
+    --amber-bg: #FBF2DD;
+    --amber-mark: #F3DF9E;
+    --pine: #22664F;
+    --pine-bg: #E5F2EC;
+    --crimson: #B03A2E;
+    --crimson-bg: #FBECEB;
+    --font-serif: "Source Serif 4", "Noto Serif SC", "Songti SC", "STSong", serif;
+    --font-sans: "IBM Plex Sans", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif;
+    --radius: 6px;
+    font-synthesis: none;
+    line-break: strict;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.75;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-serif);
+    font-weight: 600;
+    margin: 0;
+    color: var(--ink);
+    text-wrap: balance;
+  }
+  p { margin: 0 0 1em; text-wrap: pretty; }
+  button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+  a { color: var(--indigo); text-decoration: none; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* 顶部极简书眉栏 */
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: rgba(248, 246, 241, 0.94);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--rule);
+  }
+  .header-inner {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 0 32px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+  }
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    text-align: left;
+    padding: 6px 0;
+  }
+  .brand-title {
+    font-family: var(--font-serif);
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--ink);
+  }
+  .brand-edition {
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+  .main-nav {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .nav-btn {
+    position: relative;
+    padding: 8px 16px;
+    min-height: 40px;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--ink-2);
+    border-radius: var(--radius);
+    transition: color 0.18s, background 0.18s;
+  }
+  .nav-btn:hover { color: var(--ink); background: var(--paper-soft); }
+  .nav-btn[aria-current="page"] {
+    color: var(--indigo);
+    font-weight: 600;
+  }
+  .nav-btn[aria-current="page"]::after {
+    content: "";
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: -10px;
+    height: 2px;
+    background: var(--indigo);
+  }
+  .header-meta {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 14px;
+    color: var(--ink-2);
+  }
+  .exam-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    min-height: 36px;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    background: var(--paper-bright);
+    font-size: 13px;
+    color: var(--ink);
+    transition: border-color 0.18s;
+  }
+  .exam-chip:hover { border-color: var(--indigo); }
+  .exam-chip strong { color: var(--indigo); font-weight: 600; }
+
+  /* 页面主容器 */
+  .container {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 36px 32px 84px;
+  }
+  .view-panel[hidden] { display: none; }
+
+  /* ================= 视图一：今日书房首页 ================= */
+  .desk-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.02fr) minmax(0, 1.18fr);
+    gap: 44px;
+    align-items: start;
+    padding-bottom: 44px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .desk-hero > *, .lower-desk > * { min-width: 0; }
+
+  /* 左侧：今日功课主签 + 复习清单 */
+  .desk-date-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 14px;
+    color: var(--ink-2);
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--rule);
+    margin-bottom: 24px;
+  }
+  .desk-greeting {
+    font-size: clamp(28px, 2.6vw, 36px);
+    line-height: 1.3;
+    margin-bottom: 10px;
+  }
+  .desk-sub {
+    font-size: 15px;
+    color: var(--ink-2);
+    margin-bottom: 26px;
+  }
+
+  /* 续读主书签（无左彩条，采用精装纸卡 + 顶书脊线） */
+  .resume-folio {
+    background: var(--paper-bright);
+    border: 1px solid var(--rule);
+    border-top: 3px solid var(--indigo);
+    border-radius: var(--radius);
+    padding: 24px 26px;
+    box-shadow: 0 2px 12px rgba(27, 35, 48, 0.04);
+    margin-bottom: 28px;
+  }
+  .folio-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 13px;
+    color: var(--ink-2);
+    margin-bottom: 10px;
+  }
+  .folio-subject {
+    color: var(--indigo);
+    font-weight: 600;
+  }
+  .folio-title {
+    font-size: 22px;
+    line-height: 1.35;
+    margin-bottom: 10px;
+  }
+  .folio-excerpt {
+    font-size: 14px;
+    color: var(--ink-2);
+    line-height: 1.7;
+    margin-bottom: 20px;
+  }
+  .folio-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 11px 22px;
+    min-height: 44px;
+    background: var(--indigo);
+    color: #FFFFFF;
+    font-size: 15px;
+    font-weight: 500;
+    border-radius: 5px;
+    transition: background 0.18s, transform 0.12s;
+  }
+  .btn-primary:hover { background: var(--indigo-deep); }
+  .btn-primary:active { transform: translateY(1px); }
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 18px;
+    min-height: 44px;
+    border: 1px solid var(--rule-strong);
+    background: var(--paper-bright);
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 500;
+    border-radius: 5px;
+    transition: border-color 0.18s, background 0.18s;
+  }
+  .btn-secondary:hover { border-color: var(--indigo); background: var(--indigo-soft); color: var(--indigo); }
+
+  /* 今日待复习签条 */
+  .review-block-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .review-block-head h2 {
+    font-size: 18px;
+  }
+  .review-block-head span {
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+  .review-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--rule);
+  }
+  .review-item {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 14px;
+    padding: 13px 6px;
+    border-bottom: 1px solid var(--rule);
+    transition: background 0.15s;
+  }
+  .review-item:hover { background: rgba(232, 239, 248, 0.38); }
+  .review-check {
+    width: 22px;
+    height: 22px;
+    border: 1.5px solid var(--rule-strong);
+    border-radius: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--paper-bright);
+    flex-shrink: 0;
+    transition: all 0.15s;
+  }
+  .review-check.done {
+    background: var(--pine);
+    border-color: var(--pine);
+    color: #fff;
+  }
+  .review-title-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    text-align: left;
+  }
+  .review-name {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .review-item.checked .review-name {
+    text-decoration: line-through;
+    color: var(--ink-3);
+  }
+  .review-sub {
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+  .review-cycle {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 4px;
+    background: var(--amber-bg);
+    color: var(--amber);
+    white-space: nowrap;
+  }
+  .review-item.checked .review-cycle {
+    background: var(--pine-bg);
+    color: var(--pine);
+  }
+
+  /* 右侧主角：两卷 56 章实体书脊图谱 */
+  .shelf-stage {
+    background: var(--paper-bright);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    padding: 26px 28px 24px;
+    box-shadow: 0 2px 14px rgba(27, 35, 48, 0.04);
+  }
+  .shelf-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .shelf-top h2 { font-size: 19px; }
+  .shelf-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: 12px;
+    color: var(--ink-2);
+  }
+  .legend-dot {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .legend-dot i {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+
+  .volume-shelf {
+    margin-bottom: 22px;
+  }
+  .volume-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .volume-name {
+    font-family: var(--font-serif);
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .volume-stat {
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .spine-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    height: 108px;
+    padding: 12px 10px 0;
+    background: linear-gradient(180deg, rgba(240, 236, 226, 0.35) 0%, rgba(240, 236, 226, 0.65) 100%);
+    border-bottom: 3px solid #BFB5A3;
+    border-radius: 4px 4px 0 0;
+  }
+  .spine-row.econ {
+    height: 98px;
+    gap: 3px;
+  }
+  .spine {
+    flex: 1;
+    min-width: 0;
+    border-radius: 2px 2px 0 0;
+    position: relative;
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+    border: 1px solid rgba(27, 35, 48, 0.12);
+    border-bottom: none;
+    padding: 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 5px;
+    font-size: 10px;
+    font-weight: 600;
+  }
+  .spine.part-gap { margin-right: 7px; }
+  .spine.econ-spine.part-gap { margin-right: 5px; }
+  .spine:hover, .spine.active {
+    transform: translateY(-6px);
+    box-shadow: 0 6px 12px rgba(27, 35, 48, 0.14);
+    z-index: 3;
+  }
+  .spine.status-todo {
+    background: #F4F1EA;
+    color: var(--ink-3);
+    border-color: #CFC7B8;
+  }
+  .spine.status-learning {
+    background: #E8C96D;
+    color: #3E2A06;
+    border-color: #C29932;
+  }
+  .spine.status-done {
+    background: #6D8EBC;
+    color: #FFFFFF;
+    border-color: #5073A5;
+  }
+  .spine.status-solid {
+    background: #2B518A;
+    color: #FFFFFF;
+    border-color: #1D3A66;
+  }
+  .spine.econ-spine span { display: none; }
+  .spine-part-bar {
+    display: flex;
+    gap: 6px;
+    margin-top: 7px;
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+  .spine-part-bar span { text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .shelf-summary-strip {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--rule);
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+  .shelf-metric strong {
+    display: block;
+    font-family: var(--font-serif);
+    font-size: 20px;
+    color: var(--ink);
+    line-height: 1.25;
+  }
+  .shelf-metric span {
+    font-size: 12.5px;
+    color: var(--ink-3);
+  }
+
+  /* 书脊悬停检视签 */
+  .spine-inspector {
+    margin-top: 16px;
+    padding: 14px 16px;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 74px;
+  }
+  .inspector-main h3 {
+    font-family: var(--font-sans);
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 3px;
+  }
+  .inspector-main p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .inspector-action {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--indigo);
+    white-space: nowrap;
+    padding: 8px 12px;
+    border: 1px solid var(--indigo);
+    border-radius: 4px;
+    min-height: 36px;
+  }
+  .inspector-action:hover { background: var(--indigo); color: #fff; }
+
+  /* 第二屏：五阶段备考书签带 + 案头速查折页 */
+  .lower-desk {
+    padding-top: 42px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 44px;
+    align-items: start;
+  }
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 18px;
+  }
+  .section-head h2 { font-size: 20px; }
+  .section-head span { font-size: 13px; color: var(--ink-3); }
+
+  .phase-timeline {
+    border-top: 1px solid var(--rule);
+  }
+  .phase-row {
+    display: grid;
+    grid-template-columns: 112px 1fr auto;
+    gap: 16px;
+    padding: 15px 10px;
+    border-bottom: 1px solid var(--rule);
+    align-items: baseline;
+  }
+  .phase-row.current {
+    background: var(--paper-bright);
+    border-bottom-color: var(--indigo);
+  }
+  .phase-period {
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+  .phase-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 3px;
+  }
+  .phase-desc {
+    font-size: 13px;
+    color: var(--ink-2);
+    margin: 0;
+  }
+  .phase-badge {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: var(--indigo-soft);
+    color: var(--indigo);
+    white-space: nowrap;
+  }
+
+  /* 案头速查折页 */
+  .index-folio {
+    background: var(--paper-bright);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    padding: 22px 24px;
+  }
+  .index-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .index-list li {
+    border-bottom: 1px solid var(--rule);
+  }
+  .index-list li:last-child { border-bottom: none; }
+  .index-row-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 13px 8px;
+    text-align: left;
+    border-radius: 5px;
+    transition: background 0.15s;
+  }
+  .index-row-btn:hover { background: var(--paper); }
+  .index-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+    display: block;
+  }
+  .index-note {
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .index-count {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--indigo);
+    white-space: nowrap;
+  }
+  .index-count.alert { color: var(--crimson); }
+  .demo-footnote {
+    margin-top: 28px;
+    padding-top: 16px;
+    border-top: 1px solid var(--rule);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+
+  /* ================= 视图二：双卷书目（课程目录） ================= */
+  .catalog-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--rule);
+    margin-bottom: 28px;
+  }
+  .subject-tabs {
+    display: inline-flex;
+    gap: 4px;
+    border-bottom: 1px solid transparent;
+  }
+  .tab-btn {
+    position: relative;
+    padding: 10px 18px;
+    min-height: 44px;
+    font-family: var(--font-serif);
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  .tab-btn[aria-selected="true"] {
+    color: var(--indigo);
+  }
+  .tab-btn[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 0;
+    border-bottom: 2.5px solid var(--indigo);
+  }
+  .filter-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .filter-pill {
+    padding: 6px 14px;
+    min-height: 36px;
+    font-size: 13px;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    background: var(--paper-bright);
+    color: var(--ink-2);
+  }
+  .filter-pill.active {
+    background: var(--ink);
+    color: #fff;
+    border-color: var(--ink);
+  }
+
+  .part-section {
+    margin-bottom: 34px;
+  }
+  .part-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding-bottom: 10px;
+    border-bottom: 1.5px solid var(--ink);
+    margin-bottom: 4px;
+  }
+  .part-heading h3 { font-size: 18px; }
+  .part-heading span { font-size: 13px; color: var(--ink-2); }
+  .toc-row {
+    display: grid;
+    grid-template-columns: 62px minmax(0, 1.4fr) 110px 96px 104px;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 10px;
+    border-bottom: 1px solid var(--rule);
+    transition: background 0.14s;
+  }
+  .toc-row:hover { background: var(--paper-bright); }
+  .toc-no {
+    font-family: var(--font-serif);
+    font-size: 14px;
+    color: var(--ink-3);
+  }
+  .toc-main button {
+    text-align: left;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--ink);
+    padding: 0;
+  }
+  .toc-main button:hover { color: var(--indigo); text-decoration: underline; text-underline-offset: 4px; }
+  .toc-change {
+    display: block;
+    font-size: 13px;
+    color: var(--ink-2);
+    margin-top: 3px;
+  }
+  .toc-change-tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--amber);
+    background: var(--amber-bg);
+    padding: 1px 6px;
+    border-radius: 3px;
+    margin-right: 6px;
+  }
+  .freq-dots {
+    display: inline-flex;
+    gap: 3px;
+    align-items: center;
+  }
+  .freq-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--rule);
+  }
+  .freq-dot.on { background: var(--indigo); }
+  .status-pill {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 3px 10px;
+    border-radius: 4px;
+    text-align: center;
+  }
+  .status-pill.todo { background: var(--paper-soft); color: var(--ink-2); }
+  .status-pill.learning { background: var(--amber-bg); color: var(--amber); }
+  .status-pill.done { background: var(--indigo-soft); color: var(--indigo); }
+  .status-pill.solid { background: var(--pine-bg); color: var(--pine); }
+  .toc-score {
+    text-align: right;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+
+  /* ================= 视图三：活页精读与自测（版心 + 右侧旁注栏） ================= */
+  .lesson-topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--rule);
+    margin-bottom: 32px;
+  }
+  .breadcrumb-back {
+    font-size: 14px;
+    color: var(--ink-2);
+    padding: 6px 0;
+  }
+  .breadcrumb-back:hover { color: var(--indigo); }
+  .mode-tabs {
+    display: inline-flex;
+    border: 1px solid var(--rule);
+    border-radius: 5px;
+    background: var(--paper-soft);
+    padding: 3px;
+  }
+  .mode-tab {
+    position: relative;
+    padding: 7px 18px;
+    min-height: 38px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--ink-2);
+    border-radius: 4px;
+  }
+  .mode-tab[aria-selected="true"] {
+    background: var(--paper-bright);
+    color: var(--indigo);
+    font-weight: 600;
+  }
+  .mode-tab[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 2px;
+    border-bottom: 2px solid var(--indigo);
+  }
+
+  /* 学习状态打卡条 */
+  .progress-ribbon {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 20px;
+    background: var(--paper-bright);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    margin-bottom: 34px;
+  }
+  .seg-group {
+    display: inline-flex;
+    border: 1px solid var(--rule-strong);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .seg-btn {
+    padding: 6px 14px;
+    min-height: 36px;
+    font-size: 13px;
+    color: var(--ink-2);
+    border-right: 1px solid var(--rule);
+    background: var(--paper-bright);
+  }
+  .seg-btn:last-child { border-right: none; }
+  .seg-btn.active { background: var(--indigo); color: #fff; font-weight: 500; }
+  .review-checks {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .review-checks label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    min-height: 34px;
+  }
+  .review-checks input { accent-color: var(--indigo); width: 16px; height: 16px; }
+
+  /* 吕敬人式：宽版心 + 右侧独立旁注栏 */
+  .book-spread {
+    display: grid;
+    grid-template-columns: minmax(0, 680px) minmax(240px, 300px);
+    gap: 52px;
+    align-items: start;
+    justify-content: space-between;
+  }
+  .book-body h1 {
+    font-size: clamp(28px, 2.8vw, 34px);
+    line-height: 1.3;
+    margin-bottom: 12px;
+  }
+  .chapter-lead {
+    font-size: 15.5px;
+    color: var(--ink-2);
+    line-height: 1.85;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--rule);
+    margin-bottom: 30px;
+  }
+  .book-body h2 {
+    font-size: 21px;
+    margin: 34px 0 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .book-body h3 {
+    font-family: var(--font-sans);
+    font-size: 17px;
+    font-weight: 600;
+    margin: 24px 0 10px;
+    color: var(--indigo-deep);
+  }
+  .book-body p, .book-body li {
+    font-size: 16.5px;
+    line-height: 1.88;
+    color: var(--ink);
+  }
+  .book-body ul, .book-body ol {
+    padding-left: 1.35em;
+    margin: 0 0 18px;
+  }
+  .book-body li { margin-bottom: 8px; }
+  .hl {
+    background: linear-gradient(transparent 58%, var(--amber-mark) 58%);
+    padding: 0 2px;
+    font-weight: 500;
+  }
+
+  .book-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 18px 0 24px;
+    font-size: 14.5px;
+    background: var(--paper-bright);
+    border-top: 2px solid var(--ink);
+    border-bottom: 1.5px solid var(--ink);
+  }
+  .book-table th, .book-table td {
+    padding: 11px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+  }
+  .book-table th {
+    font-weight: 600;
+    background: var(--paper-soft);
+    color: var(--ink);
+  }
+
+  /* 右侧旁注栏 */
+  .margin-column {
+    position: sticky;
+    top: 84px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .margin-note {
+    padding: 16px 18px;
+    border-top: 1.5px solid var(--rule-strong);
+    background: var(--paper-bright);
+    font-size: 13.5px;
+    line-height: 1.7;
+    color: var(--ink-2);
+  }
+  .margin-note.new2026 {
+    border-top-color: var(--amber);
+    background: #FCF9F0;
+  }
+  .margin-note.tip {
+    border-top-color: var(--indigo);
+  }
+  .margin-label {
+    font-family: var(--font-serif);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+    margin-bottom: 6px;
+    display: block;
+  }
+  .margin-note.new2026 .margin-label { color: var(--amber); }
+  .margin-note.tip .margin-label { color: var(--indigo); }
+
+  /* 练习卷样式 */
+  .quiz-paper {
+    max-width: 780px;
+  }
+  .quiz-summary-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 20px;
+    background: var(--paper-bright);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    margin-bottom: 26px;
+    font-size: 14px;
+  }
+  .quiz-score-big {
+    font-family: var(--font-serif);
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--indigo);
+  }
+  .q-block {
+    padding: 24px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .q-stem {
+    font-size: 16.5px;
+    line-height: 1.75;
+    margin-bottom: 14px;
+    font-weight: 500;
+  }
+  .q-num {
+    font-family: var(--font-serif);
+    font-weight: 700;
+    color: var(--indigo);
+    margin-right: 8px;
+  }
+  .q-opts {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .q-opt {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    width: 100%;
+    text-align: left;
+    padding: 12px 16px;
+    min-height: 46px;
+    border: 1px solid var(--rule);
+    border-radius: 5px;
+    background: var(--paper-bright);
+    font-size: 15px;
+    line-height: 1.6;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .q-opt:hover { border-color: var(--indigo); }
+  .q-opt.selected { border-color: var(--indigo); background: var(--indigo-soft); }
+  .q-opt.right { border-color: var(--pine); background: var(--pine-bg); }
+  .q-opt.wrong { border-color: var(--crimson); background: var(--crimson-bg); }
+  .q-letter {
+    font-weight: 700;
+    color: var(--ink-2);
+    flex-shrink: 0;
+    width: 20px;
+  }
+  .q-explain {
+    margin-top: 14px;
+    padding: 14px 16px;
+    border-radius: 5px;
+    font-size: 14px;
+    line-height: 1.75;
+    background: var(--crimson-bg);
+    color: var(--ink);
+  }
+  .q-explain.ok { background: var(--pine-bg); }
+  .quiz-footer {
+    margin-top: 26px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  /* 速查抽屉弹窗 */
+  .sheet-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(27, 35, 48, 0.36);
+    display: flex;
+    justify-content: flex-end;
+  }
+  .sheet-modal[hidden] { display: none; }
+  .sheet-drawer {
+    width: min(560px, 100%);
+    height: 100%;
+    background: var(--paper-bright);
+    border-left: 1px solid var(--rule);
+    padding: 28px 30px;
+    overflow-y: auto;
+    box-shadow: -12px 0 36px rgba(27, 35, 48, 0.12);
+  }
+  .sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--rule);
+    margin-bottom: 20px;
+  }
+
+  /* 响应式适配（390px 移动端） */
+  @media (max-width: 960px) {
+    .desk-hero, .lower-desk, .book-spread {
+      grid-template-columns: 1fr;
+      gap: 28px;
+    }
+    .margin-column { position: static; }
+  }
+  @media (max-width: 680px) {
+    .header-inner { padding: 0 16px; height: auto; flex-wrap: wrap; padding-top: 10px; padding-bottom: 10px; gap: 10px; }
+    .brand-edition { display: none; }
+    .main-nav { width: 100%; overflow-x: auto; padding-bottom: 2px; }
+    .nav-btn { padding: 6px 12px; font-size: 14px; white-space: nowrap; }
+    .nav-btn[aria-current="page"]::after { bottom: 0; }
+    .header-meta { display: none; }
+    .container { padding: 20px 16px 64px; }
+    .desk-date-line { flex-wrap: wrap; gap: 6px; font-size: 13px; }
+    .review-block-head { flex-wrap: wrap; gap: 4px; }
+    .spine-row { height: 78px; padding: 8px 6px 0; gap: 2px; }
+    .spine-row.econ { gap: 1.5px; }
+    .spine.part-gap { margin-right: 4px; }
+    .spine.econ-spine.part-gap { margin-right: 3px; }
+    .spine span { display: none; }
+    .shelf-summary-strip { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .toc-row { grid-template-columns: 44px 1fr auto; gap: 10px; }
+    .toc-row .freq-dots, .toc-row .toc-score { display: none; }
+    .phase-row { grid-template-columns: 1fr; gap: 6px; }
+    .shelf-stage, .resume-folio { padding: 18px; }
+    .spine-inspector { flex-direction: column; align-items: flex-start; }
+  }
+</style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <button type="button" class="brand" data-go="home">
+        <span class="brand-title">中级经济师 人力资源</span>
+        <span class="brand-edition">2026 版精讲活页</span>
+      </button>
+      <nav class="main-nav" aria-label="主导航">
+        <button type="button" class="nav-btn" data-go="home" aria-current="page">今日书房</button>
+        <button type="button" class="nav-btn" data-go="catalog">双卷书目</button>
+        <button type="button" class="nav-btn" data-go="lesson">章节课堂</button>
+      </nav>
+      <div class="header-meta">
+        <button type="button" class="exam-chip num" id="examChipBtn" title="点击调整考试日期">
+          <span>距考</span>
+          <strong id="headerDays">705</strong>
+          <span>天</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ==================== 视图 1：今日书房 ==================== -->
+    <section id="view-home" class="view-panel">
+      <div class="desk-hero">
+        <!-- 左栏：今日功课与复习 -->
+        <div>
+          <div class="desk-date-line">
+            <span id="todayLabel">阶段一 一轮精读（2026.12 至 2027.06）</span>
+            <span class="num">2028-11-04 开考</span>
+          </div>
+          <h1 class="desk-greeting">摊开今日那一页</h1>
+          <p class="desk-sub">先把到期的 3 项间隔复习勾完，再接着读劳动合同法条与特殊用工。</p>
+
+          <article class="resume-folio">
+            <div class="folio-meta">
+              <span class="folio-subject">当前在读 人力实务 第一部分</span>
+              <span class="num">考频五星 / 4 节</span>
+            </div>
+            <h2 class="folio-title">第 1 章 劳动合同管理与特殊用工</h2>
+            <p class="folio-excerpt">核心难点：解除与终止情形辨析、高薪经济补偿双封顶、2026 新增最高法司法解释（二）「不能继续履行」认定与工伤伤残终止衔接。</p>
+            <div class="folio-actions">
+              <button type="button" class="btn-primary" data-go="lesson" data-tab="read">继续精读本章</button>
+              <button type="button" class="btn-secondary" data-go="lesson" data-tab="quiz">直接做本章 5 题自测</button>
+            </div>
+          </article>
+
+          <div class="review-block-head">
+            <h2>今日待复习</h2>
+            <span id="reviewSummary" class="num">剩余 3 项到期（D+2 / D+7 / D+21）</span>
+          </div>
+          <ul class="review-list" id="reviewList"></ul>
+        </div>
+
+        <!-- 右栏主角：两卷 56 章实体书脊图谱 -->
+        <aside class="shelf-stage" aria-label="两科 56 章书脊进度图谱">
+          <div class="shelf-top">
+            <h2>两卷 56 章进度书脊</h2>
+            <div class="shelf-legend">
+              <span class="legend-dot"><i style="background:#2B518A"></i>已巩固</span>
+              <span class="legend-dot"><i style="background:#6D8EBC"></i>一轮完成</span>
+              <span class="legend-dot"><i style="background:#E8C96D"></i>学习中</span>
+              <span class="legend-dot"><i style="background:#F4F1EA;border:1px solid #CFC7B8"></i>未开始</span>
+            </div>
+          </div>
+
+          <div class="volume-shelf">
+            <div class="volume-head">
+              <span class="volume-name">卷一 《人力资源管理专业知识和实务》</span>
+              <span class="volume-stat num" id="hrShelfStat">3 / 19 章已完成</span>
+            </div>
+            <div class="spine-row" id="hrSpines" role="list"></div>
+            <div class="spine-part-bar">
+              <span style="flex:6">政策法规 1–6</span>
+              <span style="flex:6">专业理论 7–12</span>
+              <span style="flex:7">人力实务 13–19</span>
+            </div>
+          </div>
+
+          <div class="volume-shelf" style="margin-bottom:0;">
+            <div class="volume-head">
+              <span class="volume-name">卷二 《经济基础知识》</span>
+              <span class="volume-stat num" id="econShelfStat">3 / 37 章已完成</span>
+            </div>
+            <div class="spine-row econ" id="econSpines" role="list"></div>
+            <div class="spine-part-bar">
+              <span style="flex:10">经济学</span>
+              <span style="flex:7">财政</span>
+              <span style="flex:5">金融</span>
+              <span style="flex:5">统计</span>
+              <span style="flex:5">会计</span>
+              <span style="flex:5">法律</span>
+            </div>
+          </div>
+
+          <div class="spine-inspector" id="spineInspector">
+            <div class="inspector-main">
+              <h3 id="inspTitle">人力实务 第 1 章 劳动合同管理与特殊用工</h3>
+              <p id="inspDesc">悬停或点选上方任意一根书脊，查看 2026 版变动要点与当前掌握度。</p>
+            </div>
+            <button type="button" class="inspector-action" id="inspAction">打开讲义</button>
+          </div>
+
+          <div class="shelf-summary-strip num">
+            <div class="shelf-metric">
+              <strong id="shelfTotalDone">6 / 56</strong>
+              <span>两科已完成章节</span>
+            </div>
+            <div class="shelf-metric">
+              <strong id="shelfQuizCount">6 章</strong>
+              <span>已完成章节自测</span>
+            </div>
+            <div class="shelf-metric">
+              <strong id="shelfMistakeNum" style="color:var(--crimson);">4 题</strong>
+              <span>错题本待重做</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- 首屏以下：五阶段备考节奏 + 案头速查折页 -->
+      <div class="lower-desk">
+        <section>
+          <div class="section-head">
+            <h2>两年备考阶段书签</h2>
+            <span>目标两科均 ≥ 100 分（84 分合格）</span>
+          </div>
+          <div class="phase-timeline">
+            <div class="phase-row current">
+              <span class="phase-period num">2026.12–2027.06</span>
+              <div>
+                <div class="phase-name">阶段 1 一轮精读（基础期）</div>
+                <p class="phase-desc">按 2026 版教材完成两科 56 章首轮精读，每章跟做自测并按 D+2/7/21 复习。</p>
+              </div>
+              <span class="phase-badge">当前阶段</span>
+            </div>
+            <div class="phase-row">
+              <span class="phase-period num">2027.07–2027.11</span>
+              <div>
+                <div class="phase-name">阶段 2 新教材对照与二轮巩固</div>
+                <p class="phase-desc">吃透 2027 变动点，主攻四五星高频章节、计算题与案例分析，可选试水。</p>
+              </div>
+              <span class="phase-period">待开启</span>
+            </div>
+            <div class="phase-row">
+              <span class="phase-period num">2027.11–2028.06</span>
+              <div>
+                <div class="phase-name">阶段 3 专题强化与历年真题</div>
+                <p class="phase-desc">打通跨章劳动法数字、薪酬绩效计算与统计会计公式，近 5 年真题限时模考。</p>
+              </div>
+              <span class="phase-period">待开启</span>
+            </div>
+            <div class="phase-row">
+              <span class="phase-period num">2028.07–2028.11</span>
+              <div>
+                <div class="phase-name">阶段 4–5 新版差异与冲刺速记</div>
+                <p class="phase-desc">逐条过 2028 版新增考点，每周 2 套整卷模考，考前专注速查页与错题本。</p>
+              </div>
+              <span class="phase-period">待开启</span>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <div class="section-head">
+            <h2>案头速查与错题</h2>
+            <span>考前反复翻看</span>
+          </div>
+          <div class="index-folio">
+            <ul class="index-list">
+              <li>
+                <button type="button" class="index-row-btn" id="openCheatBtn">
+                  <div>
+                    <span class="index-title">法条数字速记</span>
+                    <span class="index-note">试用期上限、医疗期 6 档、裁员门槛、双封顶</span>
+                  </div>
+                  <span class="index-count">打开速览</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="index-row-btn" data-go="catalog" data-filter="changed">
+                  <div>
+                    <span class="index-title">2026 版教材变动清单</span>
+                    <span class="index-note">人力结构重组、司法解释（二）、新公司法</span>
+                  </div>
+                  <span class="index-count num">重点标记</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="index-row-btn" data-go="lesson" data-tab="quiz">
+                  <div>
+                    <span class="index-title">错题本与重做</span>
+                    <span class="index-note">做错自动收录，连续做对 2 次自动移出</span>
+                  </div>
+                  <span class="index-count alert num" id="homeMistakeCount">4 题待清</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="index-row-btn" data-go="catalog" data-filter="star5">
+                  <div>
+                    <span class="index-title">五星核心与公式对比</span>
+                    <span class="index-note">聚焦弹性、描述统计、薪酬绩效高频考章</span>
+                  </div>
+                  <span class="index-count num">10 章直达</span>
+                </button>
+              </li>
+            </ul>
+          </div>
+        </section>
+      </div>
+
+      <footer class="demo-footnote">
+        <span>演示进度说明：书脊与复习状态为体验演示数据，落地至 VitePress 后自动同步浏览器本地存储。</span>
+        <span class="num">两科共 56 章讲义 / 已自测 <strong id="homeQuizDone">6</strong> 章</span>
+      </footer>
+    </section>
+
+    <!-- ==================== 视图 2：双卷书目（科目目录） ==================== -->
+    <section id="view-catalog" class="view-panel" hidden>
+      <div class="catalog-bar">
+        <div class="subject-tabs" role="tablist" aria-label="选择科目">
+          <button type="button" class="tab-btn" role="tab" id="tab-hr" aria-selected="true" data-subj="hr">人力实务（19 章）</button>
+          <button type="button" class="tab-btn" role="tab" id="tab-econ" aria-selected="false" data-subj="econ">经济基础（37 章）</button>
+        </div>
+        <div class="filter-strip" aria-label="筛选章节">
+          <button type="button" class="filter-pill active" data-filter="all">全部章节</button>
+          <button type="button" class="filter-pill" data-filter="star5">五星核心</button>
+          <button type="button" class="filter-pill" data-filter="changed">2026 显著变动</button>
+          <button type="button" class="filter-pill" data-filter="active">学习中与未学</button>
+        </div>
+      </div>
+
+      <div id="catalogContent"></div>
+    </section>
+
+    <!-- ==================== 视图 3：章节精读与自测 ==================== -->
+    <section id="view-lesson" class="view-panel" hidden>
+      <div class="lesson-topbar">
+        <button type="button" class="breadcrumb-back" data-go="catalog">返回双卷书目 / 人力实务 第一部分</button>
+        <div class="mode-tabs" role="tablist" aria-label="章节学习模式">
+          <button type="button" class="mode-tab" role="tab" id="mode-read-tab" aria-selected="true" data-lesson-mode="read">精读讲义</button>
+          <button type="button" class="mode-tab" role="tab" id="mode-quiz-tab" aria-selected="false" data-lesson-mode="quiz">章节自测（5 题）</button>
+        </div>
+      </div>
+
+      <!-- 进度与间隔复习条 -->
+      <div class="progress-ribbon">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <span style="font-size:13px;font-weight:600;color:var(--ink-2);">学习状态</span>
+          <div class="seg-group" id="chapterStatusSeg">
+            <button type="button" class="seg-btn" data-st="todo">未开始</button>
+            <button type="button" class="seg-btn active" data-st="learning">学习中</button>
+            <button type="button" class="seg-btn" data-st="done">一轮完成</button>
+            <button type="button" class="seg-btn" data-st="solid">已巩固</button>
+          </div>
+        </div>
+        <div class="review-checks">
+          <span style="font-weight:600;">间隔复习</span>
+          <label><input type="checkbox" id="rev0" checked /> D+2</label>
+          <label><input type="checkbox" id="rev1" /> D+7</label>
+          <label><input type="checkbox" id="rev2" /> D+21</label>
+          <span class="num" id="lessonBestScore" style="color:var(--indigo);font-weight:600;">自测最佳 —</span>
+        </div>
+      </div>
+
+      <!-- 精读面板：宽版心 + 右侧旁注栏 -->
+      <div id="panel-read" role="tabpanel" aria-labelledby="mode-read-tab">
+        <div class="book-spread">
+          <article class="book-body">
+            <h1>第 1 章 劳动合同管理与特殊用工</h1>
+            <p class="chapter-lead">
+              本章为第一部分「我国人力资源与社会保险政策」开篇，是全书考频最高、最贴近企业实务的章节之一，单选、多选、案例分析常占 6–10 分。紧扣履行变更、解除终止、规章制度与特殊用工四节主线即可建立完整框架。
+            </p>
+
+            <h2>第一节 劳动合同履行与变更</h2>
+            <h3>履行两原则与履行地标准</h3>
+            <p>教材将劳动合同履行的基本原则归结为两项：<strong>全面履行原则</strong>（主体适当，劳动者须亲自履约、不得找人顶岗；内容全面、双方协作配合）与<strong>合法原则</strong>（严守强制底线，约定不缴社保均无效）。</p>
+            <p>依据《劳动合同法实施条例》第十四条，劳动合同履行地与用人单位注册地不一致的，最低工资标准、劳动保护、劳动条件、职业危害防护和本地区上年度职工月平均工资标准等事项，<span class="hl">执行劳动合同履行地的有关规定</span>；用人单位注册地的有关标准高于履行地，且双方<span class="hl">约定按照注册地有关规定执行</span>的，从其约定。</p>
+
+            <h3>口头变更合同的效力例外</h3>
+            <p>变更劳动合同一般应当采用书面形式。但依据《劳动争议司法解释（一）》第四十三条，用人单位与劳动者协商一致变更劳动合同，虽未采用书面形式，但<span class="hl">已经实际履行超过 1 个月</span>，且不违反法律、行政法规也不违背公序良俗的，当事人以未采用书面形式为由主张变更无效的，人民法院不予支持。</p>
+
+            <h2>第二节 劳动合同解除、医疗期与经济补偿</h2>
+            <h3>用人单位单方解除与第 42 条保护期</h3>
+            <ul>
+              <li><strong>过错性解除（第 39 条）</strong>：即时辞退、无经济补偿、不受第 42 条限制。含试用期不符合录用条件、严重违反规章制度、严重失职致重大损害、被依法追究刑事责任等。</li>
+              <li><strong>非过错性解除（第 40 条）</strong>：提前 30 日书面通知或额外支付 1 个月工资（代通知金按<strong>上一个月工资</strong>算，非前 12 个月均薪），须付经济补偿 N，受第 42 条限制。</li>
+              <li><strong>经济性裁员（第 41 条）</strong>：裁减 20 人以上或不足 20 人但占总数 10% 以上；提前 30 日向工会或全体职工说明，向劳动行政部门<strong>报告</strong>（非审批）；6 个月内重新招用须优先录用。</li>
+            </ul>
+
+            <h3>法定医疗期与累计病休周期对照</h3>
+            <table class="book-table num">
+              <thead>
+                <tr>
+                  <th>实际工作年限</th>
+                  <th>本单位工作年限</th>
+                  <th>法定医疗期</th>
+                  <th>累计病休周期</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>10 年以下</td><td>5 年以下 / 5 年以上</td><td><strong>3 个月 / 6 个月</strong></td><td>6 个月 / 12 个月</td></tr>
+                <tr><td>10 年以上</td><td>5 年以下</td><td><strong>6 个月</strong></td><td>12 个月</td></tr>
+                <tr><td>10 年以上</td><td>5 年以上 10 年以下</td><td><strong>9 个月</strong></td><td>15 个月</td></tr>
+                <tr><td>10 年以上</td><td>10 年以上 15 年以下</td><td><strong>12 个月</strong></td><td>18 个月</td></tr>
+                <tr><td>10 年以上</td><td>15 年以上 20 年以下</td><td><strong>18 个月</strong></td><td>24 个月</td></tr>
+                <tr><td>10 年以上</td><td>20 年以上</td><td><strong>24 个月</strong></td><td>30 个月</td></tr>
+              </tbody>
+            </table>
+            <p>医疗期从病休第一天起累计计算，病休期间包含公休日和法定节假日。病假工资可低于最低工资，但<span class="hl">不得低于当地最低工资标准的 80%</span>。</p>
+
+            <div style="margin-top:32px;padding-top:20px;border-top:1px solid var(--rule);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+              <span style="font-size:14px;color:var(--ink-2);">精读完本节后，建议立刻用 5 道真题检验记忆。</span>
+              <button type="button" class="btn-primary" id="jumpQuizBtn">切换到本章自测（5 题）</button>
+            </div>
+          </article>
+
+          <!-- 右侧独立旁注栏：把打断阅读流的卡片挪到页边 -->
+          <aside class="margin-column" aria-label="本章旁注与考点提示">
+            <div class="margin-note new2026">
+              <span class="margin-label">2026 版新增考点</span>
+              1. 依据最高法《劳动争议司法解释（二）》，明确「劳动合同已经不能继续履行」的认定情形；约定不缴社保均无效。<br />
+              2. 丧失或部分丧失劳动能力劳动者的合同终止，按国家工伤保险规定执行（一至四级不得终止，七至十级期满可终止并付两项补助金）。
+            </div>
+
+            <div class="margin-note tip">
+              <span class="margin-label">易混辨析</span>
+              区分<strong>订立五原则</strong>（合法、公平、平等自愿、协商一致、诚实信用）与<strong>履行两原则</strong>（全面履行、合法）。
+            </div>
+
+            <div class="margin-note tip">
+              <span class="margin-label">记忆口诀</span>
+              第 42 条保护「无过错员工」：职业病未查、工伤伤残、医疗期、孕产哺三期、老员工「15 + 5」。<br />
+              医疗期周期口诀：3 个月加 3 得 6，其余 6 / 9 / 12 / 18 / 24 档一律<strong>加 6 个月</strong>。
+            </div>
+
+            <div class="margin-note">
+              <span class="margin-label">2026 大纲要求</span>
+              理解劳动合同履行的原则，依法履行、变更、解除、终止劳动合同，依法制定和实施劳动规章制度，依法管理特殊用工，协调劳动关系。
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      <!-- 自测面板 -->
+      <div id="panel-quiz" role="tabpanel" aria-labelledby="mode-quiz-tab" hidden>
+        <div class="quiz-paper">
+          <div class="quiz-summary-bar">
+            <span id="quizMetaText" class="num">共 5 题 / 满分 5 分 / 已作答 0 题</span>
+            <span id="quizScoreText" class="quiz-score-big num"></span>
+          </div>
+          <div id="quizContainer"></div>
+          <div class="quiz-footer">
+            <button type="button" class="btn-primary" id="submitQuizBtn">提交并查看法条解析</button>
+            <button type="button" class="btn-secondary" id="resetQuizBtn" hidden>重新作答</button>
+            <span id="quizHint" style="font-size:13.5px;color:var(--ink-2);"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 法条数字速记抽屉 -->
+  <div class="sheet-modal" id="cheatModal" hidden>
+    <div class="sheet-drawer" role="dialog" aria-modal="true" aria-labelledby="cheatTitle">
+      <div class="sheet-head">
+        <h2 id="cheatTitle" style="font-size:20px;">法条数字速记（劳动合同核心）</h2>
+        <button type="button" class="btn-secondary" id="closeCheatBtn" style="min-height:36px;padding:4px 12px;">关闭</button>
+      </div>
+      <table class="book-table num" style="margin-top:0;">
+        <thead>
+          <tr><th>事项</th><th>硬性数字</th><th>易错排雷</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>书面合同订立</td><td>用工起 <strong>1 个月内</strong></td><td>超 1 月不满 1 年赔 2 倍工资（最多 11 个月）</td></tr>
+          <tr><td>试用期上限</td><td>3月–1年 ≤1月；1–3年 ≤2月；≥3年 ≤6月</td><td>签满 1 年对应 2 个月；非全日制禁试用期</td></tr>
+          <tr><td>经济补偿双封顶</td><td>社平 <strong>3 倍</strong>基数 / 最高 <strong>12 年</strong></td><td>仅超 3 倍高薪适用 12 年上限</td></tr>
+          <tr><td>劳务派遣限制</td><td>临时 ≤6月 / 比例 ≤<strong>10%</strong> / 注册 ≥200万</td><td>在岗看用工地，无活看派遣地</td></tr>
+          <tr><td>非全日制用工</td><td>≤4小时/日、≤24小时/周、<strong>15 日</strong>结薪</td><td>可口头协议、随时终止无补偿</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+<script>
+const HR_CHAPTERS = [
+  { id:'hr-01', part:'第一部分 我国人力资源与社会保险政策', no:1, title:'劳动合同管理与特殊用工', stars:5, sections:4, changed:true, changeNote:'2026 新增司法解释（二）“不能继续履行”认定及工伤伤残终止规则' },
+  { id:'hr-02', part:'第一部分 我国人力资源与社会保险政策', no:2, title:'社会保险法律', stars:3, sections:3, changed:false, changeNote:'随第一部分整体前移，大纲内容稳定' },
+  { id:'hr-03', part:'第一部分 我国人力资源与社会保险政策', no:3, title:'社会保险体系', stars:5, sections:6, changed:true, changeNote:'新增医保基金先行支付情形与工伤“非本人主要责任”界定' },
+  { id:'hr-04', part:'第一部分 我国人力资源与社会保险政策', no:4, title:'劳动争议调解仲裁', stars:4, sections:5, changed:true, changeNote:'调整劳动仲裁特殊处理情形' },
+  { id:'hr-05', part:'第一部分 我国人力资源与社会保险政策', no:5, title:'法律责任与行政执法', stars:3, sections:4, changed:false, changeNote:'随第一部分整体前移' },
+  { id:'hr-06', part:'第一部分 我国人力资源与社会保险政策', no:6, title:'人才管理与开发政策', stars:3, sections:5, changed:true, changeNote:'原第 19 章重组为 5 节，新增突出业绩奖励规定' },
+  { id:'hr-07', part:'第二部分 人力资源管理专业理论', no:7, title:'组织激励理论及其应用', stars:4, sections:3, changed:false, changeNote:'章名调整，内容以优化精简为主' },
+  { id:'hr-08', part:'第二部分 人力资源管理专业理论', no:8, title:'领导行为理论及其应用', stars:4, sections:3, changed:true, changeNote:'领导技能中“人际技能”相关知识点修改' },
+  { id:'hr-09', part:'第二部分 人力资源管理专业理论', no:9, title:'组织设计与组织文化概述及其应用', stars:4, sections:3, changed:false, changeNote:'内容以优化精简为主' },
+  { id:'hr-10', part:'第二部分 人力资源管理专业理论', no:10, title:'劳动力市场理论及其应用', stars:4, sections:4, changed:false, changeNote:'原经济分析部分并入专业理论' },
+  { id:'hr-11', part:'第二部分 人力资源管理专业理论', no:11, title:'工资与就业理论及其应用', stars:4, sections:2, changed:false, changeNote:'内容基本稳定' },
+  { id:'hr-12', part:'第二部分 人力资源管理专业理论', no:12, title:'人力资本投资理论及其应用', stars:4, sections:4, changed:false, changeNote:'内容基本稳定' },
+  { id:'hr-13', part:'第三部分 人力资源管理实务', no:13, title:'战略性人力资源管理', stars:4, sections:2, changed:false, changeNote:'保留“人力资源管理数字化转型”考点' },
+  { id:'hr-14', part:'第三部分 人力资源管理实务', no:14, title:'人力资源规划', stars:4, sections:2, changed:false, changeNote:'内容基本稳定' },
+  { id:'hr-15', part:'第三部分 人力资源管理实务', no:15, title:'甄选', stars:5, sections:2, changed:true, changeNote:'“履历分析”统一更名为“传记资料分析”' },
+  { id:'hr-16', part:'第三部分 人力资源管理实务', no:16, title:'绩效管理', stars:5, sections:5, changed:true, changeNote:'战略性绩效管理相关内容修改（核心重点）' },
+  { id:'hr-17', part:'第三部分 人力资源管理实务', no:17, title:'薪酬管理', stars:5, sections:4, changed:true, changeNote:'股票期权激励对象相关规定修改（核心重点）' },
+  { id:'hr-18', part:'第三部分 人力资源管理实务', no:18, title:'培训与开发', stars:4, sections:3, changed:false, changeNote:'内容基本稳定' },
+  { id:'hr-19', part:'第三部分 人力资源管理实务', no:19, title:'劳动关系', stars:3, sections:4, changed:false, changeNote:'内容基本稳定' }
+];
+
+const ECON_CHAPTERS = [
+  ['第一部分 经济学基础',1,'社会主义基本经济制度',3,4,true,'2026 改动最大：整章重写，新增《民营经济促进法》'],
+  ['第一部分 经济学基础',2,'市场需求、供给与均衡价格',5,4,false,'核心理论不变，更新部分数据'],
+  ['第一部分 经济学基础',3,'生产和成本理论',4,3,true,'生产曲线相关内容扩充'],
+  ['第一部分 经济学基础',4,'市场结构理论',4,4,false,'框架不变'],
+  ['第一部分 经济学基础',5,'生产要素市场理论',3,3,false,'劳动供给相关内容扩充'],
+  ['第一部分 经济学基础',6,'市场失灵和政府的干预',4,3,false,'框架不变'],
+  ['第一部分 经济学基础',7,'国民收入核算和简单的宏观经济模型',4,4,false,'更新 2024–2025 经济数据'],
+  ['第一部分 经济学基础',8,'经济增长和经济发展理论',4,3,true,'新增新质生产力与“十五五”表述'],
+  ['第一部分 经济学基础',9,'价格总水平和就业、失业',4,4,true,'宏观经济治理板块改写'],
+  ['第一部分 经济学基础',10,'国际贸易理论和政策',3,3,true,'对外开放板块大幅改写'],
+  ['第二部分 财政税收',11,'公共物品与财政职能',4,3,false,'文字微调'],
+  ['第二部分 财政税收',12,'财政支出',4,5,false,'更新财政收支数据'],
+  ['第二部分 财政税收',13,'财政收入',4,4,true,'新增“国债负担率”考点'],
+  ['第二部分 财政税收',14,'税收制度',4,4,true,'《增值税法》及企业所得税征管规则大幅修改'],
+  ['第二部分 财政税收',15,'政府预算',4,5,false,'文字与数据更新'],
+  ['第二部分 财政税收',16,'财政管理体制',3,4,true,'重写央地财税改革内容'],
+  ['第二部分 财政税收',17,'财政政策',4,3,false,'文字微调'],
+  ['第三部分 货币与金融',18,'货币供求与货币均衡',4,4,false,'更新数字货币表述'],
+  ['第三部分 货币与金融',19,'中央银行与货币政策',5,2,false,'更新金融“五篇大文章”表述'],
+  ['第三部分 货币与金融',20,'商业银行与金融市场',4,2,false,'文字更新'],
+  ['第三部分 货币与金融',21,'金融风险与金融监管',4,5,false,'金融监管体制表述更新'],
+  ['第三部分 货币与金融',22,'对外金融关系与政策',3,4,false,'新增外汇储备内容'],
+  ['第四部分 统计',23,'统计与数据科学',3,5,true,'新增大数据统计相关内容'],
+  ['第四部分 统计',24,'描述统计',5,4,false,'核心公式无改动'],
+  ['第四部分 统计',25,'抽样调查',4,3,false,'文字微调'],
+  ['第四部分 统计',26,'回归分析',4,3,false,'新增大数据回归表述'],
+  ['第四部分 统计',27,'时间序列分析',4,5,false,'核心公式无改动'],
+  ['第五部分 会计',28,'会计概论',4,7,false,'多处概念文字删减'],
+  ['第五部分 会计',29,'会计循环',3,4,false,'文字微调'],
+  ['第五部分 会计',30,'会计报表',4,5,false,'现金流量表述优化'],
+  ['第五部分 会计',31,'财务报表分析',4,3,false,'指标公式不变'],
+  ['第五部分 会计',32,'政府会计',3,3,false,'文字微调'],
+  ['第六部分 法律',33,'法律对经济关系的调整',2,2,false,'删除“优化营商环境”小节'],
+  ['第六部分 法律',34,'物权法律制度',4,4,false,'删减晦涩法理'],
+  ['第六部分 法律',35,'合同法律制度',5,6,false,'章节顺序调整'],
+  ['第六部分 法律',36,'公司法律制度',5,8,true,'依据 2024 施行的新《公司法》'],
+  ['第六部分 法律',37,'其他法律制度',3,3,false,'简化法条解释']
+].map(([part, no, title, stars, sections, changed, changeNote]) => ({
+  id: 'econ-' + String(no).padStart(2, '0'),
+  part, no, title, stars, sections, changed, changeNote
+}));
+
+const QUIZ_DATA = [
+  {
+    id:'q1',
+    stem:'甲公司注册地位于 A 市，因业务需要招用王某并约定劳动合同履行地为 B 市。已知 A 市最低工资标准高于 B 市，但双方在劳动合同中未约定适用哪一地区的标准。关于王某最低工资标准的执行，说法正确的是（ ）。',
+    options:['一律执行甲公司注册地 A 市的标准','按照 A 市与 B 市最低工资标准的平均值执行','执行劳动合同履行地 B 市的有关规定','由甲公司单方决定适用 A 市或 B 市的标准'],
+    answer:2,
+    point:'劳动合同履行地与注册地不一致的标准适用',
+    explain:'依据《劳动合同法实施条例》第十四条，履行地与注册地不一致的，执行履行地规定；仅在注册地标准更高且双方明确约定按注册地执行时才从其约定。本题未约定，故执行履行地 B 市标准。'
+  },
+  {
+    id:'q2',
+    stem:'某企业与员工周某口头协商一致，将岗位从仓储专员调整为采购专员，月薪同步提高 1500 元，但未签订书面变更协议。周某在新岗位按新薪酬实际工作 3 个月后，主张未书面变更无效。人民法院应（ ）。',
+    options:['因未采用书面形式，直接认定该变更无效','因已实际履行口头变更超过 1 个月且内容合法，对周某主张不予支持','认定该变更效力待定，补签书面协议后生效','认定岗位变更无效，但薪酬上调部分有效'],
+    answer:1,
+    point:'劳动合同口头变更的效力例外',
+    explain:'依据《劳动争议司法解释（一）》第四十三条，口头变更已实际履行超过 1 个月且合法不违背公序良俗的，主张未书面无效法院不予支持。'
+  },
+  {
+    id:'q3',
+    stem:'某市上年度职工月平均工资为 9000 元。高管赵某连续工作 14 年 4 个月，离职前 12 个月均薪 31000 元。2026 年公司提出并协商一致解除合同，依法应支付的经济补偿为（ ）元。',
+    options:['391500','449500','372000','324000'],
+    answer:3,
+    point:'高收入者经济补偿的“三倍封顶 + 12 年上限”计算',
+    explain:'当地社平工资 3 倍 = 9000 × 3 = 27000 元。赵某月薪高于 27000 元，按 27000 元为基数且年限最高不超过 12 年，故 27000 × 12 = 324000 元。'
+  },
+  {
+    id:'q4',
+    stem:'林某累计实际工作年限 12 年，在现公司连续工作 6 年。2026 年非因工患病住院，依据《企业职工患病或非因工负伤医疗期规定》，林某享有的医疗期及累计计算周期为（ ）。',
+    options:['医疗期 9 个月，按 15 个月内累计病休时间计算','医疗期 6 个月，按 12 个月内累计病休时间计算','医疗期 12 个月，按 18 个月内累计病休时间计算','医疗期 9 个月，按 18 个月内累计病休时间计算'],
+    answer:0,
+    point:'医疗期期限与累计计算周期',
+    explain:'实际工龄 10 年以上、本单位 5–10 年，医疗期为 9 个月，按 15 个月内累计计算（口诀：9 + 6 = 15）。'
+  },
+  {
+    id:'q5',
+    stem:'关于在本单位因工负伤并被确认丧失或部分丧失劳动能力的劳动者劳动合同终止的说法，正确的是（ ）。',
+    options:['一级至四级伤残的，期满时用人单位可以依法终止合同','五级、六级伤残的，期满时用人单位可以单方终止合同','七级至十级伤残的，期满可以依法终止，并按规定享受一次性工伤医疗补助金和一次性伤残就业补助金','所有工伤伤残等级均不得终止，一律续延至退休年龄'],
+    answer:2,
+    point:'工伤伤残劳动者合同终止规则（2026 新增）',
+    explain:'一至四级保留劳动关系退出岗位、不得终止；五至六级单位不得单方终止；七至十级期满可终止并依法享受两项一次性补助金。'
+  }
+];
+
+// 示例学习状态（页面内完全交互同步）
+const appState = {
+  examDate: '2028-11-04',
+  subject: 'hr',
+  filter: 'all',
+  lessonMode: 'read',
+  statusMap: {
+    'hr-01': 'learning',
+    'hr-07': 'solid',
+    'hr-08': 'done',
+    'hr-15': 'solid',
+    'hr-16': 'learning',
+    'econ-01': 'done',
+    'econ-02': 'learning',
+    'econ-03': 'done',
+    'econ-24': 'solid'
+  },
+  quizBest: {
+    'hr-07': '5/5', 'hr-08': '4/5', 'hr-15': '5/5', 'econ-01': '4/5', 'econ-03': '4/5', 'econ-24': '5/5'
+  },
+  mistakes: 4,
+  reviewsDue: [
+    { id:'rev-1', chapterId:'hr-07', title:'人力实务 第 7 章 组织激励理论及其应用', cycle:'D+2', hint:'需要层次与双因素理论', done:false },
+    { id:'rev-2', chapterId:'econ-01', title:'经济基础 第 1 章 社会主义基本经济制度', cycle:'D+7', hint:'2026 重点重写章与三次分配', done:false },
+    { id:'rev-3', chapterId:'hr-15', title:'人力实务 第 15 章 甄选', cycle:'D+21', hint:'信度效度与传记资料分析', done:false }
+  ],
+  picked: {},
+  submitted: false
+};
+
+const STATUS_LABEL = { todo:'未开始', learning:'学习中', done:'一轮完成', solid:'已巩固' };
+
+function getStatus(id) { return appState.statusMap[id] || 'todo'; }
+
+function computeDays() {
+  const ms = new Date(appState.examDate + 'T08:30:00+08:00').getTime() - Date.now();
+  return Math.max(0, Math.ceil(ms / 86400000));
+}
+
+function goView(name, opts = {}) {
+  ['home', 'catalog', 'lesson'].forEach(v => {
+    document.getElementById('view-' + v).hidden = (v !== name);
+  });
+  document.querySelectorAll('.nav-btn').forEach(btn => {
+    if (btn.dataset.go === name) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
+  });
+  if (name === 'catalog') {
+    if (opts.filter) {
+      appState.filter = opts.filter;
+      syncFilterButtons();
+    }
+    renderCatalog();
+  }
+  if (name === 'lesson' && opts.tab) {
+    setLessonMode(opts.tab);
+  }
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function renderHeader() {
+  document.getElementById('headerDays').textContent = computeDays();
+}
+
+function renderReviews() {
+  const ul = document.getElementById('reviewList');
+  const left = appState.reviewsDue.filter(r => !r.done).length;
+  document.getElementById('reviewSummary').textContent = left > 0
+    ? `剩余 ${left} 项到期（D+2 / D+7 / D+21）`
+    : '今日到期复习已全部完成';
+  ul.innerHTML = appState.reviewsDue.map(r => `
+    <li class="review-item ${r.done ? 'checked' : ''}">
+      <button type="button" class="review-check ${r.done ? 'done' : ''}" data-rev="${r.id}" aria-label="打卡 ${r.title}">
+        ${r.done ? '<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M3 8.5L6.5 12L13 4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}
+      </button>
+      <button type="button" class="review-title-wrap" data-go="lesson" data-tab="read">
+        <span class="review-name">${r.title}</span>
+        <span class="review-sub">${r.hint}</span>
+      </button>
+      <span class="review-cycle num">${r.done ? '已打卡' : r.cycle}</span>
+    </li>
+  `).join('');
+
+  ul.querySelectorAll('[data-rev]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const item = appState.reviewsDue.find(x => x.id === btn.dataset.rev);
+      if (item) { item.done = !item.done; renderReviews(); }
+    });
+  });
+  ul.querySelectorAll('[data-go]').forEach(btn => {
+    btn.addEventListener('click', () => goView(btn.dataset.go, { tab: btn.dataset.tab }));
+  });
+}
+
+function renderSpines() {
+  const draw = (list, elId, isEcon) => {
+    const el = document.getElementById(elId);
+    const doneCount = list.filter(c => ['done','solid'].includes(getStatus(c.id))).length;
+    document.getElementById(isEcon ? 'econShelfStat' : 'hrShelfStat').textContent = `${doneCount} / ${list.length} 章已完成`;
+    el.innerHTML = list.map((c, idx) => {
+      const st = getStatus(c.id);
+      const h = 48 + c.stars * 10;
+      const isPartEnd = idx < list.length - 1 && list[idx + 1].part !== c.part;
+      return `<button type="button" class="spine status-${st} ${isEcon ? 'econ-spine' : ''} ${isPartEnd ? 'part-gap' : ''} ${c.id === 'hr-01' ? 'active' : ''}"
+        style="height:${h}%" data-cid="${c.id}" title="第 ${c.no} 章 ${c.title}">
+        <span>${c.no}</span>
+      </button>`;
+    }).join('');
+
+    el.querySelectorAll('.spine').forEach(sp => {
+      const ch = list.find(x => x.id === sp.dataset.cid);
+      const show = () => {
+        document.querySelectorAll('.spine.active').forEach(a => a.classList.remove('active'));
+        sp.classList.add('active');
+        const subj = isEcon ? '经济基础' : '人力实务';
+        document.getElementById('inspTitle').textContent = `${subj} 第 ${ch.no} 章 ${ch.title}`;
+        document.getElementById('inspDesc').textContent = `${STATUS_LABEL[getStatus(ch.id)]} / 考频 ${ch.stars} 星 / ${ch.changeNote}`;
+      };
+      sp.addEventListener('mouseenter', show);
+      sp.addEventListener('focus', show);
+      sp.addEventListener('click', () => { show(); goView('lesson', { tab: 'read' }); });
+    });
+  };
+  draw(HR_CHAPTERS, 'hrSpines', false);
+  draw(ECON_CHAPTERS, 'econSpines', true);
+  const allDone = [...HR_CHAPTERS, ...ECON_CHAPTERS].filter(c => ['done','solid'].includes(getStatus(c.id))).length;
+  document.getElementById('shelfTotalDone').textContent = `${allDone} / 56`;
+  document.getElementById('shelfQuizCount').textContent = `${Object.keys(appState.quizBest).length} 章`;
+  document.getElementById('shelfMistakeNum').textContent = `${appState.mistakes} 题`;
+  document.getElementById('homeMistakeCount').textContent = `${appState.mistakes} 题待清`;
+  document.getElementById('homeQuizDone').textContent = Object.keys(appState.quizBest).length;
+}
+
+function syncFilterButtons() {
+  document.querySelectorAll('.filter-pill').forEach(p => {
+    p.classList.toggle('active', p.dataset.filter === appState.filter);
+  });
+}
+
+function renderCatalog() {
+  const list = appState.subject === 'hr' ? HR_CHAPTERS : ECON_CHAPTERS;
+  const filtered = list.filter(c => {
+    if (appState.filter === 'star5') return c.stars === 5;
+    if (appState.filter === 'changed') return c.changed;
+    if (appState.filter === 'active') return ['todo','learning'].includes(getStatus(c.id));
+    return true;
+  });
+
+  const partsMap = new Map();
+  filtered.forEach(c => {
+    if (!partsMap.has(c.part)) partsMap.set(c.part, []);
+    partsMap.get(c.part).push(c);
+  });
+
+  const host = document.getElementById('catalogContent');
+  if (!filtered.length) {
+    host.innerHTML = '<p style="color:var(--ink-2);padding:24px 0;">当前筛选条件下暂无章节。</p>';
+    return;
+  }
+
+  let html = '';
+  for (const [partName, rows] of partsMap.entries()) {
+    html += `<div class="part-section">
+      <div class="part-heading">
+        <h3>${partName}</h3>
+        <span class="num">${rows.length} 章</span>
+      </div>`;
+    rows.forEach(c => {
+      const st = getStatus(c.id);
+      const dots = Array.from({length:5}, (_, i) => `<i class="freq-dot ${i < c.stars ? 'on' : ''}"></i>`).join('');
+      const best = appState.quizBest[c.id] || '—';
+      html += `<div class="toc-row">
+        <span class="toc-no num">第 ${c.no} 章</span>
+        <div class="toc-main">
+          <button type="button" data-open-lesson="${c.id}">${c.title}</button>
+          <span class="toc-change">${c.changed ? '<span class="toc-change-tag">2026 变动</span>' : ''}${c.changeNote}</span>
+        </div>
+        <span class="freq-dots" title="考频 ${c.stars}/5">${dots}</span>
+        <span class="status-pill ${st}">${STATUS_LABEL[st]}</span>
+        <span class="toc-score num">自测 ${best}</span>
+      </div>`;
+    });
+    html += '</div>';
+  }
+  host.innerHTML = html;
+  host.querySelectorAll('[data-open-lesson]').forEach(btn => {
+    btn.addEventListener('click', () => goView('lesson', { tab: 'read' }));
+  });
+}
+
+function setLessonMode(mode) {
+  appState.lessonMode = mode;
+  document.querySelectorAll('.mode-tab').forEach(t => {
+    t.setAttribute('aria-selected', t.dataset.lessonMode === mode ? 'true' : 'false');
+  });
+  document.getElementById('panel-read').hidden = (mode !== 'read');
+  document.getElementById('panel-quiz').hidden = (mode !== 'quiz');
+}
+
+function renderQuiz() {
+  const letters = ['A', 'B', 'C', 'D'];
+  const answered = Object.keys(appState.picked).length;
+  document.getElementById('quizMetaText').textContent = `共 ${QUIZ_DATA.length} 题 / 满分 ${QUIZ_DATA.length} 分 / 已作答 ${answered} 题`;
+
+  let correctCount = 0;
+  const host = document.getElementById('quizContainer');
+  host.innerHTML = QUIZ_DATA.map((q, idx) => {
+    const sel = appState.picked[q.id];
+    const isRight = appState.submitted && sel === q.answer;
+    if (isRight) correctCount++;
+    const optsHtml = q.options.map((o, i) => {
+      let cls = 'q-opt';
+      if (!appState.submitted && sel === i) cls += ' selected';
+      if (appState.submitted) {
+        if (i === q.answer) cls += ' right';
+        else if (sel === i && i !== q.answer) cls += ' wrong';
+      }
+      return `<li><button type="button" class="${cls}" data-qid="${q.id}" data-opt="${i}">
+        <span class="q-letter">${letters[i]}</span><span>${o}</span>
+      </button></li>`;
+    }).join('');
+
+    const expHtml = appState.submitted ? `
+      <div class="q-explain ${isRight ? 'ok' : ''}">
+        <strong>${isRight ? '回答正确' : '回答有误'}</strong>（标准答案 ${letters[q.answer]}，考点：${q.point}）<br/>
+        ${q.explain}
+      </div>` : '';
+
+    return `<div class="q-block">
+      <div class="q-stem"><span class="q-num num">${idx + 1}.</span>${q.stem}</div>
+      <ul class="q-opts">${optsHtml}</ul>
+      ${expHtml}
+    </div>`;
+  }).join('');
+
+  if (appState.submitted) {
+    document.getElementById('quizScoreText').textContent = `得分 ${correctCount} / ${QUIZ_DATA.length}`;
+    document.getElementById('submitQuizBtn').hidden = true;
+    document.getElementById('resetQuizBtn').hidden = false;
+    document.getElementById('quizHint').textContent = correctCount < QUIZ_DATA.length
+      ? `${QUIZ_DATA.length - correctCount} 道错题已记入错题本`
+      : '全部答对，可在本章上方将状态切换为「一轮完成」';
+  } else {
+    document.getElementById('quizScoreText').textContent = '';
+    document.getElementById('submitQuizBtn').hidden = false;
+    document.getElementById('resetQuizBtn').hidden = true;
+    document.getElementById('quizHint').textContent = '';
+  }
+
+  host.querySelectorAll('.q-opt').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (appState.submitted) return;
+      appState.picked[btn.dataset.qid] = Number(btn.dataset.opt);
+      renderQuiz();
+    });
+  });
+}
+
+// 事件绑定
+document.querySelectorAll('[data-go]').forEach(el => {
+  el.addEventListener('click', () => goView(el.dataset.go, { tab: el.dataset.tab, filter: el.dataset.filter }));
+});
+document.getElementById('inspAction').addEventListener('click', () => goView('lesson', { tab: 'read' }));
+document.getElementById('jumpQuizBtn').addEventListener('click', () => { setLessonMode('quiz'); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+
+document.querySelectorAll('[data-subj]').forEach(t => {
+  t.addEventListener('click', () => {
+    appState.subject = t.dataset.subj;
+    document.querySelectorAll('[data-subj]').forEach(x => x.setAttribute('aria-selected', x === t ? 'true' : 'false'));
+    renderCatalog();
+  });
+});
+
+document.querySelectorAll('.filter-pill').forEach(p => {
+  p.addEventListener('click', () => {
+    appState.filter = p.dataset.filter;
+    syncFilterButtons();
+    renderCatalog();
+  });
+});
+
+document.querySelectorAll('.mode-tab').forEach(t => {
+  t.addEventListener('click', () => setLessonMode(t.dataset.lessonMode));
+});
+
+document.querySelectorAll('#chapterStatusSeg .seg-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    appState.statusMap['hr-01'] = btn.dataset.st;
+    document.querySelectorAll('#chapterStatusSeg .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+    renderSpines();
+  });
+});
+
+document.getElementById('submitQuizBtn').addEventListener('click', () => {
+  appState.submitted = true;
+  let right = 0;
+  QUIZ_DATA.forEach(q => { if (appState.picked[q.id] === q.answer) right++; });
+  const wrong = QUIZ_DATA.length - right;
+  appState.mistakes = 4 + wrong;
+  appState.quizBest['hr-01'] = `${right}/${QUIZ_DATA.length}`;
+  document.getElementById('lessonBestScore').textContent = `自测最佳 ${right}/${QUIZ_DATA.length}`;
+  renderSpines();
+  renderQuiz();
+});
+
+document.getElementById('resetQuizBtn').addEventListener('click', () => {
+  appState.picked = {};
+  appState.submitted = false;
+  renderQuiz();
+});
+
+document.getElementById('examChipBtn').addEventListener('click', () => {
+  const next = prompt('修改目标考试日期（格式 YYYY-MM-DD）：', appState.examDate);
+  if (next && /^\d{4}-\d{2}-\d{2}$/.test(next)) {
+    appState.examDate = next;
+    renderHeader();
+  }
+});
+
+const cheatModal = document.getElementById('cheatModal');
+document.getElementById('openCheatBtn').addEventListener('click', () => { cheatModal.hidden = false; });
+document.getElementById('closeCheatBtn').addEventListener('click', () => { cheatModal.hidden = true; });
+cheatModal.addEventListener('click', (e) => { if (e.target === cheatModal) cheatModal.hidden = true; });
+
+// 初始化
+renderHeader();
+renderReviews();
+renderSpines();
+renderQuiz();
+</script>
+</body>
+</html>
