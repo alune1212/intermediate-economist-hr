@@ -367,16 +367,6 @@ dialog.ehr-dialog {
   box-shadow: var(--ehr-shadow-modal);
   margin: auto;
   opacity: 0;
-  transition-property: opacity, transform, display, overlay;
-  transition-duration: 0.22s;
-  transition-timing-function: ease-out;
-  transition-behavior: allow-discrete;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  dialog.ehr-dialog {
-    transform: translateY(8px) scale(0.97);
-  }
 }
 
 dialog.ehr-dialog.compact {
@@ -391,41 +381,45 @@ dialog.ehr-dialog[open]:where(:not([data-closing])) {
   opacity: 1;
 }
 
-@starting-style {
-  dialog.ehr-dialog[open]:where(:not([data-closing])) {
-    opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  dialog.ehr-dialog[open]:where(:not([data-closing])) {
-    transform: translateY(0) scale(1);
-  }
-
-  @starting-style {
-    dialog.ehr-dialog[open]:where(:not([data-closing])) {
-      transform: translateY(8px) scale(0.97);
-    }
-  }
-}
-
 dialog.ehr-dialog::backdrop {
   background-color: var(--ehr-backdrop-clear);
   overflow: hidden;
   overscroll-behavior: contain;
-  transition-property: background-color, display, overlay;
-  transition-duration: 0.22s;
-  transition-timing-function: ease-out;
-  transition-behavior: allow-discrete;
 }
 
 dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
   background-color: var(--ehr-backdrop);
 }
 
-@starting-style {
-  dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
-    background-color: var(--ehr-backdrop-clear);
+@media (prefers-reduced-motion: no-preference) {
+  dialog.ehr-dialog {
+    transform: translateY(8px) scale(0.97);
+    transition-property: opacity, transform, display, overlay;
+    transition-duration: 0.22s;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+  }
+
+  dialog.ehr-dialog[open]:where(:not([data-closing])) {
+    transform: translateY(0) scale(1);
+  }
+
+  dialog.ehr-dialog::backdrop {
+    transition-property: background-color, display, overlay;
+    transition-duration: 0.22s;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+  }
+
+  @starting-style {
+    dialog.ehr-dialog[open]:where(:not([data-closing])) {
+      opacity: 0;
+      transform: translateY(8px) scale(0.97);
+    }
+
+    dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
+      background-color: var(--ehr-backdrop-clear);
+    }
   }
 }
 

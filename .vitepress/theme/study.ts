@@ -4,9 +4,9 @@ import {
   mergedRecommendedChapters,
   subjects,
   type Chapter
-} from '../data/chapters'
-import { DEFAULT_EXAM_DATE, type Phase } from '../data/plan'
-import { REVIEW_DAYS, addDays, type ProgressRec } from './store'
+} from '../data/chapters.ts'
+import { DEFAULT_EXAM_DATE, type Phase } from '../data/plan.ts'
+import { REVIEW_DAYS, addDays, type ProgressRec } from './store.ts'
 
 export interface DueReviewItem {
   key: string
@@ -60,22 +60,24 @@ export function selectNextMissionChapter(
 }
 
 /**
- * 收集全部到期及逾期的未打卡复习节点（不做 8 条截断），按到期日从早到晚排序。
+ * 收集到期与逾期的未打卡节点及本次已打卡节点，按到期日从早到晚排序。
  */
 export function collectDueReviews(
   nowDate: string,
-  getProgressFn: (id: string) => ProgressRec
+  getProgressFn: (id: string) => ProgressRec,
+  sessionReviewedKeys?: ReadonlySet<string>
 ): DueReviewItem[] {
   const out: DueReviewItem[] = []
   for (const c of chapters) {
     const rec = getProgressFn(c.id)
     if (!rec.firstDate) continue
     REVIEW_DAYS.forEach((d, idx) => {
-      if (rec.reviews[idx]) return
+      const key = `${c.id}::${idx}`
+      if (rec.reviews[idx] && !sessionReviewedKeys?.has(key)) return
       const dueDate = addDays(rec.firstDate!, d)
       if (dueDate <= nowDate) {
         out.push({
-          key: `${c.id}::${idx}`,
+          key,
           chapter: c,
           chapterId: c.id,
           reviewIndex: idx,

@@ -11,7 +11,7 @@
   --ehr-surface-mission: #EAF1FB;
   --ehr-surface-hover: #F7F9FD;
   --ehr-border: #D9E3F0;
-  --ehr-border-strong: #7D93B2;
+  --ehr-border-strong: #6D85A5;
   --ehr-border-mission: #C5D7F0;
 
   --ehr-ink: #111D30;
@@ -36,7 +36,7 @@
 
   --ehr-bad: #B42B2B;
   --ehr-bad-soft: #FCEAEA;
-  --ehr-bad-border: #E09292;
+  --ehr-bad-border: #C46B6B;
 
   --ehr-backdrop: rgba(17, 29, 48, 0.44);
   --ehr-backdrop-clear: rgba(17, 29, 48, 0);
@@ -119,7 +119,7 @@
   --ehr-surface-mission: #18263E;
   --ehr-surface-hover: #1E2C45;
   --ehr-border: #273752;
-  --ehr-border-strong: #58739C;
+  --ehr-border-strong: #617DA5;
   --ehr-border-mission: #334C73;
 
   --ehr-ink: #EFF4FC;
@@ -144,7 +144,7 @@
 
   --ehr-bad: #F28B8B;
   --ehr-bad-soft: rgba(242, 139, 139, 0.16);
-  --ehr-bad-border: rgba(242, 139, 139, 0.42);
+  --ehr-bad-border: #C66F6F;
 
   --ehr-backdrop: rgba(6, 10, 18, 0.68);
   --ehr-backdrop-clear: rgba(6, 10, 18, 0);

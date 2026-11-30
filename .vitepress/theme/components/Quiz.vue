@@ -31,6 +31,8 @@ const viewMode = ref<ViewMode>('step')
 const focusedMode = ref<ViewMode>('step')
 const currentIndex = ref(0)
 const liveMessage = ref('')
+const stepQuestionRef = ref<HTMLElement | null>(null)
+const stepExplanationRef = ref<HTMLElement | null>(null)
 const summaryCardRef = ref<HTMLElement | null>(null)
 const modeTabRefs = ref<Record<ViewMode, HTMLButtonElement | null>>({
   step: null,
@@ -213,6 +215,13 @@ function onSelect(u: Unit, optIndex: number) {
   selectOptionInRound(round, u, optIndex)
 }
 
+function revealQuizTarget(target: HTMLElement | null, block: ScrollLogicalPosition = 'nearest') {
+  if (!target) return
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  target.focus({ preventScroll: true })
+  target.scrollIntoView({ behavior: reduceMotion ? 'instant' : 'smooth', block })
+}
+
 function onCheckCurrent() {
   const u = currentUnit.value
   if (!u) return
@@ -225,31 +234,32 @@ function onCheckCurrent() {
     ? ` 本轮全部题目已完成，总分 ${earnedScore.value} / ${totalScore.value}（${accuracyPct.value}%）。`
     : ''
   liveMessage.value = `第 ${currentIndex.value + 1} 题判分结果${blankNote}：${gradeVerdict(res)}，标准答案 ${formatAnswer(u)}。${removedNote}${doneNote}`
+  nextTick(() => stepExplanationRef.value?.focus())
+}
+
+function goToStep(index: number) {
+  currentIndex.value = index
+  nextTick(() => stepQuestionRef.value?.focus())
 }
 
 function onNextStep() {
   if (currentIndex.value < round.units.length - 1) {
-    currentIndex.value++
+    goToStep(currentIndex.value + 1)
   } else if (nextUngradedIndex.value >= 0) {
-    currentIndex.value = nextUngradedIndex.value
+    goToStep(nextUngradedIndex.value)
   } else if (round.roundCompleted) {
-    summaryCardRef.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-    summaryCardRef.value?.focus()
+    revealQuizTarget(summaryCardRef.value)
   }
 }
 
 function onPrevStep() {
-  if (currentIndex.value > 0) currentIndex.value--
+  if (currentIndex.value > 0) goToStep(currentIndex.value - 1)
 }
 
 function onJumpSegment(idx: number) {
   currentIndex.value = idx
   if (viewMode.value === 'paper') {
-    const target = document.getElementById(`ehr-paper-q-${uid}-${idx}`)
-    if (target) {
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      target.focus()
-    }
+    revealQuizTarget(document.getElementById(`ehr-paper-q-${uid}-${idx}`), 'start')
   }
 }
 
@@ -259,9 +269,7 @@ function onSubmitPaper() {
   if (!wasCompleted) {
     liveMessage.value = `整卷提交完成，本次判分 ${res.newlyGradedCount} 题，本轮总分 ${res.earned} / ${res.total}（正确率 ${accuracyPct.value}%）。`
   }
-  nextTick(() => {
-    summaryCardRef.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-  })
+  nextTick(() => revealQuizTarget(summaryCardRef.value))
 }
 
 function onRestart() {
@@ -396,7 +404,7 @@ function onModeTablistFocusout(e: FocusEvent) {
           </div>
 
           <fieldset class="ehr-q-fieldset">
-            <legend class="ehr-q-legend">
+            <legend ref="stepQuestionRef" class="ehr-q-legend" tabindex="-1">
               <span class="ehr-q-badges">
                 <span class="ehr-q-no ehr-num">第 {{ currentIndex + 1 }} / {{ round.units.length }} 题</span>
                 <span class="ehr-tag small">{{ kindLabel(currentUnit) }}</span>
@@ -435,10 +443,12 @@ function onModeTablistFocusout(e: FocusEvent) {
           <!-- 本题解析与得分反馈 -->
           <div
             v-if="currentGrade"
+            ref="stepExplanationRef"
             class="ehr-explain"
             :class="[currentGrade.status]"
             role="region"
             :aria-label="`第 ${currentIndex + 1} 题判分与解析`"
+            tabindex="-1"
           >
             <div class="ehr-explain-head ehr-num">
               <strong>{{ gradeVerdict(currentGrade) }}</strong>
@@ -491,7 +501,7 @@ function onModeTablistFocusout(e: FocusEvent) {
               v-if="!currentGrade && currentIndex < round.units.length - 1"
               type="button"
               class="ehr-text-action"
-              @click="currentIndex++"
+              @click="onNextStep"
             >
               先跳过本题
             </button>
@@ -702,7 +712,7 @@ function onModeTablistFocusout(e: FocusEvent) {
   height: 34px;
   padding: 0 var(--ehr-s-2);
   border-radius: var(--ehr-r-sm);
-  border: 1.5px solid var(--ehr-border);
+  border: 1.5px solid var(--ehr-border-strong);
   background-color: var(--ehr-surface);
   color: var(--ehr-ink-2);
   font-size: 13px;
@@ -724,13 +734,13 @@ function onModeTablistFocusout(e: FocusEvent) {
 
 .ehr-seg-pill.correct {
   background-color: var(--ehr-ok-soft);
-  border-color: var(--ehr-ok-border);
+  border-color: var(--ehr-ok);
   color: var(--ehr-ok);
 }
 
 .ehr-seg-pill.partial {
   background-color: var(--ehr-warn-soft);
-  border-color: var(--ehr-warn-border);
+  border-color: var(--ehr-warn);
   color: var(--ehr-warn);
 }
 
@@ -754,6 +764,15 @@ function onModeTablistFocusout(e: FocusEvent) {
   display: none;
 }
 
+.ehr-quiz [tabindex="-1"] {
+  scroll-margin-top: var(--vp-nav-height);
+}
+
+.ehr-quiz [tabindex="-1"]:focus-visible {
+  outline: 2.5px solid var(--ehr-brand);
+  outline-offset: 2px;
+}
+
 .ehr-q-stage,
 .ehr-paper-item {
   background-color: var(--ehr-surface);
@@ -772,7 +791,6 @@ function onModeTablistFocusout(e: FocusEvent) {
   padding: var(--ehr-s-4) var(--ehr-s-5);
   margin-bottom: var(--ehr-s-5);
   background-color: var(--ehr-surface-subtle);
-  border-left: 3px solid var(--ehr-brand);
   border-radius: var(--ehr-r-sm);
 }
 

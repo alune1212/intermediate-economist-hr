@@ -148,7 +148,7 @@ onBeforeUnmount(() => {
   width: 36px;
   height: 36px;
   border-radius: var(--ehr-r-sm);
-  border: 1px solid var(--ehr-border);
+  border: 1px solid var(--ehr-border-strong);
   background-color: var(--ehr-surface);
   color: var(--ehr-ink-2);
   font-size: 20px;

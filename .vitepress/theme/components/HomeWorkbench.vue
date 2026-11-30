@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { withBase } from 'vitepress'
 import {
   chapters,
@@ -35,13 +35,15 @@ import ProgressIO from './ProgressIO.vue'
 
 const mounted = ref(false)
 const legalDialogRef = ref<InstanceType<typeof LegalQuickDialog> | null>(null)
-const sessionDueItems = ref<DueReviewItem[]>([])
+const nowDate = ref('')
+const sessionReviewedKeys = ref(new Set<string>())
+let midnightTimer: number | undefined
 const liveNotice = ref('')
 
 // 科学通关路径选项卡（手动激活 roving tabindex 模式）
-const pathTabs: { key: Subject; label: string }[] = [
-  { key: 'hr', label: '人力实务（3 站 19 章）' },
-  { key: 'econ', label: '经济基础（6 板块 37 章）' }
+const pathTabs: { key: Subject; label: string; scope: string }[] = [
+  { key: 'hr', label: '人力实务', scope: '（3 站 19 章）' },
+  { key: 'econ', label: '经济基础', scope: '（6 板块 37 章）' }
 ]
 const activePathSubject = ref<Subject>('hr')
 const focusedPathSubject = ref<Subject>('hr')
@@ -68,21 +70,32 @@ const ECON_PART_GUIDE: Record<string, string> = {
 // 默认首章（人力第 7 章）用于 SSR 与客户端水合首帧，确保零水合不匹配
 const defaultStartChapter: Chapter = chapters.find((c) => c.id === 'hr-07') ?? chapters[0]
 
-function rebuildSessionDue() {
-  sessionDueItems.value = collectDueReviews(today(), getProgress)
+function refreshDate() {
+  const now = new Date()
+  nowDate.value = today(now)
+  const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+  window.clearTimeout(midnightTimer)
+  midnightTimer = window.setTimeout(refreshDate, nextMidnight.getTime() - now.getTime())
 }
 
 onMounted(() => {
   loadState()
-  rebuildSessionDue()
+  refreshDate()
+  document.addEventListener('visibilitychange', refreshDate)
+  window.addEventListener('focus', refreshDate)
   mounted.value = true
 })
 
-watch(stateVersion, () => {
-  if (mounted.value) rebuildSessionDue()
+onBeforeUnmount(() => {
+  window.clearTimeout(midnightTimer)
+  document.removeEventListener('visibilitychange', refreshDate)
+  window.removeEventListener('focus', refreshDate)
 })
 
-const nowDate = computed(() => (mounted.value ? today() : ''))
+watch(stateVersion, () => {
+  sessionReviewedKeys.value.clear()
+})
+
 const examDate = computed(() => state.examDate || DEFAULT_EXAM_DATE)
 const daysLeft = computed(() => (mounted.value ? calcDaysLeft(state.examDate) : null))
 
@@ -138,10 +151,10 @@ const totalSolidCount = computed(() => {
 const totalDonePct = computed(() => Math.round((totalDoneCount.value / chapters.length) * 100))
 const mistakeCount = computed(() => (mounted.value ? Object.keys(state.mistakes).length : 0))
 
-const pendingDueCount = computed(() => {
-  if (!mounted.value) return 0
-  return collectDueReviews(today(), getProgress).length
-})
+const sessionDueItems = computed(() =>
+  nowDate.value ? collectDueReviews(nowDate.value, getProgress, sessionReviewedKeys.value) : []
+)
+const pendingDueCount = computed(() => sessionDueItems.value.filter((item) => !isItemReviewed(item)).length)
 
 function chapterStatus(c: Chapter) {
   if (!mounted.value) return 'todo' as const
@@ -220,8 +233,11 @@ function isItemReviewed(item: DueReviewItem): boolean {
 }
 
 function onToggleDueItem(item: DueReviewItem) {
+  refreshDate()
   toggleReview(item.chapterId, item.reviewIndex)
   const doneNow = isItemReviewed(item)
+  if (doneNow) sessionReviewedKeys.value.add(item.key)
+  else sessionReviewedKeys.value.delete(item.key)
   const left = pendingDueCount.value
   liveNotice.value = doneNow
     ? `已完成第 ${item.chapter.no} 章 ${item.chapter.title} 的 D+${item.reviewDay} 复习打卡，当前待复习 ${left} 项。`
@@ -479,7 +495,7 @@ function onOpenLegalQuick(e: Event) {
             @click="activateTab(tab.key)"
             @keydown="onTabKeydown($event, idx, tab.key)"
           >
-            {{ tab.label }}
+            {{ tab.label }}<span class="ehr-tab-scope">{{ tab.scope }}</span>
           </button>
         </div>
       </div>
@@ -791,7 +807,6 @@ function onOpenLegalQuick(e: Event) {
   height: 100%;
   border-radius: 4px;
   background-color: var(--ehr-brand);
-  transition: width 0.2s ease;
 }
 
 .ehr-progress-fill.complete {
@@ -1411,6 +1426,16 @@ function onOpenLegalQuick(e: Event) {
   .ehr-tools-grid,
   .ehr-phase-list {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .ehr-section-top .ehr-tablist {
+    overflow: visible;
+  }
+
+  .ehr-tab-scope {
+    display: none;
   }
 }
 </style>

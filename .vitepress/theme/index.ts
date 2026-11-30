@@ -12,6 +12,7 @@ import StudyPlan from './components/StudyPlan.vue'
 import MistakeBook from './components/MistakeBook.vue'
 import ProgressIO from './components/ProgressIO.vue'
 import ChapterList from './components/ChapterList.vue'
+import SubjectNavLink from './components/SubjectNavLink.vue'
 import { syncRouteSearch } from './navigation'
 
 export default {
@@ -27,6 +28,7 @@ export default {
     app.component('MistakeBook', MistakeBook)
     app.component('ProgressIO', ProgressIO)
     app.component('ChapterList', ChapterList)
+    app.component('SubjectNavLink', SubjectNavLink)
 
     if (typeof window !== 'undefined') {
       syncRouteSearch()

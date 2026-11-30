@@ -96,8 +96,12 @@ export default defineConfig({
   markdown: {
     lineNumbers: false,
     config(md) {
-      // 在 Markdown 渲染期为所有数据表生成具名横向滚动容器，并为表头补齐 scope="col"
-      md.core.ruler.after('inline', 'ehr_table_wrap', (state) => {
+      // 由滚动外层管理焦点，内表沿用 Markdown 的原生属性渲染。
+      md.renderer.rules.table_open = (tokens, idx, options, _env, renderer) =>
+        renderer.renderToken(tokens, idx, options)
+
+      // 完成 Markdown 属性解析后再包装数据表。
+      md.core.ruler.push('ehr_table_wrap', (state) => {
         const out: typeof state.tokens = []
         let lastHeading = ''
         let inThead = false
@@ -121,7 +125,7 @@ export default defineConfig({
 
           if (tok.type === 'thead_open') inThead = true
           else if (tok.type === 'thead_close') inThead = false
-          else if (inThead && tok.type === 'th_open') {
+          else if (inThead && tok.type === 'th_open' && tok.attrGet('scope') === null) {
             tok.attrSet('scope', 'col')
           }
 
@@ -159,8 +163,8 @@ export default defineConfig({
     siteTitle: '中级经济师 人力资源',
     nav: [
       { text: '今日学习', link: '/' },
-      { text: '人力实务', link: '/02-hr-management/', activeMatch: '^/02-hr-management/' },
-      { text: '经济基础', link: '/01-economics-basics/', activeMatch: '^/01-economics-basics/' },
+      { component: 'SubjectNavLink', props: { subject: 'hr' } },
+      { component: 'SubjectNavLink', props: { subject: 'econ' } },
       { text: '速查', link: '/04-cheat-sheets/', activeMatch: '^/04-cheat-sheets/' },
       { text: '错题本', link: '/03-practice/mistakes/', activeMatch: '^/03-practice/' },
       { text: '学习计划', link: '/docs/study-plan', activeMatch: '^/docs/' }

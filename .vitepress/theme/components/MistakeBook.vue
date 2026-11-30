@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { withBase } from 'vitepress'
 import Quiz from './Quiz.vue'
 import { flatten, loadQuiz, quizIds, type Unit } from '../quiz'
@@ -36,8 +36,15 @@ const groups = computed(() => {
     }))
 })
 
+watch(groups, (availableGroups) => {
+  if (filter.value !== 'all' && !availableGroups.some((group) => group.id === filter.value)) {
+    filter.value = 'all'
+  }
+})
+
 function start() {
   const list = mistakes.value.filter((u) => filter.value === 'all' || u.chapter === filter.value)
+  if (!list.length) return
   // 冻结本轮题目快照，确保重做中某题连对两次移出后本轮题单与解析保持稳定
   session.value = list.map((u) => ({ ...u }))
   sessionSeed.value++
