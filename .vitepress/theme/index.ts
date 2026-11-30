@@ -13,6 +13,10 @@ import MistakeBook from './components/MistakeBook.vue'
 import ProgressIO from './components/ProgressIO.vue'
 import ChapterList from './components/ChapterList.vue'
 import SubjectNavLink from './components/SubjectNavLink.vue'
+import GuidedBlock from './components/GuidedBlock.vue'
+import QuickCheck from './components/QuickCheck.vue'
+import SourceBadge from './components/SourceBadge.vue'
+import EconSupplyDemandLab from './components/EconSupplyDemandLab.vue'
 import { syncRouteSearch } from './navigation'
 
 export default {
@@ -29,6 +33,10 @@ export default {
     app.component('ProgressIO', ProgressIO)
     app.component('ChapterList', ChapterList)
     app.component('SubjectNavLink', SubjectNavLink)
+    app.component('GuidedBlock', GuidedBlock)
+    app.component('QuickCheck', QuickCheck)
+    app.component('SourceBadge', SourceBadge)
+    app.component('EconSupplyDemandLab', EconSupplyDemandLab)
 
     if (typeof window !== 'undefined') {
       syncRouteSearch()

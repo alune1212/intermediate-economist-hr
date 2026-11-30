@@ -2,12 +2,14 @@
 export {
   flatten,
   fullScore,
+  ORIGIN_LABEL,
   scoreUnit,
   type BaseQ,
   type SingleQ,
   type MultiQ,
   type CaseQ,
   type Question,
+  type QuestionOrigin,
   type QuizFile,
   type Unit
 } from './quiz-core'

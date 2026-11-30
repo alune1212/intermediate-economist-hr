@@ -1,5 +1,12 @@
 // 自测题纯类型与考试计分核心（无 Vite 专属 API，供前端组件与 Node 回归测试共用）
 
+export type QuestionOrigin = 'past-exam-adapted' | 'syllabus-original'
+
+export const ORIGIN_LABEL: Record<QuestionOrigin, string> = {
+  'past-exam-adapted': '历年真题考法·2026新规核验',
+  'syllabus-original': '2026大纲原创'
+}
+
 export interface BaseQ {
   id: string
   stem: string
@@ -7,6 +14,8 @@ export interface BaseQ {
   answer: number[] // 0 起始的选项下标
   explain: string
   point?: string
+  origin?: QuestionOrigin
+  basis?: string
 }
 
 export interface SingleQ extends BaseQ {
@@ -22,6 +31,8 @@ export interface CaseQ {
   type: 'case'
   material: string
   point?: string
+  origin?: QuestionOrigin
+  basis?: string
   items: BaseQ[]
 }
 
@@ -42,6 +53,8 @@ export interface Unit {
   answer: number[]
   explain: string
   point?: string
+  origin?: QuestionOrigin
+  basis?: string
   material?: string
   caseId?: string
 }
@@ -60,6 +73,8 @@ export function flatten(file: QuizFile): Unit[] {
           answer: it.answer,
           explain: it.explain,
           point: it.point ?? q.point,
+          origin: it.origin ?? q.origin,
+          basis: it.basis ?? q.basis,
           material: q.material,
           caseId: q.id
         })
@@ -73,7 +88,9 @@ export function flatten(file: QuizFile): Unit[] {
         options: q.options,
         answer: q.answer,
         explain: q.explain,
-        point: q.point
+        point: q.point,
+        origin: q.origin,
+        basis: q.basis
       })
     }
   }

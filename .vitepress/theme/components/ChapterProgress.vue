@@ -8,6 +8,7 @@ import {
   addDays,
   getProgress,
   loadState,
+  setReadingMode,
   setStatus,
   state,
   today,
@@ -42,6 +43,7 @@ const rec = computed(() => {
 const statuses = Object.keys(STATUS_LABEL) as Status[]
 const quiz = computed(() => (mounted.value ? state.quiz[props.id] : undefined))
 const now = computed(() => (mounted.value ? today() : ''))
+const mode = computed(() => (mounted.value ? state.readingMode : 'guided'))
 
 function onSetStatus(s: Status) {
   setStatus(props.id, s)
@@ -83,6 +85,33 @@ function onToggleReview(index: number, day: number) {
           {{ STATUS_LABEL[s] }}
         </button>
       </div>
+    </div>
+
+    <div class="ehr-progress-row">
+      <span class="ehr-label">阅读模式</span>
+      <div class="ehr-seg" role="group" aria-label="切换阅读模式">
+        <button
+          type="button"
+          class="ehr-seg-btn"
+          :class="{ active: mode === 'guided' }"
+          :aria-pressed="mode === 'guided'"
+          @click="setReadingMode('guided')"
+        >
+          导学模式
+        </button>
+        <button
+          type="button"
+          class="ehr-seg-btn"
+          :class="{ active: mode === 'review' }"
+          :aria-pressed="mode === 'review'"
+          @click="setReadingMode('review')"
+        >
+          背诵模式
+        </button>
+      </div>
+      <span class="ehr-muted">
+        {{ mode === 'guided' ? '展开案例推导与节内快练，适合一轮精学' : '收起故事铺垫，聚焦考点骨架与速记复盘' }}
+      </span>
     </div>
 
     <div class="ehr-progress-row ehr-review-row">

@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, reactive, ref, useId, watch } from 'vue'
 import { withBase } from 'vitepress'
 import { chapters, partOf, subjects } from '../../data/chapters'
-import { flatten, fullScore, loadQuiz, type Unit } from '../quiz'
+import { flatten, loadQuiz, ORIGIN_LABEL, type Unit } from '../quiz'
 import {
   createQuizRound,
   getRoundEarnedScore,
@@ -14,7 +14,8 @@ import {
   type QuizMode,
   type QuizRoundState
 } from '../quiz-session'
-import { loadState, state, today } from '../store'
+import { loadState, setQuizMode, state, today } from '../store'
+import SourceBadge from './SourceBadge.vue'
 
 // 保持原有公开 Props 签名不变：<Quiz id="hr-03" /> 或 <Quiz :units="[...]" mode="mistakes" />
 const props = withDefaults(
@@ -27,8 +28,8 @@ type ViewMode = 'step' | 'paper'
 const uid = useId()
 const letters = 'ABCDE'
 const loading = ref(true)
-const viewMode = ref<ViewMode>('step')
-const focusedMode = ref<ViewMode>('step')
+const viewMode = computed<ViewMode>(() => state.quizMode === 'exam' ? 'paper' : 'step')
+const focusedMode = ref<ViewMode>(viewMode.value)
 const currentIndex = ref(0)
 const liveMessage = ref('')
 const stepQuestionRef = ref<HTMLElement | null>(null)
@@ -80,6 +81,9 @@ onMounted(() => {
 })
 
 watch(() => [props.id, props.units, props.mode], init)
+watch(viewMode, (mode) => {
+  focusedMode.value = mode
+})
 
 const chapterMeta = computed(() =>
   props.mode === 'chapter' && props.id ? chapters.find((c) => c.id === props.id) ?? null : null
@@ -283,7 +287,7 @@ function setModeTabRef(key: ViewMode, el: unknown) {
 }
 
 function activateViewMode(mode: ViewMode) {
-  viewMode.value = mode
+  setQuizMode(mode === 'paper' ? 'exam' : 'instant')
   focusedMode.value = mode
 }
 
@@ -409,6 +413,9 @@ function onModeTablistFocusout(e: FocusEvent) {
                 <span class="ehr-q-no ehr-num">第 {{ currentIndex + 1 }} / {{ round.units.length }} 题</span>
                 <span class="ehr-tag small">{{ kindLabel(currentUnit) }}</span>
                 <span class="ehr-q-points ehr-num">{{ kindScoreTip(currentUnit) }}</span>
+                <span v-if="currentUnit.origin && !currentGrade" class="ehr-tag small" :class="currentUnit.origin === 'past-exam-adapted' ? 'exam-origin' : 'ghost'">
+                  {{ ORIGIN_LABEL[currentUnit.origin] }}
+                </span>
                 <span v-if="currentGrade" class="ehr-tag small" :class="currentGrade.status === 'correct' ? 'ok' : currentGrade.status === 'partial' ? 'warn' : 'bad'">
                   {{ currentGrade.status === 'correct' ? '正确' : currentGrade.status === 'partial' ? '少选' : '错误' }}
                 </span>
@@ -454,11 +461,17 @@ function onModeTablistFocusout(e: FocusEvent) {
               <strong>{{ gradeVerdict(currentGrade) }}</strong>
               <span>标准答案：{{ formatAnswer(currentUnit) }}</span>
               <span v-if="currentUnit.point" class="ehr-explain-point">考点：{{ currentUnit.point }}</span>
+              <span v-if="currentUnit.origin" class="ehr-tag small" :class="currentUnit.origin === 'past-exam-adapted' ? 'exam-origin' : 'ghost'">
+                {{ ORIGIN_LABEL[currentUnit.origin] }}
+              </span>
             </div>
             <p v-if="currentGrade.removedFromMistakes" class="ehr-explain-removed">
               已连续 2 次答对本题，已自动从错题本移出（本轮解析仍保留供复盘）。
             </p>
             <p class="ehr-explain-body">{{ currentUnit.explain }}</p>
+            <div v-if="currentUnit.basis" class="ehr-explain-basis">
+              <SourceBadge :text="currentUnit.basis" />
+            </div>
           </div>
 
           <!-- 逐题闯关操作栏 -->
@@ -536,6 +549,9 @@ function onModeTablistFocusout(e: FocusEvent) {
                   <span class="ehr-q-no ehr-num">第 {{ idx + 1 }} 题</span>
                   <span class="ehr-tag small">{{ kindLabel(u) }}</span>
                   <span class="ehr-q-points ehr-num">{{ kindScoreTip(u) }}</span>
+                  <span v-if="u.origin && !round.graded[u.key]" class="ehr-tag small" :class="u.origin === 'past-exam-adapted' ? 'exam-origin' : 'ghost'">
+                    {{ ORIGIN_LABEL[u.origin] }}
+                  </span>
                   <span
                     v-if="round.graded[u.key]"
                     class="ehr-tag small"
@@ -580,11 +596,17 @@ function onModeTablistFocusout(e: FocusEvent) {
                 <strong>{{ gradeVerdict(round.graded[u.key]) }}</strong>
                 <span>标准答案：{{ formatAnswer(u) }}</span>
                 <span v-if="u.point" class="ehr-explain-point">考点：{{ u.point }}</span>
+                <span v-if="u.origin" class="ehr-tag small" :class="u.origin === 'past-exam-adapted' ? 'exam-origin' : 'ghost'">
+                  {{ ORIGIN_LABEL[u.origin] }}
+                </span>
               </div>
               <p v-if="round.graded[u.key].removedFromMistakes" class="ehr-explain-removed">
                 已连续 2 次答对本题，已自动从错题本移出（本轮解析仍保留供复盘）。
               </p>
               <p class="ehr-explain-body">{{ u.explain }}</p>
+              <div v-if="u.basis" class="ehr-explain-basis">
+                <SourceBadge :text="u.basis" />
+              </div>
             </div>
           </div>
         </div>

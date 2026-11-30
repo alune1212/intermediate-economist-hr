@@ -1,7 +1,9 @@
-// 浏览器本地存储的学习状态（进度、复习打卡、错题、自测成绩、考试日期）
+// 浏览器本地存储的学习状态（进度、复习打卡、错题、自测成绩、考试日期、阅读与做题模式）
 import { reactive, ref, watch } from 'vue'
 
 export type Status = 'todo' | 'learning' | 'done' | 'solid'
+export type ReadingMode = 'guided' | 'review'
+export type QuizMode = 'instant' | 'exam'
 
 export const STATUS_LABEL: Record<Status, string> = {
   todo: '未开始',
@@ -37,11 +39,19 @@ interface State {
   mistakes: Record<string, MistakeRec>
   quiz: Record<string, QuizRec>
   examDate?: string
+  readingMode: ReadingMode
+  quizMode: QuizMode
 }
 
 const KEY = 'ehr:v1'
 
-export const state = reactive<State>({ progress: {}, mistakes: {}, quiz: {} })
+export const state = reactive<State>({
+  progress: {},
+  mistakes: {},
+  quiz: {},
+  readingMode: 'guided',
+  quizMode: 'instant'
+})
 
 /** 每次整份状态被加载、导入、重置或跨标签页同步时递增，供视图重建会话快照 */
 export const stateVersion = ref(0)
@@ -71,6 +81,8 @@ function apply(raw: string | null) {
   state.mistakes = data.mistakes ?? {}
   state.quiz = data.quiz ?? {}
   state.examDate = data.examDate
+  state.readingMode = data.readingMode === 'review' ? 'review' : 'guided'
+  state.quizMode = data.quizMode === 'exam' ? 'exam' : 'instant'
   stateVersion.value++
 }
 
@@ -100,6 +112,14 @@ export function toggleReview(id: string, i: number) {
   const reviews = [...rec.reviews]
   reviews[i] = !reviews[i]
   state.progress[id] = { ...rec, reviews, firstDate: rec.firstDate ?? today() }
+}
+
+export function setReadingMode(mode: ReadingMode) {
+  state.readingMode = mode
+}
+
+export function setQuizMode(mode: QuizMode) {
+  state.quizMode = mode
 }
 
 export function exportState(): string {

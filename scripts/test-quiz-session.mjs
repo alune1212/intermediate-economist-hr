@@ -1,6 +1,7 @@
 // 自测双模式共享状态机回归测试（覆盖单选/多选/案例、空答、少选、重复检查、切换模式交卷、提前离开、单次保存、两轮移出错题）
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { flatten } from '../.vitepress/theme/quiz-core.ts'
 import {
   createQuizRound,
   getRoundEarnedScore,
@@ -44,6 +45,28 @@ const SAMPLE_UNITS = [
     point: '试用期综合案例'
   }
 ]
+
+test('自测保留题目来源、依据及案例小题的继承和覆盖', () => {
+  const question = { stem: '题干', options: ['正确', '错误'], answer: [0], explain: '解析' }
+  const units = flatten({
+    id: 'hr-01',
+    questions: [
+      { ...question, id: 'single', type: 'single', origin: 'syllabus-original', basis: '单选依据' },
+      {
+        id: 'case', type: 'case', material: '案例材料', origin: 'past-exam-adapted', basis: '案例依据',
+        items: [
+          { ...question, id: 'inherited' },
+          { ...question, id: 'overridden', origin: 'syllabus-original', basis: '小题依据' }
+        ]
+      }
+    ]
+  })
+  assert.deepEqual(units.map(({ origin, basis }) => [origin, basis]), [
+    ['syllabus-original', '单选依据'],
+    ['past-exam-adapted', '案例依据'],
+    ['syllabus-original', '小题依据']
+  ])
+})
 
 test('三类题型计分、少选0.5分、空答0分与重复检查幂等', () => {
   const store = { mistakes: {}, quiz: {} }
