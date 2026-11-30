@@ -110,3 +110,124 @@
 .ehr-status.done { background: var(--vp-c-brand-soft); color: var(--vp-c-brand-1); }
 .ehr-status.solid { background: rgba(22, 163, 74, 0.15); color: var(--ehr-ok); }
 .ehr-io { display: flex; flex-direction: column; gap: 4px; }
+
+/* 导学情境块与依据徽章 */
+.ehr-guided {
+  border: 1px solid rgba(15, 118, 110, 0.28);
+  border-left: 4px solid var(--vp-c-brand-1);
+  border-radius: 10px;
+  margin: 16px 0;
+  background: linear-gradient(180deg, rgba(20, 184, 166, 0.06), var(--vp-c-bg-soft));
+  overflow: hidden;
+}
+.ehr-guided.collapsed {
+  background: var(--vp-c-bg-soft);
+  border-color: var(--vp-c-divider);
+  border-left-color: var(--vp-c-brand-2);
+}
+.ehr-guided-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+}
+.ehr-guided-head.clickable { cursor: pointer; }
+.ehr-guided-head.clickable:hover { background: var(--vp-c-default-soft); }
+.ehr-guided-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
+.ehr-guided-tag {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--vp-c-brand-1);
+  color: var(--vp-c-white);
+}
+.ehr-guided-toggle { font-size: 12px; color: var(--vp-c-brand-1); white-space: nowrap; }
+.ehr-guided-body { padding: 0 16px 12px; font-size: 14.5px; line-height: 1.78; }
+.ehr-guided-body p { margin: 8px 0; }
+
+.ehr-source-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 9px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.6;
+  background: rgba(15, 118, 110, 0.1);
+  color: var(--vp-c-brand-1);
+  border: 1px solid rgba(15, 118, 110, 0.24);
+  margin: 2px 4px 2px 0;
+  vertical-align: baseline;
+}
+.ehr-source-badge.syllabus {
+  background: rgba(37, 99, 235, 0.09);
+  color: #2563eb;
+  border-color: rgba(37, 99, 235, 0.24);
+}
+.dark .ehr-source-badge.syllabus { color: #60a5fa; border-color: rgba(96, 165, 250, 0.3); }
+
+/* 节内即学即练判断卡 */
+.ehr-quick-check {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 10px;
+  padding: 12px 16px;
+  margin: 16px 0;
+  background: var(--vp-c-bg-alt);
+}
+.ehr-quick-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
+.ehr-quick-stem { margin: 8px 0; font-size: 14.5px; line-height: 1.7; }
+.ehr-quick-explain-text { margin-top: 4px; }
+.ehr-link-btn { font-size: 12px; color: var(--vp-c-brand-1); cursor: pointer; background: none; border: none; padding: 2px 6px; }
+.ehr-link-btn:hover { text-decoration: underline; }
+
+/* 经济学可动沙盘 */
+.ehr-lab {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 12px;
+  margin: 18px 0;
+  background: var(--vp-c-bg-soft);
+  overflow: hidden;
+}
+.ehr-lab-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--vp-c-divider);
+  flex-wrap: wrap;
+}
+.ehr-lab-title-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14.5px; }
+.ehr-lab-body { padding: 14px 16px; }
+.ehr-lab-tabs { margin-bottom: 12px; flex-wrap: wrap; }
+.ehr-lab-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.ehr-chip {
+  padding: 4px 10px;
+  font-size: 12.5px;
+  border-radius: 999px;
+  border: 1px solid var(--vp-c-divider);
+  background: var(--vp-c-bg);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.ehr-chip:hover { border-color: var(--vp-c-brand-1); }
+.ehr-chip.active { background: var(--vp-c-brand-1); color: var(--vp-c-white); border-color: var(--vp-c-brand-1); }
+.ehr-lab-stage { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 16px; align-items: center; }
+@media (max-width: 720px) { .ehr-lab-stage { grid-template-columns: 1fr; } }
+.ehr-svg { width: 100%; height: auto; background: var(--vp-c-bg); border: 1px solid var(--vp-c-divider); border-radius: 8px; padding: 4px; }
+.ehr-lab-info p { margin: 8px 0; font-size: 14px; line-height: 1.72; }
+.ehr-lab-tip { padding: 8px 10px; border-radius: 8px; background: var(--vp-c-bg); border: 1px dashed var(--vp-c-divider); }
+.ehr-lab-slider-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; font-size: 13.5px; }
+.ehr-lab-slider-row input[type='range'] { width: 100%; max-width: 360px; accent-color: var(--vp-c-brand-1); }
+.ehr-text-ok { color: var(--ehr-ok); }
+.ehr-text-bad { color: var(--ehr-bad); }
+
+/* 自测增强样式 */
+.ehr-quiz-mode-wrap { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ehr-q-instant-bar { display: flex; align-items: center; gap: 10px; margin: 6px 0 4px; flex-wrap: wrap; }
+.ehr-btn.small { padding: 3px 12px; font-size: 13px; }
+.ehr-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.ehr-tag.exam-origin { background: rgba(217, 119, 6, 0.14); color: var(--ehr-warn); }
+.ehr-explain-basis { margin-top: 6px; }

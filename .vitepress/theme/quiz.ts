@@ -1,5 +1,12 @@
 // 自测题数据结构与加载（每章一个 JSON，按需懒加载）
 
+export type QuestionOrigin = 'past-exam-adapted' | 'syllabus-original'
+
+export const ORIGIN_LABEL: Record<QuestionOrigin, string> = {
+  'past-exam-adapted': '历年真题考法·2026新规核验',
+  'syllabus-original': '2026大纲原创'
+}
+
 export interface BaseQ {
   id: string
   stem: string
@@ -7,6 +14,8 @@ export interface BaseQ {
   answer: number[] // 0 起始的选项下标
   explain: string
   point?: string
+  origin?: QuestionOrigin
+  basis?: string
 }
 
 export interface SingleQ extends BaseQ {
@@ -20,6 +29,8 @@ export interface CaseQ {
   type: 'case'
   material: string
   point?: string
+  origin?: QuestionOrigin
+  basis?: string
   items: BaseQ[]
 }
 
@@ -40,6 +51,8 @@ export interface Unit {
   answer: number[]
   explain: string
   point?: string
+  origin?: QuestionOrigin
+  basis?: string
   material?: string
   caseId?: string
 }
@@ -59,10 +72,34 @@ export function flatten(file: QuizFile): Unit[] {
   for (const q of file.questions) {
     if (q.type === 'case') {
       for (const it of q.items) {
-        out.push({ key: it.id, chapter: file.id, kind: 'case', stem: it.stem, options: it.options, answer: it.answer, explain: it.explain, point: it.point ?? q.point, material: q.material, caseId: q.id })
+        out.push({
+          key: it.id,
+          chapter: file.id,
+          kind: 'case',
+          stem: it.stem,
+          options: it.options,
+          answer: it.answer,
+          explain: it.explain,
+          point: it.point ?? q.point,
+          origin: it.origin ?? q.origin,
+          basis: it.basis ?? q.basis,
+          material: q.material,
+          caseId: q.id
+        })
       }
     } else {
-      out.push({ key: q.id, chapter: file.id, kind: q.type, stem: q.stem, options: q.options, answer: q.answer, explain: q.explain, point: q.point })
+      out.push({
+        key: q.id,
+        chapter: file.id,
+        kind: q.type,
+        stem: q.stem,
+        options: q.options,
+        answer: q.answer,
+        explain: q.explain,
+        point: q.point,
+        origin: q.origin,
+        basis: q.basis
+      })
     }
   }
   return out
