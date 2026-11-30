@@ -68,7 +68,7 @@ export default defineConfig({
   base: '/intermediate-economist-hr/',
   cleanUrls: true,
   lastUpdated: true,
-  srcExclude: ['README.md', 'templates/**', 'node_modules/**'],
+  srcExclude: ['README.md', 'templates/**', 'node_modules/**', 'openspec/**'],
   head: [['meta', { name: 'theme-color', content: '#0f766e' }]],
   markdown: { lineNumbers: false },
   vite: { plugins: [localSearchAssets()] },
