@@ -44,6 +44,10 @@ const statuses = Object.keys(STATUS_LABEL) as Status[]
 const quiz = computed(() => (mounted.value ? state.quiz[props.id] : undefined))
 const now = computed(() => (mounted.value ? today() : ''))
 const mode = computed(() => (mounted.value ? state.readingMode : 'guided'))
+const coreJumpHref = computed(() => {
+  if (!mounted.value || typeof document === 'undefined') return '#正文精讲'
+  return document.getElementById('正文精讲') ? '#正文精讲' : '#核心考点精讲'
+})
 
 function onSetStatus(s: Status) {
   setStatus(props.id, s)
@@ -66,7 +70,7 @@ function onToggleReview(index: number, day: number) {
         返回{{ subjectShort }}目录
       </a>
       <div class="ehr-chapter-nav-jumps">
-        <a href="#核心考点精讲" class="ehr-chapter-nav-link">核心考点精讲</a>
+        <a :href="coreJumpHref" class="ehr-chapter-nav-link">进入正文</a>
         <a href="#自测题" class="ehr-chapter-nav-link accent">去做本章自测</a>
       </div>
     </div>
@@ -97,7 +101,7 @@ function onToggleReview(index: number, day: number) {
           :aria-pressed="mode === 'guided'"
           @click="setReadingMode('guided')"
         >
-          导学模式
+          沉浸读书
         </button>
         <button
           type="button"
@@ -106,11 +110,11 @@ function onToggleReview(index: number, day: number) {
           :aria-pressed="mode === 'review'"
           @click="setReadingMode('review')"
         >
-          背诵模式
+          备考冲刺
         </button>
       </div>
       <span class="ehr-muted">
-        {{ mode === 'guided' ? '展开案例推导与节内快练，适合一轮精学' : '收起故事铺垫，聚焦考点骨架与速记复盘' }}
+        {{ mode === 'guided' ? '像书一样顺着主线案例与逻辑推演通读，收起考纲干扰' : '展开考纲要求、收起长故事，聚焦考点骨架与速记复盘' }}
       </span>
     </div>
 

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { state, loadState } from '../store'
-import SourceBadge from './SourceBadge.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -9,7 +8,7 @@ const props = withDefaults(
     options: string[]
     answer: number
     explain: string
-    basis: string
+    basis?: string
     title?: string
   }>(),
   { title: '边读边断' }
@@ -57,9 +56,6 @@ function optClass(i: number) {
         <strong>{{ isRight ? '✔ 判断准确' : `✘ 再看一眼：正确选项是 ${letters[answer]}` }}</strong>
       </div>
       <div class="ehr-quick-explain-text">{{ explain }}</div>
-      <div class="ehr-explain-basis">
-        <SourceBadge :text="basis" />
-      </div>
     </div>
   </div>
 </template>
