@@ -21,8 +21,41 @@ export interface Chapter {
   stars: number
   syllabus: string
   changes2026: string
+  majorChange2026: boolean
   edition: number
 }
+
+export type HrOrderMode = 'recommended' | 'book'
+
+/** 人力实务科学推荐学习顺序：先专业理论、再人力实务、最后政策与社保法规 */
+export const HR_RECOMMENDED_PART_ORDER: readonly string[] = ['hr-2', 'hr-3', 'hr-1']
+
+/** 2026 版教材显式重点变动章节集合（依据教材版本变更记录与大纲核心新增/大幅改写） */
+export const MAJOR_CHANGE_2026_IDS: ReadonlySet<string> = new Set([
+  // 人力实务（8 章）
+  'hr-01',
+  'hr-03',
+  'hr-04',
+  'hr-06',
+  'hr-08',
+  'hr-15',
+  'hr-16',
+  'hr-17',
+  // 经济基础（13 章）
+  'econ-01',
+  'econ-03',
+  'econ-05',
+  'econ-08',
+  'econ-09',
+  'econ-10',
+  'econ-13',
+  'econ-14',
+  'econ-16',
+  'econ-22',
+  'econ-23',
+  'econ-26',
+  'econ-36'
+])
 
 export const EDITION = 2026
 
@@ -110,8 +143,9 @@ const hrRaw: Raw[] = [
 function build(subject: Subject, raw: Raw[]): Chapter[] {
   return raw.map(([part, no, title, slug, stars, sections, syllabus, changes2026]) => {
     const nn = String(no).padStart(2, '0')
+    const id = `${subject}-${nn}`
     return {
-      id: `${subject}-${nn}`,
+      id,
       subject,
       part,
       no,
@@ -121,6 +155,7 @@ function build(subject: Subject, raw: Raw[]): Chapter[] {
       stars,
       syllabus,
       changes2026: changes2026 ?? '',
+      majorChange2026: MAJOR_CHANGE_2026_IDS.has(id),
       edition: EDITION
     }
   })
@@ -130,6 +165,34 @@ export const chapters: Chapter[] = [...build('econ', econRaw), ...build('hr', hr
 
 export function partOf(c: Chapter): Part {
   return parts.find((p) => p.key === c.part)!
+}
+
+/** 按科目和章序返回部分列表（人力实务默认采用推荐学习顺序） */
+export function orderedParts(subject: Subject, hrOrder: HrOrderMode = 'recommended'): Part[] {
+  const list = parts.filter((p) => p.subject === subject)
+  if (subject !== 'hr' || hrOrder === 'book') return list
+  return [...list].sort(
+    (a, b) => HR_RECOMMENDED_PART_ORDER.indexOf(a.key) - HR_RECOMMENDED_PART_ORDER.indexOf(b.key)
+  )
+}
+
+/** 按科目和章序返回章节列表 */
+export function orderedChapters(subject: Subject, hrOrder: HrOrderMode = 'recommended'): Chapter[] {
+  const partList = orderedParts(subject, hrOrder)
+  return partList.flatMap((p) => chapters.filter((c) => c.part === p.key))
+}
+
+/** 将人力实务推荐章序与经济基础教材章序交替合并，用于首页学习推荐 */
+export function mergedRecommendedChapters(): Chapter[] {
+  const hrList = orderedChapters('hr', 'recommended')
+  const econList = orderedChapters('econ', 'book')
+  const merged: Chapter[] = []
+  const maxLen = Math.max(hrList.length, econList.length)
+  for (let i = 0; i < maxLen; i++) {
+    if (i < hrList.length) merged.push(hrList[i])
+    if (i < econList.length) merged.push(econList[i])
+  }
+  return merged
 }
 
 /** 站内链接（不含 base），如 /02-hr-management/01-policy/ch01-labor-contract */

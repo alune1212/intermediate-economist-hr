@@ -1,0 +1,217 @@
+/* Hallmark · v2.0.0 · shape: Active Path Academy · genre: modern-minimal · scope: app · theme: Cobalt Mist (custom) · nav: sticky-single-bar · hero: split-mission-stage · signature: 3D equilibrium sculpture mission card + scientific study path · copy: domain-real */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · tokenized light/dark surfaces and mapped VitePress theme variables so every page shares one coherent learning visual system */
+
+:root {
+  color-scheme: light;
+
+  /* 轻快课程路径舱 · 浅色语义令牌（正文 >= 4.5:1，控件边线与焦点环 >= 3:1） */
+  --ehr-canvas: #F3F6FB;
+  --ehr-surface: #FFFFFF;
+  --ehr-surface-subtle: #EDF2FA;
+  --ehr-surface-mission: #EAF1FB;
+  --ehr-surface-hover: #F7F9FD;
+  --ehr-border: #D9E3F0;
+  --ehr-border-strong: #7D93B2;
+  --ehr-border-mission: #C5D7F0;
+
+  --ehr-ink: #111D30;
+  --ehr-ink-2: #3F516B;
+  --ehr-ink-3: #51627B;
+  --ehr-ink-on-accent: #FFFFFF;
+
+  --ehr-brand: #1E4EC7;
+  --ehr-brand-deep: #163C9E;
+  --ehr-brand-edge: #123182;
+  --ehr-brand-soft: #E6EEFC;
+  --ehr-brand-track: rgba(30, 78, 199, 0.16);
+  --ehr-brand-ring: rgba(30, 78, 199, 0.08);
+
+  --ehr-ok: #0E6E52;
+  --ehr-ok-soft: #E2F4ED;
+  --ehr-ok-border: #78C3AA;
+
+  --ehr-warn: #8F4F04;
+  --ehr-warn-soft: #FDF0DB;
+  --ehr-warn-border: #DFB06A;
+
+  --ehr-bad: #B42B2B;
+  --ehr-bad-soft: #FCEAEA;
+  --ehr-bad-border: #E09292;
+
+  --ehr-backdrop: rgba(17, 29, 48, 0.44);
+  --ehr-backdrop-clear: rgba(17, 29, 48, 0);
+  --ehr-shadow-card: 0 2px 8px rgba(17, 29, 48, 0.05);
+  --ehr-shadow-modal: 0 16px 40px rgba(17, 29, 48, 0.22);
+  --ehr-hero-fade: linear-gradient(90deg, var(--ehr-surface-mission) 0%, rgba(234, 241, 251, 0) 26%);
+  --ehr-hero-fade-mobile: linear-gradient(180deg, var(--ehr-surface-mission) 0%, rgba(234, 241, 251, 0) 30%);
+  --ehr-selection-bg: #CFE0FC;
+  --ehr-selection-ink: #111D30;
+  --ehr-scroll-thumb: #6E85A5;
+  --ehr-scroll-track: #E8EEF7;
+
+  /* 字体与排印令牌 */
+  --ehr-font-display: "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --ehr-font-body: "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --ehr-font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+
+  /* 4px 间距标尺 */
+  --ehr-s-1: 4px;
+  --ehr-s-2: 8px;
+  --ehr-s-3: 12px;
+  --ehr-s-4: 16px;
+  --ehr-s-5: 20px;
+  --ehr-s-6: 24px;
+  --ehr-s-7: 28px;
+  --ehr-s-8: 32px;
+  --ehr-s-10: 40px;
+  --ehr-s-12: 48px;
+
+  /* 层级圆角 */
+  --ehr-r-sm: 8px;
+  --ehr-r-md: 12px;
+  --ehr-r-lg: 16px;
+  --ehr-r-pill: 999px;
+
+  /* 映射 VitePress 主题变量，全站统一视觉语言 */
+  --vp-font-family-base: var(--ehr-font-body);
+  --vp-font-family-mono: var(--ehr-font-mono);
+  --vp-c-bg: var(--ehr-canvas);
+  --vp-c-bg-alt: var(--ehr-surface);
+  --vp-c-bg-elv: var(--ehr-surface);
+  --vp-c-bg-soft: var(--ehr-surface-subtle);
+  --vp-c-divider: var(--ehr-border);
+  --vp-c-gutter: var(--ehr-border);
+  --vp-c-border: var(--ehr-border-strong);
+  --vp-c-text-1: var(--ehr-ink);
+  --vp-c-text-2: var(--ehr-ink-2);
+  --vp-c-text-3: var(--ehr-ink-3);
+  --vp-c-brand-1: var(--ehr-brand);
+  --vp-c-brand-2: var(--ehr-brand-deep);
+  --vp-c-brand-3: var(--ehr-brand);
+  --vp-c-brand-soft: var(--ehr-brand-soft);
+  --vp-c-default-soft: var(--ehr-surface-subtle);
+  --vp-nav-bg-color: var(--ehr-surface);
+  --vp-sidebar-bg-color: var(--ehr-surface);
+  --vp-local-search-bg: var(--ehr-surface);
+  --vp-custom-block-tip-bg: var(--ehr-ok-soft);
+  --vp-custom-block-tip-border: var(--ehr-ok-border);
+  --vp-custom-block-tip-text: var(--ehr-ink);
+  --vp-custom-block-warning-bg: var(--ehr-warn-soft);
+  --vp-custom-block-warning-border: var(--ehr-warn-border);
+  --vp-custom-block-warning-text: var(--ehr-ink);
+  --vp-custom-block-info-bg: var(--ehr-brand-soft);
+  --vp-custom-block-info-border: var(--ehr-border-mission);
+  --vp-custom-block-info-text: var(--ehr-ink);
+
+  font-synthesis: none;
+  line-break: strict;
+  accent-color: var(--ehr-brand);
+  caret-color: var(--ehr-brand);
+  scrollbar-color: var(--ehr-scroll-thumb) var(--ehr-scroll-track);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --ehr-canvas: #0E1522;
+  --ehr-surface: #151F31;
+  --ehr-surface-subtle: #1B273D;
+  --ehr-surface-mission: #18263E;
+  --ehr-surface-hover: #1E2C45;
+  --ehr-border: #273752;
+  --ehr-border-strong: #58739C;
+  --ehr-border-mission: #334C73;
+
+  --ehr-ink: #EFF4FC;
+  --ehr-ink-2: #BCCCE3;
+  --ehr-ink-3: #9BB0CE;
+  --ehr-ink-on-accent: #0B1220;
+
+  --ehr-brand: #7FA7FF;
+  --ehr-brand-deep: #9BBBFF;
+  --ehr-brand-edge: #4B74D6;
+  --ehr-brand-soft: rgba(127, 167, 255, 0.16);
+  --ehr-brand-track: rgba(127, 167, 255, 0.24);
+  --ehr-brand-ring: rgba(127, 167, 255, 0.14);
+
+  --ehr-ok: #5CD4AB;
+  --ehr-ok-soft: rgba(92, 212, 171, 0.15);
+  --ehr-ok-border: rgba(92, 212, 171, 0.42);
+
+  --ehr-warn: #F4B95A;
+  --ehr-warn-soft: rgba(244, 185, 90, 0.16);
+  --ehr-warn-border: rgba(244, 185, 90, 0.42);
+
+  --ehr-bad: #F28B8B;
+  --ehr-bad-soft: rgba(242, 139, 139, 0.16);
+  --ehr-bad-border: rgba(242, 139, 139, 0.42);
+
+  --ehr-backdrop: rgba(6, 10, 18, 0.68);
+  --ehr-backdrop-clear: rgba(6, 10, 18, 0);
+  --ehr-shadow-card: 0 2px 10px rgba(0, 0, 0, 0.28);
+  --ehr-shadow-modal: 0 20px 48px rgba(0, 0, 0, 0.45);
+  --ehr-hero-fade: linear-gradient(90deg, var(--ehr-surface-mission) 0%, rgba(24, 38, 62, 0.72) 18%, rgba(24, 38, 62, 0) 44%);
+  --ehr-hero-fade-mobile: linear-gradient(180deg, var(--ehr-surface-mission) 0%, rgba(24, 38, 62, 0.72) 20%, rgba(24, 38, 62, 0) 46%);
+  --ehr-selection-bg: rgba(127, 167, 255, 0.32);
+  --ehr-selection-ink: #EFF4FC;
+  --ehr-scroll-thumb: #667FA6;
+  --ehr-scroll-track: #131D2E;
+}
+
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--ehr-scroll-thumb);
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--ehr-scroll-track);
+  }
+}
+
+::selection {
+  background: var(--ehr-selection-bg);
+  color: var(--ehr-selection-ink);
+}
+
+html,
+body {
+  overflow-x: clip;
+  width: 100%;
+  background-color: var(--ehr-canvas);
+  color: var(--ehr-ink);
+}
+
+/* 所有交互元素的即时高对比键盘焦点轮廓（无渐入延迟） */
+:where(a, button, input, select, textarea, summary, [tabindex="0"]):focus-visible {
+  outline: 2.5px solid var(--ehr-brand);
+  outline-offset: 2px;
+}
+
+/* 屏幕阅读器可见工具类（按 modern-web-guidance accessibility 指南） */
+.ehr-sr-only:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

@@ -1,5 +1,5 @@
 // 浏览器本地存储的学习状态（进度、复习打卡、错题、自测成绩、考试日期）
-import { reactive, watch } from 'vue'
+import { reactive, ref, watch } from 'vue'
 
 export type Status = 'todo' | 'learning' | 'done' | 'solid'
 
@@ -43,6 +43,9 @@ const KEY = 'ehr:v1'
 
 export const state = reactive<State>({ progress: {}, mistakes: {}, quiz: {} })
 
+/** 每次整份状态被加载、导入、重置或跨标签页同步时递增，供视图重建会话快照 */
+export const stateVersion = ref(0)
+
 let loaded = false
 
 export function today(): string {
@@ -69,6 +72,7 @@ function apply(raw: string | null) {
   state.mistakes = data.mistakes ?? {}
   state.quiz = data.quiz ?? {}
   state.examDate = data.examDate
+  stateVersion.value++
 }
 
 /** 只在客户端 onMounted 中调用 */

@@ -1,112 +1,698 @@
-:root {
-  --vp-c-brand-1: #0f766e;
-  --vp-c-brand-2: #0d9488;
-  --vp-c-brand-3: #14b8a6;
-  --vp-c-brand-soft: rgba(20, 184, 166, 0.14);
-  --ehr-ok: #16a34a;
-  --ehr-bad: #dc2626;
-  --ehr-warn: #d97706;
-}
-.dark {
-  --vp-c-brand-1: #2dd4bf;
-  --vp-c-brand-2: #14b8a6;
-  --vp-c-brand-3: #0d9488;
+/* 轻快课程路径舱全局样式与学习组件样式（全部色彩、间距与字体均来自 tokens.css） */
+
+.ehr-num {
+  font-variant-numeric: tabular-nums;
 }
 
-.ehr-card {
-  border: 1px solid var(--vp-c-divider);
-  border-radius: 12px;
-  padding: 14px 18px;
-  margin: 16px 0;
-  background: var(--vp-c-bg-soft);
+/* ================= VitePress 全局外观精修（去硬核开源文档感） ================= */
+.VPNavBar {
+  background-color: var(--ehr-surface) !important;
+  border-bottom: 1px solid var(--ehr-border);
 }
-.ehr-muted { color: var(--vp-c-text-2); font-size: 0.88em; }
-.ehr-label { font-weight: 600; margin-right: 10px; min-width: 64px; }
-.ehr-tag {
-  display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px;
-  background: var(--vp-c-brand-soft); color: var(--vp-c-brand-1); margin-right: 6px; white-space: nowrap;
-}
-.ehr-tag.ghost { background: transparent; border: 1px solid var(--vp-c-divider); color: var(--vp-c-text-2); }
-.ehr-tag.small { font-size: 11px; padding: 0 6px; }
-.ehr-tag.warn { background: rgba(217, 119, 6, 0.14); color: var(--ehr-warn); }
-.ehr-stars { color: #f59e0b; letter-spacing: 1px; white-space: nowrap; }
 
-/* 进度 */
-.ehr-progress-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 0; }
-.ehr-seg { display: inline-flex; border: 1px solid var(--vp-c-divider); border-radius: 8px; overflow: hidden; }
-.ehr-seg-btn { padding: 3px 12px; font-size: 13px; border-right: 1px solid var(--vp-c-divider); }
-.ehr-seg-btn:last-child { border-right: none; }
-.ehr-seg-btn.active { background: var(--vp-c-brand-1); color: var(--vp-c-white); }
-.ehr-check { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
-.ehr-check small { color: var(--vp-c-text-3); }
-.ehr-check small.due { color: var(--ehr-warn); font-weight: 600; }
-
-/* 大纲卡片 */
-.ehr-syllabus p { margin: 6px 0; font-size: 14px; line-height: 1.7; }
-.ehr-syllabus-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-
-/* 自测 */
-.ehr-quiz-bar { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 14px; margin: 12px 0; color: var(--vp-c-text-2); }
-.ehr-score { font-weight: 700; color: var(--vp-c-brand-1); }
-.ehr-q { border-top: 1px dashed var(--vp-c-divider); padding: 12px 0; }
-.ehr-q-stem { line-height: 1.7; }
-.ehr-q-no {
-  display: inline-flex; justify-content: center; align-items: center; width: 22px; height: 22px; border-radius: 50%;
-  background: var(--vp-c-brand-1); color: var(--vp-c-white); font-size: 12px; margin-right: 6px;
+.VPNavBar .content-body {
+  background-color: transparent !important;
 }
-.ehr-material { background: var(--vp-c-bg-alt); border-left: 3px solid var(--vp-c-brand-1); padding: 10px 14px; margin: 8px 0 12px; border-radius: 6px; line-height: 1.75; font-size: 14px; }
-.vp-doc ul.ehr-opts { list-style: none; padding-left: 0; margin: 8px 0; }
-.vp-doc ul.ehr-opts li {
-  margin: 6px 0; padding: 6px 10px; border: 1px solid var(--vp-c-divider); border-radius: 8px; cursor: pointer; line-height: 1.6;
-  transition: border-color 0.15s, background 0.15s;
+
+.VPNavBarTitle .title {
+  font-family: var(--ehr-font-display);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ehr-ink);
+  white-space: nowrap;
 }
-.vp-doc ul.ehr-opts li:hover { border-color: var(--vp-c-brand-2); }
-.vp-doc ul.ehr-opts li.selected { border-color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); }
-.vp-doc ul.ehr-opts li.right { border-color: var(--ehr-ok); background: rgba(22, 163, 74, 0.1); }
-.vp-doc ul.ehr-opts li.wrong { border-color: var(--ehr-bad); background: rgba(220, 38, 38, 0.1); }
-.vp-doc ul.ehr-opts li.missed { border-style: dashed; border-color: var(--ehr-ok); }
-.ehr-opt-letter { font-weight: 700; margin-right: 8px; color: var(--vp-c-text-2); }
-.ehr-explain { font-size: 14px; line-height: 1.7; padding: 8px 12px; border-radius: 8px; background: rgba(220, 38, 38, 0.06); }
-.ehr-explain.ok { background: rgba(22, 163, 74, 0.07); }
-.ehr-quiz-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+
+.VPNavBarMenuLink {
+  font-weight: 600 !important;
+  white-space: nowrap;
+  border-radius: var(--ehr-r-sm);
+  padding: 0 var(--ehr-s-3) !important;
+  line-height: 36px !important;
+  height: 36px;
+  margin: auto 2px;
+  transition: color 0.16s ease, background-color 0.16s ease;
+}
+
+.VPNavBarMenuLink:hover {
+  background-color: var(--ehr-surface-subtle);
+  color: var(--ehr-ink);
+}
+
+.VPNavBarMenuLink.active {
+  color: var(--ehr-brand) !important;
+  background-color: var(--ehr-brand-soft);
+}
+
+.VPLocalSearchBox,
+.VPNavBarSearch .DocSearch-Button {
+  border-radius: var(--ehr-r-sm);
+}
+
+.VPSidebar {
+  background-color: var(--ehr-surface) !important;
+  border-right: 1px solid var(--ehr-border);
+}
+
+.VPFooter {
+  background-color: var(--ehr-canvas) !important;
+  border-top: 1px solid var(--ehr-border) !important;
+}
+
+.VPContent.is-home {
+  padding-bottom: 0;
+}
+
+/* 文档正文阅读页：使用纯净白底主卡片质感承托长文，避免冷硬技术手册感 */
+.VPDoc .content-container {
+  max-width: 780px;
+}
+
+.vp-doc h1,
+.vp-doc h2,
+.vp-doc h3,
+.vp-doc h4 {
+  font-family: var(--ehr-font-display);
+  color: var(--ehr-ink);
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+.vp-doc p {
+  line-height: 1.85;
+  color: var(--ehr-ink);
+  text-wrap: pretty;
+}
+
+.vp-doc li {
+  line-height: 1.82;
+}
+
+.vp-doc a {
+  color: var(--ehr-brand);
+  text-underline-offset: 3px;
+}
+
+.vp-doc a:hover {
+  color: var(--ehr-brand-deep);
+}
+
+.vp-doc .custom-block {
+  border-radius: var(--ehr-r-md);
+  border-width: 1px;
+  padding: var(--ehr-s-4) var(--ehr-s-5);
+}
+
+.vp-doc .custom-block-title {
+  font-weight: 700;
+  color: var(--ehr-ink);
+}
+
+/* ================= 通用按钮与语义控件 ================= */
+.ehr-btn,
+.ehr-btn-primary,
+.ehr-btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ehr-s-2);
+  min-height: 44px;
+  padding: var(--ehr-s-2) var(--ehr-s-5);
+  border-radius: var(--ehr-r-md);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+  text-decoration: none !important;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+
+.ehr-btn-primary {
+  background-color: var(--ehr-brand);
+  color: var(--ehr-ink-on-accent) !important;
+  border: 1.5px solid var(--ehr-brand);
+  box-shadow: 0 3px 0 var(--ehr-brand-edge);
+}
+
+.ehr-btn-primary:hover:not(:disabled) {
+  background-color: var(--ehr-brand-deep);
+  border-color: var(--ehr-brand-deep);
+}
+
+.ehr-btn-primary:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+.ehr-btn-outline,
 .ehr-btn {
-  display: inline-block; padding: 6px 16px; border-radius: 8px; border: 1px solid var(--vp-c-divider);
-  font-size: 14px; cursor: pointer; background: var(--vp-c-bg);
+  background-color: transparent;
+  color: var(--ehr-ink) !important;
+  border: 1.5px solid var(--ehr-border-strong);
 }
-.ehr-btn:hover { border-color: var(--vp-c-brand-1); }
-.ehr-btn.primary { background: var(--vp-c-brand-1); color: var(--vp-c-white); border-color: var(--vp-c-brand-1); }
-.ehr-btn.danger { color: var(--ehr-bad); }
-.ehr-quiz-actions select { border: 1px solid var(--vp-c-divider); border-radius: 8px; padding: 5px 8px; background: var(--vp-c-bg); }
 
-/* 仪表盘 */
-.ehr-dash-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-.ehr-dash-grid.two { grid-template-columns: repeat(2, 1fr); }
-.ehr-dash-grid .ehr-card { margin: 0; }
-.ehr-dash { display: flex; flex-direction: column; gap: 16px; }
-.ehr-dash > .ehr-card { margin: 0; }
-@media (max-width: 760px) { .ehr-dash-grid, .ehr-dash-grid.two { grid-template-columns: 1fr; } }
-.ehr-big { font-size: 34px; font-weight: 800; color: var(--vp-c-brand-1); line-height: 1.3; }
-.ehr-big small { font-size: 14px; font-weight: 500; color: var(--vp-c-text-2); }
-.ehr-countdown input { border: 1px solid var(--vp-c-divider); border-radius: 6px; padding: 2px 6px; }
-.ehr-subject-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-.ehr-bar { height: 10px; border-radius: 999px; background: var(--vp-c-default-soft); overflow: hidden; margin: 6px 0 10px; }
-.ehr-bar.thin { height: 6px; margin: 0; flex: 1; }
-.ehr-bar > div { height: 100%; background: linear-gradient(90deg, var(--vp-c-brand-3), var(--vp-c-brand-1)); border-radius: 999px; }
-.ehr-part-row { display: flex; align-items: center; gap: 10px; font-size: 13px; margin: 6px 0; }
-.ehr-part-row > span:first-child { width: 150px; flex-shrink: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ehr-next { display: flex; align-items: center; gap: 6px; margin: 6px 0; font-size: 14px; flex-wrap: wrap; }
-.ehr-dash a, .ehr-chapter-list a, .ehr-mistakes a { color: var(--vp-c-brand-1); }
+.ehr-btn-outline:hover:not(:disabled),
+.ehr-btn:hover:not(:disabled) {
+  border-color: var(--ehr-brand);
+  color: var(--ehr-brand) !important;
+  background-color: var(--ehr-brand-soft);
+}
 
-/* 计划 */
-.ehr-phase { position: relative; }
-.ehr-phase.current { border-color: var(--vp-c-brand-1); box-shadow: 0 0 0 1px var(--vp-c-brand-1) inset; }
-.ehr-phase.past { opacity: 0.6; }
-.ehr-phase .ehr-tag { position: absolute; top: 14px; right: 18px; }
-.ehr-phase .ehr-subject-head { padding-right: 70px; }
+.ehr-btn.primary {
+  background-color: var(--ehr-brand);
+  color: var(--ehr-ink-on-accent) !important;
+  border-color: var(--ehr-brand);
+  box-shadow: 0 3px 0 var(--ehr-brand-edge);
+}
 
-/* 状态 */
-.ehr-status { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--vp-c-default-soft); white-space: nowrap; }
-.ehr-status.learning { background: rgba(217, 119, 6, 0.15); color: var(--ehr-warn); }
-.ehr-status.done { background: var(--vp-c-brand-soft); color: var(--vp-c-brand-1); }
-.ehr-status.solid { background: rgba(22, 163, 74, 0.15); color: var(--ehr-ok); }
-.ehr-io { display: flex; flex-direction: column; gap: 4px; }
+.ehr-btn.primary:hover:not(:disabled) {
+  background-color: var(--ehr-brand-deep);
+  border-color: var(--ehr-brand-deep);
+}
+
+.ehr-btn.danger {
+  color: var(--ehr-bad) !important;
+  border-color: var(--ehr-bad-border);
+}
+
+.ehr-btn.danger:hover:not(:disabled) {
+  background-color: var(--ehr-bad-soft);
+  border-color: var(--ehr-bad);
+}
+
+.ehr-btn:disabled,
+.ehr-btn-primary:disabled,
+.ehr-btn-outline:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.ehr-btn-compact {
+  min-height: 36px;
+  padding: var(--ehr-s-1) var(--ehr-s-3);
+  border-radius: var(--ehr-r-sm);
+  font-size: 13.5px;
+}
+
+/* 文本操作按钮 / 链接 */
+.ehr-text-action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ehr-s-1);
+  min-height: 36px;
+  padding: var(--ehr-s-1) var(--ehr-s-2);
+  border-radius: var(--ehr-r-sm);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ehr-brand) !important;
+  white-space: nowrap;
+  text-decoration: none !important;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.ehr-text-action:hover {
+  background-color: var(--ehr-brand-soft);
+  color: var(--ehr-brand-deep) !important;
+}
+
+/* 标准无障碍 Tablist（形状下划线 + 颜色双重指示，不改变尺寸） */
+.ehr-tablist {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  max-width: 100%;
+  padding: var(--ehr-s-1);
+  gap: var(--ehr-s-1);
+  background-color: var(--ehr-surface);
+  border: 1px solid var(--ehr-border);
+  border-radius: var(--ehr-r-md);
+}
+
+.ehr-tab {
+  position: relative;
+  flex: none;
+  padding: var(--ehr-s-2) var(--ehr-s-4);
+  min-height: 40px;
+  border-radius: var(--ehr-r-sm);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ehr-ink-2);
+  white-space: nowrap;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.ehr-tab:hover {
+  color: var(--ehr-ink);
+}
+
+.ehr-tab[aria-selected="true"] {
+  background-color: var(--ehr-brand-soft);
+  color: var(--ehr-brand);
+}
+
+.ehr-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: var(--ehr-s-3);
+  right: var(--ehr-s-3);
+  bottom: 2px;
+  border-block-end: 2.5px solid var(--ehr-brand);
+}
+
+/* 语义卡片与辅助文本 */
+.ehr-card {
+  background-color: var(--ehr-surface);
+  color: var(--ehr-ink);
+  border: 1px solid var(--ehr-border);
+  border-radius: var(--ehr-r-lg);
+  padding: var(--ehr-s-5) var(--ehr-s-6);
+  margin: var(--ehr-s-4) 0;
+}
+
+.ehr-muted {
+  color: var(--ehr-ink-2);
+  font-size: 14px;
+}
+
+.ehr-label {
+  font-weight: 600;
+  color: var(--ehr-ink);
+  margin-right: var(--ehr-s-3);
+  min-width: 64px;
+}
+
+.ehr-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--ehr-s-1) var(--ehr-s-3);
+  border-radius: var(--ehr-r-pill);
+  font-size: 12.5px;
+  font-weight: 700;
+  background-color: var(--ehr-brand-soft);
+  color: var(--ehr-brand);
+  white-space: nowrap;
+}
+
+.ehr-tag.ghost {
+  background-color: var(--ehr-surface-subtle);
+  border: 1px solid var(--ehr-border);
+  color: var(--ehr-ink-2);
+}
+
+.ehr-tag.small {
+  font-size: 12px;
+  padding: 2px var(--ehr-s-2);
+}
+
+.ehr-tag.warn {
+  background-color: var(--ehr-warn-soft);
+  color: var(--ehr-warn);
+}
+
+.ehr-tag.ok {
+  background-color: var(--ehr-ok-soft);
+  color: var(--ehr-ok);
+}
+
+.ehr-tag.bad {
+  background-color: var(--ehr-bad-soft);
+  color: var(--ehr-bad);
+}
+
+.ehr-stars {
+  color: var(--ehr-warn);
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+/* 状态徽章 */
+.ehr-status {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--ehr-s-1) var(--ehr-s-3);
+  border-radius: var(--ehr-r-pill);
+  font-size: 12.5px;
+  font-weight: 700;
+  background-color: var(--ehr-surface-subtle);
+  color: var(--ehr-ink-3);
+  white-space: nowrap;
+}
+
+.ehr-status.learning {
+  background-color: var(--ehr-warn-soft);
+  color: var(--ehr-warn);
+}
+
+.ehr-status.done {
+  background-color: var(--ehr-brand-soft);
+  color: var(--ehr-brand);
+}
+
+.ehr-status.solid {
+  background-color: var(--ehr-ok-soft);
+  color: var(--ehr-ok);
+}
+
+/* ================= 原生 <dialog> 顶层动效与防穿透滚动 ================= */
+dialog.ehr-dialog {
+  border: none;
+  border-radius: var(--ehr-r-lg);
+  background-color: var(--ehr-surface);
+  color: var(--ehr-ink);
+  padding: 0;
+  width: min(640px, calc(100% - 32px));
+  max-height: 84dvh;
+  box-shadow: var(--ehr-shadow-modal);
+  margin: auto;
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.22s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.ehr-dialog {
+    transform: translateY(8px) scale(0.97);
+  }
+}
+
+dialog.ehr-dialog.compact {
+  width: min(440px, calc(100% - 32px));
+}
+
+dialog.ehr-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.ehr-dialog[open]:where(:not([data-closing])) {
+  opacity: 1;
+}
+
+@starting-style {
+  dialog.ehr-dialog[open]:where(:not([data-closing])) {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.ehr-dialog[open]:where(:not([data-closing])) {
+    transform: translateY(0) scale(1);
+  }
+
+  @starting-style {
+    dialog.ehr-dialog[open]:where(:not([data-closing])) {
+      transform: translateY(8px) scale(0.97);
+    }
+  }
+}
+
+dialog.ehr-dialog::backdrop {
+  background-color: var(--ehr-backdrop-clear);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  transition-property: background-color, display, overlay;
+  transition-duration: 0.22s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
+  background-color: var(--ehr-backdrop);
+}
+
+@starting-style {
+  dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
+    background-color: var(--ehr-backdrop-clear);
+  }
+}
+
+.ehr-dialog-inner {
+  padding: var(--ehr-s-6);
+  overflow-y: auto;
+  max-height: 84dvh;
+}
+
+.ehr-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ehr-s-3);
+  margin-bottom: var(--ehr-s-4);
+}
+
+.ehr-dialog-head h1 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.35;
+  color: var(--ehr-ink);
+}
+
+/* ================= 响应式数据表容器 ================= */
+.ehr-table-wrap {
+  overflow-x: auto;
+  max-inline-size: 100%;
+  inline-size: 100%;
+  container-type: inline-size;
+  margin: var(--ehr-s-4) 0 var(--ehr-s-6);
+  border: 1px solid var(--ehr-border);
+  border-radius: var(--ehr-r-md);
+  background-color: var(--ehr-surface);
+  -webkit-overflow-scrolling: touch;
+}
+
+.ehr-table-wrap:focus-visible {
+  outline: 2.5px solid var(--ehr-brand);
+  outline-offset: 2px;
+}
+
+.vp-doc .ehr-table-wrap table,
+.ehr-table-wrap table {
+  display: table !important;
+  width: 100%;
+  margin: 0 !important;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: visible !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.vp-doc .ehr-table-wrap tr,
+.ehr-table-wrap tr {
+  background-color: transparent !important;
+  border-top: none !important;
+}
+
+.vp-doc .ehr-table-wrap th,
+.vp-doc .ehr-table-wrap td,
+.ehr-table-wrap th,
+.ehr-table-wrap td {
+  border: none !important;
+  border-bottom: 1px solid var(--ehr-border) !important;
+  padding: var(--ehr-s-3) var(--ehr-s-4);
+  text-align: left;
+  vertical-align: top;
+  background-color: transparent !important;
+  font-size: 14.5px;
+  line-height: 1.65;
+}
+
+.vp-doc .ehr-table-wrap thead th,
+.ehr-table-wrap thead th {
+  background-color: var(--ehr-surface-subtle) !important;
+  color: var(--ehr-ink);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.vp-doc .ehr-table-wrap tbody tr:last-child td,
+.vp-doc .ehr-table-wrap tbody tr:last-child th,
+.ehr-table-wrap tbody tr:last-child td,
+.ehr-table-wrap tbody tr:last-child th {
+  border-bottom: none !important;
+}
+
+@container (width < 520px) {
+  .vp-doc .ehr-table-wrap th,
+  .vp-doc .ehr-table-wrap td,
+  .ehr-table-wrap th,
+  .ehr-table-wrap td {
+    padding: var(--ehr-s-2) var(--ehr-s-3);
+    font-size: 13.5px;
+    min-width: 96px;
+  }
+}
+
+/* ================= 既有组件兼容与布局兜底 ================= */
+.ehr-progress-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ehr-s-2) var(--ehr-s-3);
+  margin: var(--ehr-s-1) 0;
+}
+
+.ehr-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--ehr-s-2);
+}
+
+.ehr-seg-btn {
+  padding: var(--ehr-s-1) var(--ehr-s-3);
+  min-height: 36px;
+  font-size: 13.5px;
+  font-weight: 600;
+  border-radius: var(--ehr-r-pill);
+  border: 1.5px solid var(--ehr-border-strong);
+  background-color: var(--ehr-surface-subtle);
+  color: var(--ehr-ink-2);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.ehr-seg-btn:hover {
+  border-color: var(--ehr-brand);
+  color: var(--ehr-brand);
+}
+
+.ehr-seg-btn.active {
+  background-color: var(--ehr-brand);
+  border-color: var(--ehr-brand);
+  color: var(--ehr-ink-on-accent);
+}
+
+.ehr-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ehr-s-2);
+  font-size: 13.5px;
+  color: var(--ehr-ink-2);
+  cursor: pointer;
+}
+
+.ehr-check small {
+  color: var(--ehr-ink-3);
+}
+
+.ehr-check small.due {
+  color: var(--ehr-warn);
+  font-weight: 700;
+}
+
+/* 旧版仪表盘保留兼容样式 */
+.ehr-dash-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ehr-s-4);
+}
+
+.ehr-dash-grid.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ehr-dash {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ehr-s-4);
+}
+
+.ehr-dash-grid .ehr-card,
+.ehr-dash > .ehr-card {
+  margin: 0;
+}
+
+.ehr-big {
+  font-size: 32px;
+  font-weight: 800;
+  color: var(--ehr-brand);
+  line-height: 1.3;
+}
+
+.ehr-big small {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ehr-ink-2);
+}
+
+.ehr-subject-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--ehr-s-2);
+  margin-bottom: var(--ehr-s-2);
+}
+
+.ehr-bar {
+  height: 8px;
+  border-radius: 4px;
+  background-color: var(--ehr-brand-track);
+  overflow: hidden;
+  margin: var(--ehr-s-2) 0 var(--ehr-s-3);
+}
+
+.ehr-bar.thin {
+  height: 6px;
+  margin: 0;
+  flex: 1;
+}
+
+.ehr-bar > div {
+  height: 100%;
+  background-color: var(--ehr-brand);
+  border-radius: 4px;
+}
+
+.ehr-part-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ehr-s-3);
+  font-size: 13.5px;
+  margin: var(--ehr-s-2) 0;
+}
+
+.ehr-part-row > span:first-child {
+  width: 150px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ehr-next {
+  display: flex;
+  align-items: center;
+  gap: var(--ehr-s-2);
+  margin: var(--ehr-s-2) 0;
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+
+.ehr-quiz-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ehr-s-3);
+  margin-top: var(--ehr-s-3);
+}
+
+.ehr-quiz-actions select {
+  min-height: 44px;
+  border: 1.5px solid var(--ehr-border-strong);
+  border-radius: var(--ehr-r-md);
+  padding: var(--ehr-s-2) var(--ehr-s-3);
+  background-color: var(--ehr-surface);
+  color: var(--ehr-ink);
+  font-size: 14.5px;
+}
+
+@media (max-width: 760px) {
+  .ehr-dash-grid,
+  .ehr-dash-grid.two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
