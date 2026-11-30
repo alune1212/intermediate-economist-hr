@@ -69,6 +69,7 @@ export default defineConfig({
   cleanUrls: true,
   lastUpdated: true,
   srcExclude: [
+    'AGENTS.md',
     'README.md',
     'templates/**',
     'node_modules/**',
