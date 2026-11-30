@@ -1,0 +1,1348 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>中级经济师 人力资源学习站 — 方向三：夜读伴学工作台</title>
+<!--
+方向卡摘要（方向三 · 夜读伴学工作台）：
+- 逻辑与来源：现实参照 · Readwise Reader Web 应用三栏伴学机制（refs/ref-readwise.png 实测：极窄左导航轨 + 中间低噪阅读队列/精读器 + 右侧上下文 Notebook 伴学栏）
+- 借的是什么：三栏上下文共生结构（队列行底微进度线、阅读区可点击划词荧光高亮、右侧动态抽屉同步大纲/摘记/随堂速测）。
+- 不借的、自己长的：不借 Readwise 落地页紫红渐变与深蓝底；专为在职考生晚间 20:00–22:00 备考推导「深炭苔护眼暗场」：
+  背景 #131816、工作面 #1A201D、结构线 #2C3631、暖月白主字 #ECF0ED（对比度 >13:1）、手划荧光暖黄 #E6C25A、鼠尾草已掌握绿 #6AC29B。
+- 主角素材：三栏夜读伴学工作台本身（可真实点击荧光划重点并实时回流右侧笔记本 + 同屏随堂速测）。
+- form 来自内容的哪里：在职备考多在夜间，高频动作是「读讲义—核对2026变动—划法条数字—随堂做题」，三栏伴学台让这些动作无需跳页一气呵成。
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #131816;
+    --surface: #1A201D;
+    --surface-2: #212925;
+    --surface-hover: #27312C;
+    --line: #2C3631;
+    --line-strong: #3B4942;
+    --text: #ECF0ED;
+    --text-2: #A3B0A8;
+    --text-3: #7A8880;
+    --gold: #E6C25A;
+    --gold-dim: rgba(230, 194, 90, 0.16);
+    --gold-mark: rgba(230, 194, 90, 0.25);
+    --sage: #6AC29B;
+    --sage-dim: rgba(106, 194, 155, 0.14);
+    --coral: #E0786B;
+    --coral-dim: rgba(224, 120, 107, 0.15);
+    --sky: #7BAAD8;
+    --sky-dim: rgba(123, 170, 216, 0.14);
+    --font-ui: "IBM Plex Sans", "Noto Sans SC", "PingFang SC", sans-serif;
+    --font-serif: "Noto Serif SC", "Songti SC", serif;
+    font-synthesis: none;
+    line-break: strict;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-ui);
+    font-size: 15px;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, h4 { margin: 0; font-weight: 600; color: var(--text); text-wrap: balance; }
+  p { margin: 0 0 1em; text-wrap: pretty; }
+  button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+  input { font: inherit; color: inherit; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* 三栏全屏应用壳 */
+  .workbench {
+    display: grid;
+    grid-template-columns: 68px minmax(0, 1fr) 380px;
+    min-height: 100vh;
+  }
+
+  /* 左导轨 */
+  .rail {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    background: #0F1311;
+    border-right: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 18px 0 16px;
+    gap: 8px;
+    z-index: 30;
+  }
+  .rail-mark {
+    width: 38px;
+    height: 38px;
+    border-radius: 9px;
+    background: var(--gold);
+    color: #131816;
+    font-weight: 700;
+    font-size: 16px;
+    display: grid;
+    place-items: center;
+    margin-bottom: 14px;
+  }
+  .rail-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+    align-items: center;
+  }
+  .rail-btn {
+    width: 48px;
+    height: 48px;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    color: var(--text-2);
+    transition: background 0.15s, color 0.15s;
+    position: relative;
+  }
+  .rail-btn:hover { background: var(--surface); color: var(--text); }
+  .rail-btn[aria-current="page"] {
+    background: var(--surface-2);
+    color: var(--gold);
+  }
+  .rail-btn[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    left: -10px;
+    top: 12px;
+    bottom: 12px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--gold);
+  }
+  .rail-btn span { font-size: 10px; line-height: 1; }
+  .rail-bottom {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .rail-days {
+    padding: 8px 6px;
+    width: 50px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    text-align: center;
+  }
+  .rail-days strong { display: block; font-size: 14px; color: var(--gold); line-height: 1.1; }
+  .rail-days small { font-size: 10px; color: var(--text-3); }
+
+  /* 中间主工作区 */
+  .center-pane {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+  }
+  .pane-header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    height: 58px;
+    padding: 0 28px;
+    background: rgba(19, 24, 22, 0.92);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .pane-title {
+    font-size: 16px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .pane-title small {
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--text-3);
+  }
+  .pane-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .tool-chip {
+    padding: 6px 12px;
+    min-height: 34px;
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--text-2);
+    border: 1px solid transparent;
+    transition: all 0.15s;
+  }
+  .tool-chip:hover { color: var(--text); background: var(--surface); }
+  .tool-chip.active {
+    background: var(--surface-2);
+    border-color: var(--line-strong);
+    color: var(--text);
+  }
+
+  .pane-scroll {
+    padding: 18px 26px 36px;
+    flex: 1;
+    min-width: 0;
+  }
+  .view-slot[hidden] { display: none; }
+
+  /* ====== 中栏视图 1：今日专注队列 ====== */
+  .focus-banner {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 18px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .focus-banner h1 {
+    font-size: 18.5px;
+    margin-bottom: 2px;
+  }
+  .focus-banner p {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--text-2);
+  }
+  .banner-metric {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 13px;
+    color: var(--text-2);
+    white-space: nowrap;
+  }
+  .banner-metric strong { color: var(--gold); font-size: 16px; }
+  .btn-gold {
+    padding: 10px 20px;
+    min-height: 44px;
+    border-radius: 7px;
+    background: var(--gold);
+    color: #131816;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: filter 0.15s;
+  }
+  .btn-gold:hover { filter: brightness(1.07); }
+  .btn-ghost {
+    padding: 8px 14px;
+    min-height: 38px;
+    border-radius: 7px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 13.5px;
+    font-weight: 500;
+  }
+  .btn-ghost:hover { border-color: var(--gold); color: var(--gold); }
+
+  .queue-group-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-3);
+    margin: 14px 0 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--line);
+  }
+  .queue-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .queue-item {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 14px 13px;
+    border-radius: 8px;
+    background: var(--surface);
+    border: 1px solid transparent;
+    text-align: left;
+    transition: background 0.15s, border-color 0.15s;
+    overflow: hidden;
+  }
+  .queue-item:hover { background: var(--surface-2); }
+  .queue-item.selected {
+    background: var(--surface-2);
+    border-color: var(--line-strong);
+  }
+  .queue-item .thin-progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: rgba(255, 255, 255, 0.05);
+  }
+  .queue-item .thin-progress > i {
+    display: block;
+    height: 100%;
+    background: var(--sage);
+  }
+  .queue-item.due .thin-progress > i { background: var(--gold); }
+  .q-check-btn {
+    width: 22px;
+    height: 22px;
+    border-radius: 5px;
+    border: 1.5px solid var(--line-strong);
+    display: grid;
+    place-items: center;
+    background: transparent;
+    flex-shrink: 0;
+  }
+  .q-check-btn.done {
+    background: var(--sage);
+    border-color: var(--sage);
+    color: #0F1311;
+  }
+  .queue-title {
+    font-size: 15.5px;
+    font-weight: 500;
+    color: var(--text);
+    display: block;
+    margin-bottom: 2px;
+  }
+  .queue-item.done-item .queue-title {
+    text-decoration: line-through;
+    color: var(--text-3);
+  }
+  .queue-meta {
+    font-size: 13px;
+    color: var(--text-2);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .tag-pill {
+    font-size: 12px;
+    font-weight: 500;
+    padding: 3px 9px;
+    border-radius: 5px;
+    white-space: nowrap;
+  }
+  .tag-gold { background: var(--gold-dim); color: var(--gold); }
+  .tag-sage { background: var(--sage-dim); color: var(--sage); }
+  .tag-sky { background: var(--sky-dim); color: var(--sky); }
+  .tag-muted { background: rgba(255,255,255,0.06); color: var(--text-2); }
+
+  /* 底部双科掌握度条带 */
+  .dual-strip {
+    margin-top: 18px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .subj-strip-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 13px 16px;
+  }
+  .subj-strip-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 10px;
+  }
+  .subj-strip-head strong { font-size: 15px; }
+  .subj-strip-head span { font-size: 13px; color: var(--text-2); }
+  .bar-track {
+    height: 6px;
+    border-radius: 99px;
+    background: rgba(255,255,255,0.08);
+    overflow: hidden;
+    margin-bottom: 12px;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: var(--sage);
+  }
+  .mini-parts {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12.5px;
+    color: var(--text-2);
+  }
+  .mini-part-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  /* ====== 中栏视图 2：双科书库 ====== */
+  .search-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+  }
+  .search-input {
+    flex: 1;
+    min-width: 220px;
+    height: 42px;
+    padding: 0 14px;
+    border-radius: 8px;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    color: var(--text);
+    font-size: 14.5px;
+  }
+  .search-input::placeholder { color: var(--text-3); }
+  .search-input:focus { outline: none; border-color: var(--gold); }
+
+  .lib-row {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr) 82px 84px;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 7px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: background 0.14s;
+  }
+  .lib-row:hover { background: var(--surface); }
+  .lib-row.selected { background: var(--surface-2); border-color: var(--line-strong); }
+  .lib-no { font-size: 13px; color: var(--text-3); }
+  .lib-title { font-size: 15px; font-weight: 500; color: var(--text); display: block; }
+  .lib-sub { font-size: 12.5px; color: var(--text-3); }
+  .lib-stars { font-size: 12px; color: var(--gold); letter-spacing: 1px; }
+
+  /* ====== 中栏视图 3：沉浸夜读精读器 ====== */
+  .reader-canvas {
+    max-width: 660px;
+    margin: 0 auto;
+    padding-top: 8px;
+  }
+  .reader-canvas.serif-mode { font-family: var(--font-serif); }
+  .reader-canvas.size-sm { font-size: 15.5px; }
+  .reader-canvas.size-md { font-size: 17px; }
+  .reader-canvas.size-lg { font-size: 18.5px; }
+  .reader-kicker {
+    font-family: var(--font-ui);
+    font-size: 13px;
+    color: var(--sage);
+    margin-bottom: 8px;
+  }
+  .reader-canvas h1 {
+    font-size: clamp(26px, 2.5vw, 32px);
+    line-height: 1.32;
+    margin-bottom: 14px;
+  }
+  .reader-tip-bar {
+    font-family: var(--font-ui);
+    font-size: 13px;
+    color: var(--text-2);
+    padding: 10px 14px;
+    border-radius: 7px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    margin-bottom: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .reader-canvas h2 {
+    font-size: 20px;
+    margin: 30px 0 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .reader-canvas h3 {
+    font-size: 16.5px;
+    color: var(--gold);
+    margin: 22px 0 8px;
+  }
+  .reader-canvas p, .reader-canvas li {
+    line-height: 1.9;
+    color: #DFE6E1;
+  }
+  .reader-canvas ul { padding-left: 1.3em; margin: 0 0 16px; }
+  .reader-canvas li { margin-bottom: 8px; }
+
+  /* 可点击划重点的句子 */
+  .hl-target {
+    border-radius: 3px;
+    padding: 1px 3px;
+    cursor: pointer;
+    border-bottom: 1px dashed rgba(230, 194, 90, 0.45);
+    transition: background 0.16s, color 0.16s;
+  }
+  .hl-target:hover { background: rgba(230, 194, 90, 0.14); }
+  .hl-target.marked {
+    background: var(--gold-mark);
+    border-bottom: 1.5px solid var(--gold);
+    color: #FFF9E6;
+  }
+
+  .dark-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 18px 0 24px;
+    font-family: var(--font-ui);
+    font-size: 14px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .dark-table th, .dark-table td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--line);
+  }
+  .dark-table th { background: var(--surface-2); color: var(--text); font-weight: 600; }
+  .dark-table td { color: var(--text-2); }
+  .dark-table td strong { color: var(--text); }
+
+  /* ====== 右栏：上下文伴学面板 ====== */
+  .context-pane {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    background: var(--surface);
+    border-left: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+  }
+  .ctx-tabs {
+    height: 58px;
+    padding: 0 18px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: stretch;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .ctx-tab {
+    position: relative;
+    padding: 0 12px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-2);
+  }
+  .ctx-tab:hover { color: var(--text); }
+  .ctx-tab[aria-selected="true"] { color: var(--gold); font-weight: 600; }
+  .ctx-tab[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: 0;
+    border-bottom: 2px solid var(--gold);
+  }
+  .ctx-body {
+    padding: 20px 20px 36px;
+    flex: 1;
+  }
+  .ctx-panel[hidden] { display: none; }
+  .ctx-card {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+  }
+  .ctx-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-3);
+    margin-bottom: 6px;
+    display: block;
+  }
+  .ctx-card p { font-size: 13.5px; color: var(--text-2); margin: 0; line-height: 1.7; }
+
+  .status-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+    margin-top: 8px;
+  }
+  .st-btn {
+    padding: 7px 4px;
+    min-height: 36px;
+    font-size: 12px;
+    border-radius: 6px;
+    border: 1px solid var(--line-strong);
+    color: var(--text-2);
+    background: var(--surface);
+  }
+  .st-btn.active {
+    background: var(--gold);
+    border-color: var(--gold);
+    color: #131816;
+    font-weight: 600;
+  }
+
+  .note-card {
+    padding: 12px 14px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-top: 2px solid var(--gold);
+    border-radius: 7px;
+    margin-bottom: 10px;
+    font-size: 13.5px;
+    line-height: 1.65;
+    color: var(--text);
+  }
+  .note-card-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--text-3);
+  }
+  .note-del { color: var(--text-3); padding: 2px 6px; }
+  .note-del:hover { color: var(--coral); }
+
+  /* 侧栏随堂自测 */
+  .side-q {
+    padding: 14px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    margin-bottom: 14px;
+  }
+  .side-q-stem { font-size: 14px; line-height: 1.65; margin-bottom: 10px; color: var(--text); }
+  .side-opt {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+    text-align: left;
+    padding: 9px 11px;
+    min-height: 40px;
+    margin-bottom: 6px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    font-size: 13.5px;
+    color: var(--text-2);
+  }
+  .side-opt:hover { border-color: var(--line-strong); color: var(--text); }
+  .side-opt.selected { border-color: var(--gold); background: var(--gold-dim); color: var(--text); }
+  .side-opt.right { border-color: var(--sage); background: var(--sage-dim); color: #E8FFF4; }
+  .side-opt.wrong { border-color: var(--coral); background: var(--coral-dim); color: #FFEAE7; }
+  .side-exp {
+    margin-top: 8px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    line-height: 1.65;
+    background: var(--coral-dim);
+    color: var(--text);
+  }
+  .side-exp.ok { background: var(--sage-dim); }
+
+  /* 速查视图片段 */
+  .cheat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  .cheat-box {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 16px 18px;
+  }
+  .cheat-box h3 { font-size: 15.5px; margin-bottom: 8px; color: var(--gold); }
+  .cheat-box p { font-size: 13.5px; color: var(--text-2); margin: 0 0 6px; }
+
+  /* 移动端响应式 */
+  @media (max-width: 1080px) {
+    .workbench { grid-template-columns: 64px minmax(0, 1fr); }
+    .context-pane {
+      position: static;
+      height: auto;
+      grid-column: 2;
+      border-left: none;
+      border-top: 1px solid var(--line);
+    }
+  }
+  @media (max-width: 680px) {
+    .workbench { grid-template-columns: minmax(0, 1fr); padding-bottom: 66px; }
+    .center-pane, .context-pane { min-width: 0; max-width: 100vw; }
+    .rail {
+      position: fixed;
+      top: auto;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 60px;
+      flex-direction: row;
+      padding: 0 4px;
+      border-right: none;
+      border-top: 1px solid var(--line);
+    }
+    .rail-mark, .rail-bottom { display: none; }
+    .rail-nav { flex-direction: row; width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
+    .rail-btn { width: 100%; height: 48px; }
+    .rail-btn[aria-current="page"]::before { display: none; }
+    .context-pane { grid-column: 1; }
+    .pane-header { padding: 0 14px; }
+    .pane-title small, .queue-hint-desktop { display: none; }
+    .pane-scroll { padding: 14px 14px 28px; }
+    .queue-item { gap: 10px; padding: 11px 12px 13px; }
+    .queue-title { font-size: 14.5px; }
+    .dual-strip, .cheat-grid { grid-template-columns: 1fr; }
+    .lib-row { grid-template-columns: 42px 1fr auto; }
+    .lib-stars { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="workbench">
+  <!-- 最左 68px 图标导轨 -->
+  <aside class="rail" aria-label="主功能导轨">
+    <button type="button" class="rail-mark" data-go="home" title="中级经济师 人力资源">经</button>
+    <nav class="rail-nav" aria-label="工作台视图">
+      <button type="button" class="rail-btn" data-go="home" aria-current="page">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 9h8M8 13h5"/></svg>
+        <span>今日</span>
+      </button>
+      <button type="button" class="rail-btn" data-go="library">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4V5z"/><path d="M20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6V5z"/></svg>
+        <span>书库</span>
+      </button>
+      <button type="button" class="rail-btn" data-go="reader">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        <span>精读</span>
+      </button>
+      <button type="button" class="rail-btn" data-go="cheats">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg>
+        <span>速查</span>
+      </button>
+    </nav>
+    <div class="rail-bottom">
+      <button type="button" class="rail-days num" id="railExamBtn" title="点击修改目标考试日期">
+        <strong id="railDays">705</strong>
+        <small>距考天</small>
+      </button>
+    </div>
+  </aside>
+
+  <!-- 中间主工作区 -->
+  <main class="center-pane">
+    <header class="pane-header">
+      <div class="pane-title">
+        <span id="paneHeading">今日学习队列</span>
+        <small id="paneSub">2026 版教材 / 阶段一 一轮精读</small>
+      </div>
+      <div class="pane-tools" id="paneTools"></div>
+    </header>
+
+    <div class="pane-scroll">
+      <!-- 视图 1：今日队列 -->
+      <section id="slot-home" class="view-slot">
+        <div class="focus-banner">
+          <div>
+            <h1>今晚的 60 分钟备考节律</h1>
+            <p>先勾选下方 3 项到期复习，再从右侧进入「第 1 章 劳动合同管理与特殊用工」精读并随堂测验。</p>
+          </div>
+          <div class="banner-metric num">
+            <span>距考 <strong id="bannerDays">705</strong> 天</span>
+            <span>错题 <strong id="bannerMistakes" style="color:var(--coral);">4</strong> 题</span>
+          </div>
+        </div>
+
+        <div class="queue-group-title">
+          <span>今日到期复习（D+2 / D+7 / D+21）</span>
+          <span class="num" id="dueBadge">3 项待复盘</span>
+        </div>
+        <div class="queue-list" id="dueQueue"></div>
+
+        <div class="queue-group-title">
+          <span>正在推进的主线章节</span>
+          <span class="queue-hint-desktop">单击行右侧联动预览，双击直达精读</span>
+        </div>
+        <div class="queue-list" id="activeQueue"></div>
+
+        <div class="dual-strip">
+          <div class="subj-strip-card">
+            <div class="subj-strip-head">
+              <strong>人力实务（19 章）</strong>
+              <span class="num" id="hrProgText">3 / 19 已完成</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill" id="hrProgBar" style="width:16%"></div></div>
+            <div class="mini-parts num">
+              <div class="mini-part-row"><span>第一部分 政策法规（1–6 章）</span><span>0 / 6</span></div>
+              <div class="mini-part-row"><span>第二部分 专业理论（7–12 章）</span><span>2 / 6</span></div>
+              <div class="mini-part-row"><span>第三部分 人力实务（13–19 章）</span><span>1 / 7</span></div>
+            </div>
+          </div>
+          <div class="subj-strip-card">
+            <div class="subj-strip-head">
+              <strong>经济基础（37 章）</strong>
+              <span class="num" id="econProgText">3 / 37 已完成</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill" id="econProgBar" style="width:8%"></div></div>
+            <div class="mini-parts num">
+              <div class="mini-part-row"><span>经济学基础（1–10 章）</span><span>2 / 10</span></div>
+              <div class="mini-part-row"><span>财税与金融（11–22 章）</span><span>0 / 12</span></div>
+              <div class="mini-part-row"><span>统计、会计与法律（23–37 章）</span><span>1 / 15</span></div>
+            </div>
+          </div>
+        </div>
+        <p style="margin-top:20px;font-size:12.5px;color:var(--text-3);">
+          演示数据提示：队列进度与错题数为体验示例，落地 VitePress 后自动同步浏览器本地存储。
+        </p>
+      </section>
+
+      <!-- 视图 2：双科书库 -->
+      <section id="slot-library" class="view-slot" hidden>
+        <div class="search-row">
+          <input type="search" class="search-input" id="libSearch" placeholder="按章节名、2026 变动关键词检索全部 56 章（如：劳动合同、公司法、薪酬）" />
+          <button type="button" class="tool-chip active" data-lib-subj="all">全部 56 章</button>
+          <button type="button" class="tool-chip" data-lib-subj="hr">人力实务 19</button>
+          <button type="button" class="tool-chip" data-lib-subj="econ">经济基础 37</button>
+          <button type="button" class="tool-chip" data-lib-subj="changed">2026 变动</button>
+        </div>
+        <div id="libraryList"></div>
+      </section>
+
+      <!-- 视图 3：沉浸夜读精读器 -->
+      <section id="slot-reader" class="view-slot" hidden>
+        <article class="reader-canvas size-md" id="readerCanvas">
+          <div class="reader-kicker">人力实务 第一部分 我国人力资源与社会保险政策</div>
+          <h1>第 1 章 劳动合同管理与特殊用工</h1>
+          <div class="reader-tip-bar">
+            <span>点击正文带虚线的法条要点，可像荧光笔一样标黄并自动收录到右侧「荧光摘记」</span>
+            <span class="num" id="markCountBadge" style="color:var(--gold);font-weight:600;">已标 2 条</span>
+          </div>
+
+          <h2>第一节 劳动合同履行与变更</h2>
+          <h3>履行原则与履行地标准</h3>
+          <p>
+            劳动合同履行遵循两项原则：全面履行原则（劳动者须亲自履约、不得找人顶岗）与合法原则（不得以「自愿」突破强制底线，
+            <span class="hl-target marked" data-note-id="n1">2025 年 9 月施行的司法解释（二）明确约定不缴社保均无效，劳动者据此解除可主张经济补偿</span>）。
+          </p>
+          <p>
+            依据《劳动合同法实施条例》第十四条，履行地与注册地不一致的，最低工资、劳动保护及上年度社平工资等事项
+            <span class="hl-target" data-note-id="n2">一律先执行履行地规定；仅在注册地标准更高且双方明确约定按注册地执行时，才从其约定</span>。
+          </p>
+
+          <h3>口头变更的效力例外</h3>
+          <p>
+            变更劳动合同原则上采用书面形式。但依据《司法解释（一）》第四十三条，
+            <span class="hl-target" data-note-id="n3">口头变更已实际履行超过 1 个月且合法不违背公序良俗的，主张未书面而无效法院不予支持</span>。
+          </p>
+
+          <h2>第二节 解除路径、医疗期与经济补偿</h2>
+          <ul>
+            <li><strong>过错性辞退（第 39 条）</strong>：即时解除、无补偿、不受第 42 条保护期限制（注意：行政拘留不算追究刑事责任）。</li>
+            <li><strong>非过错性辞退（第 40 条）</strong>：提前 30 日书面或付 1 个月代通知金（按<strong>上一个月工资</strong>算），须付 N，受第 42 条限制。</li>
+            <li><strong>高薪经济补偿双封顶</strong>：<span class="hl-target marked" data-note-id="n4">月薪超当地社平工资 3 倍的，按 3 倍为基数且年限最高 12 年；未超 3 倍的没有 12 年上限</span>。</li>
+          </ul>
+
+          <h3>法定医疗期与累计病休周期</h3>
+          <table class="dark-table num">
+            <thead>
+              <tr><th>实际工龄</th><th>本单位工龄</th><th>法定医疗期</th><th>累计周期</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>10 年以下</td><td>5 年以下 / 5 年以上</td><td><strong>3 个月 / 6 个月</strong></td><td>6 / 12 个月</td></tr>
+              <tr><td>10 年以上</td><td>5 年以下</td><td><strong>6 个月</strong></td><td>12 个月</td></tr>
+              <tr><td>10 年以上</td><td>5–10 年</td><td><strong>9 个月</strong></td><td>15 个月</td></tr>
+              <tr><td>10 年以上</td><td>10–15 年</td><td><strong>12 个月</strong></td><td>18 个月</td></tr>
+              <tr><td>10 年以上</td><td>15–20 年 / 20 年以上</td><td><strong>18 / 24 个月</strong></td><td>24 / 30 个月</td></tr>
+            </tbody>
+          </table>
+          <p>
+            病休期间包含公休日与法定节假日；病假工资可低于最低工资，但
+            <span class="hl-target" data-note-id="n5">不得低于当地最低工资标准的 80%</span>。
+          </p>
+        </article>
+      </section>
+
+      <!-- 视图 4：速查与错题 -->
+      <section id="slot-cheats" class="view-slot" hidden>
+        <div class="cheat-grid">
+          <div class="cheat-box">
+            <h3>试用期上限（第 19 条）</h3>
+            <p class="num">3 月–1 年：≤1 个月 / 1–3 年：≤2 个月 / ≥3 年或无固定：≤6 个月。</p>
+            <p>易错：「以上」含本数，签满 1 年对应 2 个月；非全日制与不满 3 个月不得约定试用期。</p>
+          </div>
+          <div class="cheat-box">
+            <h3>经济性裁员（第 41 条）</h3>
+            <p class="num">20 人以上，或不足 20 人但占总数 10% 以上。</p>
+            <p>提前 30 日向工会或全体职工说明并向劳动行政部门「报告」（非审批），6 个月内优先招用。</p>
+          </div>
+          <div class="cheat-box">
+            <h3>劳务派遣核心数字</h3>
+            <p class="num">临时性 ≤6 个月 / 占比 ≤10% / 派遣合同 ≥2 年 / 注册资本 ≥200 万。</p>
+            <p>跨地区派遣：在岗看用工单位所在地，无活待岗看派遣单位所在地最低工资。</p>
+          </div>
+          <div class="cheat-box">
+            <h3>错题本状态（演示）</h3>
+            <p class="num">当前收录 <strong id="cheatMistakeNum" style="color:var(--coral);">4</strong> 题，连续做对 2 次自动移出。</p>
+            <p>可在右侧「随堂测验」直接作答，答错题目会自动累加。</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- 右侧 380px 上下文伴学面板 -->
+  <aside class="context-pane" aria-label="伴学上下文面板">
+    <div class="ctx-tabs" role="tablist" aria-label="伴学栏切换">
+      <button type="button" class="ctx-tab" role="tab" id="ctx-t-info" aria-selected="true" data-ctx="info">大纲与进度</button>
+      <button type="button" class="ctx-tab" role="tab" id="ctx-t-notes" aria-selected="false" data-ctx="notes">荧光摘记</button>
+      <button type="button" class="ctx-tab" role="tab" id="ctx-t-quiz" aria-selected="false" data-ctx="quiz">随堂速测</button>
+    </div>
+
+    <div class="ctx-body">
+      <!-- 伴学标签 1：大纲、2026变动、进度控制 -->
+      <div class="ctx-panel" id="ctx-p-info" role="tabpanel" aria-labelledby="ctx-t-info">
+        <div class="ctx-card">
+          <span class="ctx-label" id="ctxPartLabel">人力实务 第一部分</span>
+          <h3 id="ctxChapterTitle" style="font-size:16.5px;margin-bottom:8px;">第 1 章 劳动合同管理与特殊用工</h3>
+          <p id="ctxSyllabus">理解劳动合同履行的原则，依法履行、变更、解除、终止劳动合同，依法制定和实施劳动规章制度，依法管理特殊用工。</p>
+        </div>
+
+        <div class="ctx-card" style="border-color:rgba(230,194,90,0.35);">
+          <span class="ctx-label" style="color:var(--gold);">2026 版变动要点</span>
+          <p id="ctxChangeNote">新增：依据最高法司法解释（二），「劳动合同已经不能继续履行」认定情形；丧失或部分丧失劳动能力劳动者的合同终止按工伤保险规定执行。</p>
+        </div>
+
+        <div class="ctx-card">
+          <span class="ctx-label">本章学习状态</span>
+          <div class="status-row" id="ctxStatusRow">
+            <button type="button" class="st-btn" data-st="todo">未开始</button>
+            <button type="button" class="st-btn active" data-st="learning">学习中</button>
+            <button type="button" class="st-btn" data-st="done">已完成</button>
+            <button type="button" class="st-btn" data-st="solid">已巩固</button>
+          </div>
+          <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--text-2);">
+            <span>间隔复习打卡</span>
+            <span style="display:flex;gap:10px;">
+              <label><input type="checkbox" checked style="accent-color:var(--gold)" /> D+2</label>
+              <label><input type="checkbox" style="accent-color:var(--gold)" /> D+7</label>
+              <label><input type="checkbox" style="accent-color:var(--gold)" /> D+21</label>
+            </span>
+          </div>
+        </div>
+
+        <button type="button" class="btn-gold" style="width:100%;" id="ctxOpenReaderBtn">在中间栏精读本章讲义</button>
+      </div>
+
+      <!-- 伴学标签 2：我的荧光摘记 -->
+      <div class="ctx-panel" id="ctx-p-notes" role="tabpanel" aria-labelledby="ctx-t-notes" hidden>
+        <p style="font-size:13px;color:var(--text-3);margin-bottom:14px;">
+          在精读区点击任意带虚线的法条句子，此处会同步更新你的考前摘记卡片。
+        </p>
+        <div id="notesList"></div>
+      </div>
+
+      <!-- 伴学标签 3：同屏随堂速测 -->
+      <div class="ctx-panel" id="ctx-p-quiz" role="tabpanel" aria-labelledby="ctx-t-quiz" hidden>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-size:13px;color:var(--text-2);">
+          <span>第 1 章真题演练（5 题）</span>
+          <strong class="num" id="sideScoreText" style="color:var(--gold);"></strong>
+        </div>
+        <div id="sideQuizHost"></div>
+        <div style="display:flex;gap:8px;margin-top:10px;">
+          <button type="button" class="btn-gold" style="flex:1;" id="sideSubmitBtn">交卷看解析</button>
+          <button type="button" class="btn-ghost" id="sideResetBtn" hidden>重做</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script>
+const CHAPTERS = [
+  { id:'hr-01', subj:'hr', part:'第一部分 政策法规', no:1, title:'劳动合同管理与特殊用工', stars:5, changed:true, syllabus:'理解劳动合同履行的原则，依法履行、变更、解除、终止劳动合同，依法制定和实施劳动规章制度，依法管理特殊用工。', change:'2026 新增司法解释（二）“不能继续履行”认定情形及工伤伤残终止规则' },
+  { id:'hr-02', subj:'hr', part:'第一部分 政策法规', no:2, title:'社会保险法律', stars:3, changed:false, syllabus:'理解社会保险法律关系的主体、客体及立法原则。', change:'随第一部分整体前移，大纲稳定' },
+  { id:'hr-03', subj:'hr', part:'第一部分 政策法规', no:3, title:'社会保险体系', stars:5, changed:true, syllabus:'理解养老、医疗、工伤、失业、生育保险及补充保险实务。', change:'新增医保基金先行支付适用情形、工伤“非本人主要责任”界定' },
+  { id:'hr-04', subj:'hr', part:'第一部分 政策法规', no:4, title:'劳动争议调解仲裁', stars:4, changed:true, syllabus:'分析当事人权利义务、举证责任与劳动争议仲裁诉讼程序。', change:'调整劳动仲裁特殊处理情形' },
+  { id:'hr-05', subj:'hr', part:'第一部分 政策法规', no:5, title:'法律责任与行政执法', stars:3, changed:false, syllabus:'理解劳动保障监察与人社行政复议诉讼实务。', change:'随第一部分整体前移' },
+  { id:'hr-06', subj:'hr', part:'第一部分 政策法规', no:6, title:'人才管理与开发政策', stars:3, changed:true, syllabus:'理解人才评价、激励保障、教育培训与流动配置政策。', change:'原第 19 章重组为 5 节，新增突出业绩奖励规定' },
+  { id:'hr-07', subj:'hr', part:'第二部分 专业理论', no:7, title:'组织激励理论及其应用', stars:4, changed:false, syllabus:'理解需要与动机内涵，掌握主要激励理论及其在实践中的应用。', change:'章名调整，内容优化精简' },
+  { id:'hr-08', subj:'hr', part:'第二部分 专业理论', no:8, title:'领导行为理论及其应用', stars:4, changed:true, syllabus:'评估领导风格、决策风格并发展领导技能。', change:'“人际技能”相关知识点修改' },
+  { id:'hr-09', subj:'hr', part:'第二部分 专业理论', no:9, title:'组织设计与组织文化概述及其应用', stars:4, changed:false, syllabus:'掌握组织结构设计、组织文化类型分析与组织变革方法。', change:'内容优化精简' },
+  { id:'hr-10', subj:'hr', part:'第二部分 专业理论', no:10, title:'劳动力市场理论及其应用', stars:4, changed:false, syllabus:'运用供给、需求与市场均衡原理分析劳动力市场现实问题。', change:'原经济分析部分并入专业理论' },
+  { id:'hr-11', subj:'hr', part:'第二部分 专业理论', no:11, title:'工资与就业理论及其应用', stars:4, changed:false, syllabus:'理解工资水平差别、失业类型成因及促就业政策。', change:'内容稳定' },
+  { id:'hr-12', subj:'hr', part:'第二部分 专业理论', no:12, title:'人力资本投资理论及其应用', stars:4, changed:false, syllabus:'分析高等教育成本收益、在职培训类型与劳动力流动。', change:'内容稳定' },
+  { id:'hr-13', subj:'hr', part:'第三部分 人力实务', no:13, title:'战略性人力资源管理', stars:4, changed:false, syllabus:'建立高绩效工作系统、人才管理与人力资源数字化转型。', change:'保留“人力资源管理数字化转型”考点' },
+  { id:'hr-14', subj:'hr', part:'第三部分 人力实务', no:14, title:'人力资源规划', stars:4, changed:false, syllabus:'开展供求预测并制定人力供需平衡对策。', change:'内容稳定' },
+  { id:'hr-15', subj:'hr', part:'第三部分 人力实务', no:15, title:'甄选', stars:5, changed:true, syllabus:'采用信度、效度指标评估甄选方法并实施有效甄选。', change:'“履历分析”统一更名为“传记资料分析”' },
+  { id:'hr-16', subj:'hr', part:'第三部分 人力实务', no:16, title:'绩效管理', stars:5, changed:true, syllabus:'制定绩效计划、选择评价工具、开展反馈面谈与结果应用。', change:'战略性绩效管理相关内容修改（核心重点）' },
+  { id:'hr-17', subj:'hr', part:'第三部分 人力实务', no:17, title:'薪酬管理', stars:5, changed:true, syllabus:'建立全面薪酬战略、职位评价、股权激励与薪酬预算控制。', change:'股票期权激励对象相关规定修改（核心重点）' },
+  { id:'hr-18', subj:'hr', part:'第三部分 人力实务', no:18, title:'培训与开发', stars:4, changed:false, syllabus:'制定培训决策、评估效果与实施职业生涯管理。', change:'内容稳定' },
+  { id:'hr-19', subj:'hr', part:'第三部分 人力实务', no:19, title:'劳动关系', stars:3, changed:false, syllabus:'理解我国劳动关系调整体制与和谐劳动关系构建。', change:'内容稳定' },
+  { id:'econ-01', subj:'econ', part:'第一部分 经济学基础', no:1, title:'社会主义基本经济制度', stars:3, changed:true, syllabus:'理解所有制结构、收入分配制度与市场经济体制内涵。', change:'2026 改动最大：整章重写，新增《民营经济促进法》与三次分配细则' },
+  { id:'econ-02', subj:'econ', part:'第一部分 经济学基础', no:2, title:'市场需求、供给与均衡价格', stars:5, changed:false, syllabus:'运用均衡价格与弹性模型分析市场价格形成基础。', change:'更新部分经济数据，核心理论不变' },
+  { id:'econ-03', subj:'econ', part:'第一部分 经济学基础', no:3, title:'生产和成本理论', stars:4, changed:true, syllabus:'理解生产函数与短期成本曲线基本形状和特征。', change:'生产曲线相关内容扩充' },
+  { id:'econ-04', subj:'econ', part:'第一部分 经济学基础', no:4, title:'市场结构理论', stars:4, changed:false, syllabus:'辨别完全竞争、垄断、寡头市场生产者决策行为。', change:'框架不变' },
+  { id:'econ-08', subj:'econ', part:'第一部分 经济学基础', no:8, title:'经济增长和经济发展理论', stars:4, changed:true, syllabus:'掌握高质量发展、中国式现代化与经济波动原理。', change:'新增新质生产力与“十五五”表述' },
+  { id:'econ-14', subj:'econ', part:'第二部分 财政税收', no:14, title:'税收制度', stars:4, changed:true, syllabus:'掌握增值税、消费税、所得税与财产税基本内容。', change:'《增值税法》及企业所得税征管规则大幅修改' },
+  { id:'econ-19', subj:'econ', part:'第三部分 货币与金融', no:19, title:'中央银行与货币政策', stars:5, changed:false, syllabus:'掌握货币政策工具传导机制与金融“五篇大文章”。', change:'更新货币政策实践表述' },
+  { id:'econ-24', subj:'econ', part:'第四部分 统计', no:24, title:'描述统计', stars:5, changed:false, syllabus:'掌握集中趋势、离散程度与相关系数计算方法。', change:'核心公式不变' },
+  { id:'econ-30', subj:'econ', part:'第五部分 会计', no:30, title:'会计报表', stars:4, changed:false, syllabus:'掌握资产负债表、利润表与现金流量表编制方法。', change:'现金流量表述优化' },
+  { id:'econ-35', subj:'econ', part:'第六部分 法律', no:35, title:'合同法律制度', stars:5, changed:false, syllabus:'掌握合同订立、效力、履行、担保与违约责任。', change:'删减晦涩法理，章节顺序调整' },
+  { id:'econ-36', subj:'econ', part:'第六部分 法律', no:36, title:'公司法律制度', stars:5, changed:true, syllabus:'掌握公司设立、组织机构、股东权利与董监高义务。', change:'依据 2024 施行的新《公司法》全面更新' }
+];
+
+const QUIZ = [
+  { id:'q1', stem:'履行地（B 市）与注册地（A 市，标准更高）不一致且合同未约定适用哪一地标准，最低工资应执行（ ）。', options:['注册地 A 市标准','两地平均值','履行地 B 市规定','由用人单位单方决定'], answer:2, explain:'《实施条例》第 14 条：未约定一律执行履行地规定。' },
+  { id:'q2', stem:'口头变更岗位和薪资并已实际履行 3 个月且内容合法，员工以未书面为由主张无效，法院应（ ）。', options:['认定无效','不予支持其主张','认定效力待定','仅薪酬部分有效'], answer:1, explain:'《司法解释（一）》第 43 条：实际履行超 1 个月且合法，主张无效不予支持。' },
+  { id:'q3', stem:'社平月薪 9000 元，赵某工龄 14 年 4 个月、月薪 31000 元，公司协商解除应支付经济补偿（ ）元。', options:['391500','449500','372000','324000'], answer:3, explain:'双封顶：9000×3=27000 元，年限封顶 12 年，27000×12=324000 元。' },
+  { id:'q4', stem:'实际工龄 12 年、本单位 6 年，非因工患病享有的法定医疗期及累计周期为（ ）。', options:['9 个月 / 15 个月内','6 个月 / 12 个月内','12 个月 / 18 个月内','9 个月 / 18 个月内'], answer:0, explain:'10 年以上 + 本单位 5–10 年 = 9 个月，按 15 个月内累计。' },
+  { id:'q5', stem:'关于工伤伤残劳动者合同期满终止的说法，正确的是（ ）。', options:['1–4 级期满可终止','5–6 级单位可单方终止','7–10 级期满可终止并付两项一次性补助金','所有等级一律续延至退休'], answer:2, explain:'2026 新增考点：7–10 级期满可依法终止并享受一次性工伤医疗与伤残就业补助金。' }
+];
+
+const state = {
+  view: 'home',
+  examDate: '2028-11-04',
+  selectedId: 'hr-01',
+  libFilter: 'all',
+  serif: false,
+  fontSize: 'size-md',
+  statusMap: { 'hr-01':'learning', 'hr-07':'solid', 'hr-08':'done', 'hr-15':'solid', 'hr-16':'learning', 'econ-01':'done', 'econ-02':'learning', 'econ-03':'done', 'econ-24':'solid' },
+  dueItems: [
+    { id:'d1', cid:'hr-07', cycle:'D+2', hint:'需要层次、双因素与期望理论辨析', done:false, pct:85 },
+    { id:'d2', cid:'econ-01', cycle:'D+7', hint:'2026 重写章：民营经济促进法与三次分配', done:false, pct:70 },
+    { id:'d3', cid:'hr-15', cycle:'D+21', hint:'信度、效度与传记资料分析更名', done:false, pct:95 }
+  ],
+  marks: new Set(['n1', 'n4']),
+  picked: {},
+  submitted: false,
+  mistakes: 4
+};
+
+const ST_LABEL = { todo:'未开始', learning:'学习中', done:'已完成', solid:'已巩固' };
+
+function getChapter(id) { return CHAPTERS.find(c => c.id === id) || CHAPTERS[0]; }
+function getStatus(id) { return state.statusMap[id] || 'todo'; }
+
+function updateDays() {
+  const ms = new Date(state.examDate + 'T08:30:00+08:00').getTime() - Date.now();
+  const days = Math.max(0, Math.ceil(ms / 86400000));
+  document.getElementById('railDays').textContent = days;
+  const bd = document.getElementById('bannerDays');
+  if (bd) bd.textContent = days;
+}
+
+function setView(v) {
+  state.view = v;
+  ['home', 'library', 'reader', 'cheats'].forEach(k => {
+    document.getElementById('slot-' + k).hidden = (k !== v);
+  });
+  document.querySelectorAll('.rail-btn').forEach(b => {
+    if (b.dataset.go === v) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
+
+  const titles = {
+    home: ['今日学习队列', '2026 版教材 / 阶段一 一轮精读'],
+    library: ['双科章节书库', '实时检索 56 章大纲与 2026 变动'],
+    reader: ['沉浸夜读精读器', '人力实务 第 1 章'],
+    cheats: ['考前速查与错题', '高频硬性数字集中排雷']
+  };
+  document.getElementById('paneHeading').textContent = titles[v][0];
+  document.getElementById('paneSub').textContent = titles[v][1];
+  renderPaneTools();
+  if (v === 'library') renderLibrary();
+  if (v === 'reader') selectChapter('hr-01');
+}
+
+function renderPaneTools() {
+  const box = document.getElementById('paneTools');
+  if (state.view === 'reader') {
+    box.innerHTML = `
+      <button type="button" class="tool-chip ${state.serif ? 'active' : ''}" id="toggleSerifBtn">${state.serif ? '宋体精读' : '黑体清晰'}</button>
+      <button type="button" class="tool-chip" id="cycleSizeBtn">字号切换</button>
+    `;
+    document.getElementById('toggleSerifBtn').addEventListener('click', () => {
+      state.serif = !state.serif;
+      document.getElementById('readerCanvas').classList.toggle('serif-mode', state.serif);
+      renderPaneTools();
+    });
+    document.getElementById('cycleSizeBtn').addEventListener('click', () => {
+      const order = ['size-sm', 'size-md', 'size-lg'];
+      const next = order[(order.indexOf(state.fontSize) + 1) % order.length];
+      const el = document.getElementById('readerCanvas');
+      el.classList.remove(state.fontSize);
+      state.fontSize = next;
+      el.classList.add(next);
+    });
+  } else {
+    box.innerHTML = `<button type="button" class="tool-chip" id="quickQuizJump">打开随堂速测</button>`;
+    document.getElementById('quickQuizJump').addEventListener('click', () => setCtxTab('quiz'));
+  }
+}
+
+function selectChapter(id) {
+  state.selectedId = id;
+  const ch = getChapter(id);
+  const subj = ch.subj === 'hr' ? '人力实务' : '经济基础';
+  document.getElementById('ctxPartLabel').textContent = `${subj} ${ch.part}`;
+  document.getElementById('ctxChapterTitle').textContent = `第 ${ch.no} 章 ${ch.title}`;
+  document.getElementById('ctxSyllabus').textContent = ch.syllabus;
+  document.getElementById('ctxChangeNote').textContent = ch.change;
+  const st = getStatus(id);
+  document.querySelectorAll('#ctxStatusRow .st-btn').forEach(b => b.classList.toggle('active', b.dataset.st === st));
+  renderQueues();
+  if (state.view === 'library') renderLibrary();
+}
+
+function renderQueues() {
+  const left = state.dueItems.filter(x => !x.done).length;
+  document.getElementById('dueBadge').textContent = left ? `${left} 项待复盘` : '今日复习已清零';
+
+  const dueEl = document.getElementById('dueQueue');
+  dueEl.innerHTML = state.dueItems.map(item => {
+    const ch = getChapter(item.cid);
+    const subj = ch.subj === 'hr' ? '人力实务' : '经济基础';
+    return `<div class="queue-item due ${item.done ? 'done-item' : ''} ${state.selectedId === item.cid ? 'selected' : ''}" data-pick="${item.cid}">
+      <button type="button" class="q-check-btn ${item.done ? 'done' : ''}" data-toggle-due="${item.id}" aria-label="打卡 ${ch.title}">
+        ${item.done ? '<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M3 8.5L6.5 12L13 4.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>' : ''}
+      </button>
+      <div>
+        <span class="queue-title">${subj} 第 ${ch.no} 章 ${ch.title}</span>
+        <div class="queue-meta"><span>${item.hint}</span></div>
+      </div>
+      <span class="tag-pill ${item.done ? 'tag-sage' : 'tag-gold'} num">${item.done ? '已完成' : item.cycle}</span>
+      <span class="thin-progress"><i style="width:${item.done ? 100 : item.pct}%"></i></span>
+    </div>`;
+  }).join('');
+
+  const activeIds = ['hr-01', 'econ-02', 'hr-16'];
+  const actEl = document.getElementById('activeQueue');
+  actEl.innerHTML = activeIds.map(cid => {
+    const ch = getChapter(cid);
+    const subj = ch.subj === 'hr' ? '人力实务' : '经济基础';
+    const st = getStatus(cid);
+    const pct = st === 'solid' ? 100 : st === 'done' ? 80 : st === 'learning' ? 45 : 0;
+    return `<div class="queue-item ${state.selectedId === cid ? 'selected' : ''}" data-pick="${cid}">
+      <span class="tag-pill tag-sky">${subj.slice(0,2)}</span>
+      <div>
+        <span class="queue-title">第 ${ch.no} 章 ${ch.title}</span>
+        <div class="queue-meta"><span>${ch.change}</span></div>
+      </div>
+      <span class="tag-pill ${st === 'solid' || st === 'done' ? 'tag-sage' : 'tag-muted'}">${ST_LABEL[st]}</span>
+      <span class="thin-progress"><i style="width:${pct}%"></i></span>
+    </div>`;
+  }).join('');
+
+  document.querySelectorAll('[data-pick]').forEach(row => {
+    row.addEventListener('click', (e) => {
+      if (e.target.closest('[data-toggle-due]')) return;
+      selectChapter(row.dataset.pick);
+    });
+    row.addEventListener('dblclick', () => setView('reader'));
+  });
+  document.querySelectorAll('[data-toggle-due]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const it = state.dueItems.find(x => x.id === btn.dataset.toggleDue);
+      if (it) { it.done = !it.done; renderQueues(); }
+    });
+  });
+
+  // 更新双科进度条
+  const hrDone = CHAPTERS.filter(c => c.subj === 'hr' && ['done','solid'].includes(getStatus(c.id))).length;
+  const ecDone = CHAPTERS.filter(c => c.subj === 'econ' && ['done','solid'].includes(getStatus(c.id))).length;
+  document.getElementById('hrProgText').textContent = `${hrDone} / 19 已完成`;
+  document.getElementById('hrProgBar').style.width = `${Math.round((hrDone / 19) * 100)}%`;
+  document.getElementById('econProgText').textContent = `${ecDone} / 37 已完成`;
+  document.getElementById('econProgBar').style.width = `${Math.round((ecDone / 37) * 100)}%`;
+}
+
+function renderLibrary() {
+  const q = (document.getElementById('libSearch').value || '').trim().toLowerCase();
+  const list = CHAPTERS.filter(c => {
+    if (state.libFilter === 'hr' && c.subj !== 'hr') return false;
+    if (state.libFilter === 'econ' && c.subj !== 'econ') return false;
+    if (state.libFilter === 'changed' && !c.changed) return false;
+    if (q && !(c.title + c.change + c.part).toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const host = document.getElementById('libraryList');
+  host.innerHTML = list.map(c => {
+    const st = getStatus(c.id);
+    return `<div class="lib-row ${state.selectedId === c.id ? 'selected' : ''}" data-lib-id="${c.id}">
+      <span class="lib-no num">${c.subj === 'hr' ? '人' : '经'} ${String(c.no).padStart(2,'0')}</span>
+      <div>
+        <span class="lib-title">${c.title}</span>
+        <span class="lib-sub">${c.part}${c.changed ? ' / 2026 变动' : ''}</span>
+      </div>
+      <span class="lib-stars">${'★'.repeat(c.stars)}</span>
+      <span class="tag-pill ${st === 'solid' || st === 'done' ? 'tag-sage' : st === 'learning' ? 'tag-gold' : 'tag-muted'}">${ST_LABEL[st]}</span>
+    </div>`;
+  }).join('') || '<p style="color:var(--text-3);padding:20px 0;">未检索到匹配章节。</p>';
+
+  host.querySelectorAll('[data-lib-id]').forEach(el => {
+    el.addEventListener('click', () => selectChapter(el.dataset.libId));
+    el.addEventListener('dblclick', () => setView('reader'));
+  });
+}
+
+function setCtxTab(key) {
+  ['info', 'notes', 'quiz'].forEach(k => {
+    document.getElementById('ctx-t-' + k).setAttribute('aria-selected', k === key ? 'true' : 'false');
+    document.getElementById('ctx-p-' + k).hidden = (k !== key);
+  });
+}
+
+function renderNotes() {
+  const targets = Array.from(document.querySelectorAll('.hl-target'));
+  const markedEls = targets.filter(el => state.marks.has(el.dataset.noteId));
+  document.getElementById('markCountBadge').textContent = `已标 ${markedEls.length} 条`;
+  const host = document.getElementById('notesList');
+  if (!markedEls.length) {
+    host.innerHTML = '<p style="font-size:13px;color:var(--text-3);">暂无荧光摘记，请在精读正文里点击带虚线的核心法条。</p>';
+    return;
+  }
+  host.innerHTML = markedEls.map(el => `
+    <div class="note-card">
+      <div>${el.textContent.trim()}</div>
+      <div class="note-card-foot">
+        <span>人力第 1 章</span>
+        <button type="button" class="note-del" data-unmark="${el.dataset.noteId}">移除高亮</button>
+      </div>
+    </div>
+  `).join('');
+  host.querySelectorAll('[data-unmark]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const nid = btn.dataset.unmark;
+      state.marks.delete(nid);
+      const t = document.querySelector(`.hl-target[data-note-id="${nid}"]`);
+      if (t) t.classList.remove('marked');
+      renderNotes();
+    });
+  });
+}
+
+function renderSideQuiz() {
+  const letters = ['A', 'B', 'C', 'D'];
+  let right = 0;
+  const host = document.getElementById('sideQuizHost');
+  host.innerHTML = QUIZ.map((q, idx) => {
+    const sel = state.picked[q.id];
+    const ok = state.submitted && sel === q.answer;
+    if (ok) right++;
+    const opts = q.options.map((o, i) => {
+      let cls = 'side-opt';
+      if (!state.submitted && sel === i) cls += ' selected';
+      if (state.submitted) {
+        if (i === q.answer) cls += ' right';
+        else if (sel === i) cls += ' wrong';
+      }
+      return `<button type="button" class="${cls}" data-sq="${q.id}" data-so="${i}">
+        <strong>${letters[i]}</strong><span>${o}</span>
+      </button>`;
+    }).join('');
+    const exp = state.submitted ? `<div class="side-exp ${ok ? 'ok' : ''}"><strong>${ok ? '正确' : '答案 ' + letters[q.answer]}</strong>：${q.explain}</div>` : '';
+    return `<div class="side-q"><div class="side-q-stem"><strong class="num" style="color:var(--gold);margin-right:6px;">${idx + 1}.</strong>${q.stem}</div>${opts}${exp}</div>`;
+  }).join('');
+
+  document.getElementById('sideScoreText').textContent = state.submitted ? `${right} / ${QUIZ.length} 分` : '';
+  document.getElementById('sideSubmitBtn').hidden = state.submitted;
+  document.getElementById('sideResetBtn').hidden = !state.submitted;
+
+  host.querySelectorAll('[data-sq]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (state.submitted) return;
+      state.picked[btn.dataset.sq] = Number(btn.dataset.so);
+      renderSideQuiz();
+    });
+  });
+}
+
+// 绑定事件
+document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => setView(b.dataset.go)));
+document.getElementById('ctxOpenReaderBtn').addEventListener('click', () => setView('reader'));
+document.querySelectorAll('[data-ctx]').forEach(t => t.addEventListener('click', () => setCtxTab(t.dataset.ctx)));
+
+document.querySelectorAll('#ctxStatusRow .st-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.statusMap[state.selectedId] = btn.dataset.st;
+    selectChapter(state.selectedId);
+  });
+});
+
+document.querySelectorAll('.hl-target').forEach(el => {
+  el.addEventListener('click', () => {
+    const id = el.dataset.noteId;
+    if (state.marks.has(id)) { state.marks.delete(id); el.classList.remove('marked'); }
+    else { state.marks.add(id); el.classList.add('marked'); }
+    renderNotes();
+  });
+});
+
+document.querySelectorAll('[data-lib-subj]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.libFilter = btn.dataset.libSubj;
+    document.querySelectorAll('[data-lib-subj]').forEach(x => x.classList.toggle('active', x === btn));
+    renderLibrary();
+  });
+});
+document.getElementById('libSearch').addEventListener('input', renderLibrary);
+
+document.getElementById('sideSubmitBtn').addEventListener('click', () => {
+  state.submitted = true;
+  let right = 0;
+  QUIZ.forEach(q => { if (state.picked[q.id] === q.answer) right++; });
+  state.mistakes = 4 + (QUIZ.length - right);
+  document.getElementById('cheatMistakeNum').textContent = state.mistakes;
+  const bm = document.getElementById('bannerMistakes');
+  if (bm) bm.textContent = state.mistakes;
+  renderSideQuiz();
+});
+document.getElementById('sideResetBtn').addEventListener('click', () => {
+  state.picked = {};
+  state.submitted = false;
+  renderSideQuiz();
+});
+
+document.getElementById('railExamBtn').addEventListener('click', () => {
+  const next = prompt('修改目标考试日期（YYYY-MM-DD）：', state.examDate);
+  if (next && /^\d{4}-\d{2}-\d{2}$/.test(next)) { state.examDate = next; updateDays(); }
+});
+
+updateDays();
+renderPaneTools();
+selectChapter('hr-01');
+renderNotes();
+renderSideQuiz();
+</script>
+</body>
+</html>
