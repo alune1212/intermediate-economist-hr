@@ -15,7 +15,6 @@ import {
   type QuizRoundState
 } from '../quiz-session'
 import { loadState, setQuizMode, state, today } from '../store'
-import SourceBadge from './SourceBadge.vue'
 
 // 保持原有公开 Props 签名不变：<Quiz id="hr-03" /> 或 <Quiz :units="[...]" mode="mistakes" />
 const props = withDefaults(
@@ -370,7 +369,7 @@ function onModeTablistFocusout(e: FocusEvent) {
         </div>
 
         <div v-if="mode === 'chapter'" class="ehr-quiz-nav">
-          <a href="#核心考点精讲" class="ehr-text-action">返回本章精讲</a>
+          <a href="#正文精讲" class="ehr-text-action">返回本章正文</a>
           <a :href="catalogHref" class="ehr-text-action">返回{{ subjectShort }}目录</a>
         </div>
       </div>
@@ -469,9 +468,6 @@ function onModeTablistFocusout(e: FocusEvent) {
               已连续 2 次答对本题，已自动从错题本移出（本轮解析仍保留供复盘）。
             </p>
             <p class="ehr-explain-body">{{ currentUnit.explain }}</p>
-            <div v-if="currentUnit.basis" class="ehr-explain-basis">
-              <SourceBadge :text="currentUnit.basis" />
-            </div>
           </div>
 
           <!-- 逐题闯关操作栏 -->
@@ -604,9 +600,6 @@ function onModeTablistFocusout(e: FocusEvent) {
                 已连续 2 次答对本题，已自动从错题本移出（本轮解析仍保留供复盘）。
               </p>
               <p class="ehr-explain-body">{{ u.explain }}</p>
-              <div v-if="u.basis" class="ehr-explain-basis">
-                <SourceBadge :text="u.basis" />
-              </div>
             </div>
           </div>
         </div>
@@ -657,8 +650,8 @@ function onModeTablistFocusout(e: FocusEvent) {
           <button type="button" class="ehr-btn-primary ehr-btn-compact" @click="onRestart">
             重新作答本轮
           </button>
-          <a v-if="mode === 'chapter'" href="#核心考点精讲" class="ehr-btn-outline ehr-btn-compact">
-            返回本章精讲
+          <a v-if="mode === 'chapter'" href="#正文精讲" class="ehr-btn-outline ehr-btn-compact">
+            返回本章正文
           </a>
           <a v-if="mode === 'chapter'" :href="catalogHref" class="ehr-btn-outline ehr-btn-compact">
             返回{{ subjectShort }}目录

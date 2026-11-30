@@ -11,7 +11,7 @@ const onlyArg = args.find((a) => a.startsWith('--only'))
 const only = onlyArg ? (onlyArg.includes('=') ? onlyArg.split('=')[1] : args[args.indexOf(onlyArg) + 1]).split(',') : null
 const quiet = args.includes('--quiet')
 
-const H2 = ['本章定位', '知识框架', '核心考点精讲', '2026 新增/修改', '易混对比', '速记卡', '自测题']
+const H2_BOOK = ['本章导读', '核心脉络', '正文精讲', '2026 新增/修改', '易混对比', '速记卡', '自测题']
 const MIN_CJK = { hr: 3000, econ: 2500 }
 const MIN_Q = { hr: { single: 6, multi: 3, case: 1 }, econ: { single: 6, multi: 4, case: 0 } }
 const ALLOWED_TAGS = 'ChapterProgress|SyllabusBox|Quiz|GuidedBlock|QuickCheck|SourceBadge|EconSupplyDemandLab|br|sup|sub'
@@ -31,12 +31,15 @@ function checkPilotProse(err, c, core) {
   const badgeCount = (core.match(/<SourceBadge\b/g) || []).length
   if (guidedCount < minBlocks) err(`样板章至少需要 ${minBlocks} 个 <GuidedBlock> 导学情境块，实际 ${guidedCount} 个`)
   if (quickCount < minBlocks) err(`样板章至少需要 ${minBlocks} 个 <QuickCheck> 节内判断卡，实际 ${quickCount} 个`)
-  if (badgeCount < 4) err(`样板章至少需要 4 处 <SourceBadge> 依据标注，实际 ${badgeCount} 处`)
+  if (badgeCount > 0) err(`图书化章节正文精讲禁止插入打断阅读的 <SourceBadge> 依据标签，实际发现 ${badgeCount} 处`)
   if (c.id === 'econ-02' && !/<EconSupplyDemandLab\b/.test(core)) {
     err('econ-02 样板章需包含 <EconSupplyDemandLab /> 供求与弹性交互沙盘')
   }
   if (core.includes('——')) {
-    err('样板章核心考点精讲禁止使用破折号“——”堆砌连接，请改用冒号、逗号、括号或自然分句')
+    err('样板章正文精讲禁止使用破折号“——”堆砌连接，请改用冒号、逗号、括号或自然分句')
+  }
+  if (/^####\s*考点\s*\d+/m.test(core)) {
+    err('图书化叙事章节禁止使用机械的“#### 考点 N”四级标题，请改用自然叙事小标题')
   }
   // 剔除多行组件调用块后检查普通自然段加粗密度
   const stripped = core
@@ -60,12 +63,16 @@ function checkChapter(c) {
 
   const fm = md.match(/^---\n([\s\S]*?)\n---\n/)
   let isPilot = false
+  let isBook = false
   if (!fm) err('缺少 frontmatter')
   else {
     if (!new RegExp(`^id:\\s*${c.id}\\s*$`, 'm').test(fm[1])) err(`frontmatter id 应为 ${c.id}`)
     if (!/^edition:\s*2026\s*$/m.test(fm[1])) err('frontmatter edition 应为 2026')
     if (!/^title:\s*.+$/m.test(fm[1])) err('frontmatter 缺少 title')
     isPilot = /^pilot:\s*true\s*$/m.test(fm[1])
+    isBook = /^book:\s*true\s*$/m.test(fm[1])
+    if (!isPilot) err('frontmatter 需标记 pilot: true')
+    if (!isBook) err('frontmatter 需标记 book: true')
   }
   for (const comp of ['ChapterProgress', 'SyllabusBox', 'Quiz']) {
     if (!new RegExp(`<${comp}\\s+id="${c.id}"\\s*/>`).test(md)) err(`缺少组件 <${comp} id="${c.id}" />`)
@@ -75,14 +82,16 @@ function checkChapter(c) {
 
   const body = md.replace(/```[\s\S]*?```/g, '')
   const h2 = [...body.matchAll(/^## (.+)$/gm)].map((m) => m[1].trim())
-  if (JSON.stringify(h2) !== JSON.stringify(H2)) err(`二级标题应依次为 ${H2.join(' / ')}，实际为 ${h2.join(' / ')}`)
+  if (JSON.stringify(h2) !== JSON.stringify(H2_BOOK)) {
+    err(`二级标题应依次为 ${H2_BOOK.join(' / ')}，实际为 ${h2.join(' / ')}`)
+  }
 
-  const coreStart = body.indexOf('## 核心考点精讲')
+  const coreStart = body.indexOf('## 正文精讲')
   const coreEnd = body.indexOf('## 2026 新增/修改')
   if (coreStart >= 0 && coreEnd > coreStart) {
     const core = body.slice(coreStart, coreEnd)
     const secs = [...core.matchAll(/^### 第(\S+?)节/gm)].length
-    if (secs !== c.sections.length) err(`“核心考点精讲”应有 ${c.sections.length} 个“### 第X节”小标题，实际 ${secs} 个`)
+    if (secs !== c.sections.length) err(`“正文精讲”应有 ${c.sections.length} 个“### 第X节”小标题，实际 ${secs} 个`)
     if (isPilot) checkPilotProse(err, c, core)
   }
   const n = cjkCount(body)
