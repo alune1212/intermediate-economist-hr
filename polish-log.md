@@ -59,3 +59,18 @@
 
 ## 工具环境说明
 - 本机未安装 Python 版 `playwright`（`design_lint.py` / `polish.py` 自动跳过），本次改用本机 Chrome Headless（`--headless=new`）完成 1440×900 原尺寸逐屏截图、DOM 静态检查与 `ref_card.py` 量化认得出测试。注：macOS Chrome 窗口最小宽度系统限制约 500px，后续在真实浏览器 DevTools 移动端模拟器中会再做窄屏验收。
+
+---
+
+## 选定方向最终细节打磨：`design-demos/dir-2.html`（轻快课程路径舱 · 定稿优化）
+
+### Round 3（2026-11-30，叠加 Hallmark Floor + Modern Web Guidance）
+- **保留旧版**：`design-demos/dir-2-v1.html`
+- **本轮系统级优化**：
+  1. **消除卡片套娃与视觉同质化**：去掉「科学通关路径」外层白框大容器让 3 张阶段卡立于薄雾画布；将「今日到期复习」内部套娃盒改为 1px 细线清爽列表行；4 张速查工具卡改为雾蓝无边框材质，底部两年五阶段路线改为无盒顶线刻度带；顶栏去掉 `backdrop-filter` 模糊玻璃改为实底单层导航。
+  2. **无障碍对比度与 Hallmark 16 条 Floor 清零 FAIL**：将全部色彩与阴影变量收归 `:root` token（含亮/暗双色主题切换），间距严格统一至 4px 阶梯；深杏金、松石青绿与次级文本全部提亮/加深至 ≥5.3:1 对比度；删去首屏 `<h1>` 前的 eyebrow 胶囊；将次行动按钮改为透明描边（一屏仅一填充主按钮）；补齐即时 `:focus-visible`、`:disabled`、`prefers-reduced-motion` 与 `overflow-x: clip`。
+  3. **现代 Web 平台能力升级**：法条数字速记与修改考试日期改为原生 `<dialog closedby="any">` + `showModal()`（附 Safari light-dismiss 边界坐标 fallback 及 `overscroll-behavior: contain` 防穿透滚动），彻底取代 `window.prompt()` 与手写遮罩；医疗期表与法条速查表升级为 `@container` 响应式表格；章节自测支持「逐题闯关 / 整卷总览」双模式切换；补齐 `::selection`、`caret-color`、`accent-color`、`scrollbar-color` 浏览器 UI 主题化。
+
+### Round 4（2026-11-30，终审微调）
+- **审图发现与修正**：消除主卡导读行尾「封顶计算。」及路径第 3 站卡片行尾「突破。」两个短尾行。
+- **验证结果**：`hallmark/scripts/sloplint.mjs --genre modern-minimal --scope app` 返回 **`0 FAIL, 0 REFLEX`**（exit 0，仅 1 条 JS 字段名 `done` 静态误报）；JS 语法 `node --check` 零报错；逐屏原尺寸图 `polish/dir-2/round-4/d-01.png`、`d-02.png` 确认完好。
