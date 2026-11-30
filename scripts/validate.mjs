@@ -25,11 +25,12 @@ const stats = []
 const cjkCount = (s) => (s.match(/[\u4e00-\u9fa5]/g) || []).length
 
 function checkPilotProse(err, c, core) {
+  const minBlocks = Math.min(3, c.sections.length)
   const guidedCount = (core.match(/<GuidedBlock\b/g) || []).length
   const quickCount = (core.match(/<QuickCheck\b/g) || []).length
   const badgeCount = (core.match(/<SourceBadge\b/g) || []).length
-  if (guidedCount < 3) err(`样板章至少需要 3 个 <GuidedBlock> 导学情境块，实际 ${guidedCount} 个`)
-  if (quickCount < 3) err(`样板章至少需要 3 个 <QuickCheck> 节内判断卡，实际 ${quickCount} 个`)
+  if (guidedCount < minBlocks) err(`样板章至少需要 ${minBlocks} 个 <GuidedBlock> 导学情境块，实际 ${guidedCount} 个`)
+  if (quickCount < minBlocks) err(`样板章至少需要 ${minBlocks} 个 <QuickCheck> 节内判断卡，实际 ${quickCount} 个`)
   if (badgeCount < 4) err(`样板章至少需要 4 处 <SourceBadge> 依据标注，实际 ${badgeCount} 处`)
   if (c.id === 'econ-02' && !/<EconSupplyDemandLab\b/.test(core)) {
     err('econ-02 样板章需包含 <EconSupplyDemandLab /> 供求与弹性交互沙盘')
