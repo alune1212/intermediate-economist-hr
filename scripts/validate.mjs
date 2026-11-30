@@ -1,4 +1,4 @@
-// 内容校验：章节文件结构、自测题格式与题量
+// 内容校验：章节文件结构、自测题格式与题量、样板章双模式及依据门禁
 // 用法：node scripts/validate.mjs [--only hr-03,econ-01] [--quiet]
 import { readFileSync, existsSync } from 'node:fs'
 import { join, dirname } from 'node:path'
@@ -14,6 +14,8 @@ const quiet = args.includes('--quiet')
 const H2 = ['本章定位', '知识框架', '核心考点精讲', '2026 新增/修改', '易混对比', '速记卡', '自测题']
 const MIN_CJK = { hr: 3000, econ: 2500 }
 const MIN_Q = { hr: { single: 6, multi: 3, case: 1 }, econ: { single: 6, multi: 4, case: 0 } }
+const ALLOWED_TAGS = 'ChapterProgress|SyllabusBox|Quiz|GuidedBlock|QuickCheck|SourceBadge|EconSupplyDemandLab|br|sup|sub'
+const VALID_ORIGINS = new Set(['past-exam-adapted', 'syllabus-original'])
 
 const errors = []
 const warns = []
@@ -22,18 +24,47 @@ const stats = []
 
 const cjkCount = (s) => (s.match(/[\u4e00-\u9fa5]/g) || []).length
 
+function checkPilotProse(err, c, core) {
+  const guidedCount = (core.match(/<GuidedBlock\b/g) || []).length
+  const quickCount = (core.match(/<QuickCheck\b/g) || []).length
+  const badgeCount = (core.match(/<SourceBadge\b/g) || []).length
+  if (guidedCount < 3) err(`样板章至少需要 3 个 <GuidedBlock> 导学情境块，实际 ${guidedCount} 个`)
+  if (quickCount < 3) err(`样板章至少需要 3 个 <QuickCheck> 节内判断卡，实际 ${quickCount} 个`)
+  if (badgeCount < 4) err(`样板章至少需要 4 处 <SourceBadge> 依据标注，实际 ${badgeCount} 处`)
+  if (c.id === 'econ-02' && !/<EconSupplyDemandLab\b/.test(core)) {
+    err('econ-02 样板章需包含 <EconSupplyDemandLab /> 供求与弹性交互沙盘')
+  }
+  if (core.includes('——')) {
+    err('样板章核心考点精讲禁止使用破折号“——”堆砌连接，请改用冒号、逗号、括号或自然分句')
+  }
+  // 剔除多行组件调用块后检查普通自然段加粗密度
+  const stripped = core
+    .replace(/<QuickCheck[\s\S]*?\/>/g, '')
+    .replace(/<EconSupplyDemandLab[\s\S]*?\/>/g, '')
+  for (const line of stripped.split('\n')) {
+    const t = line.trim()
+    if (!t || /^[|#<>:\-*0-9]/.test(t)) continue
+    const bolds = (t.match(/\*\*[^*]+\*\*/g) || []).length
+    if (bolds > 4) {
+      err(`样板章存在单段加粗过多（${bolds} 处，上限 4 处）："${t.slice(0, 32)}…"`)
+    }
+  }
+}
+
 function checkChapter(c) {
   const err = (m) => errors.push(`[${c.id}] ${m}`)
   const file = join(root, chapterFile(c))
-  if (!existsSync(file)) return err(`缺少章节文件 ${chapterFile(c)}`)
+  if (!existsSync(file)) return err(`缺少章节文件 ${chapterFile(c)}`), { cjk: 0, isPilot: false }
   const md = readFileSync(file, 'utf8').replace(/\r\n/g, '\n')
 
   const fm = md.match(/^---\n([\s\S]*?)\n---\n/)
+  let isPilot = false
   if (!fm) err('缺少 frontmatter')
   else {
     if (!new RegExp(`^id:\\s*${c.id}\\s*$`, 'm').test(fm[1])) err(`frontmatter id 应为 ${c.id}`)
     if (!/^edition:\s*2026\s*$/m.test(fm[1])) err('frontmatter edition 应为 2026')
     if (!/^title:\s*.+$/m.test(fm[1])) err('frontmatter 缺少 title')
+    isPilot = /^pilot:\s*true\s*$/m.test(fm[1])
   }
   for (const comp of ['ChapterProgress', 'SyllabusBox', 'Quiz']) {
     if (!new RegExp(`<${comp}\\s+id="${c.id}"\\s*/>`).test(md)) err(`缺少组件 <${comp} id="${c.id}" />`)
@@ -51,16 +82,18 @@ function checkChapter(c) {
     const core = body.slice(coreStart, coreEnd)
     const secs = [...core.matchAll(/^### 第(\S+?)节/gm)].length
     if (secs !== c.sections.length) err(`“核心考点精讲”应有 ${c.sections.length} 个“### 第X节”小标题，实际 ${secs} 个`)
+    if (isPilot) checkPilotProse(err, c, core)
   }
   const n = cjkCount(body)
   if (n < MIN_CJK[c.subject]) err(`正文汉字 ${n} 个，少于下限 ${MIN_CJK[c.subject]}`)
-  if (/<(?!ChapterProgress|SyllabusBox|Quiz|br|sup|sub|\/)[a-z][^>]*>/i.test(body.replace(/<!--[\s\S]*?-->/g, ''))) {
-    warns.push(`[${c.id}] 正文含有原始 HTML 标签，请确认是否必要`)
+  const tagRe = new RegExp(`<(?!${ALLOWED_TAGS}|\\/)[a-z][^>]*>`, 'i')
+  if (tagRe.test(body.replace(/<!--[\s\S]*?-->/g, ''))) {
+    warns.push(`[${c.id}] 正文含有未列入白名单的原始 HTML/组件标签，请确认是否必要`)
   }
-  return n
+  return { cjk: n, isPilot }
 }
 
-function checkOptions(prefix, q, wantOpts, minAns, maxAns) {
+function checkOptions(prefix, q, wantOpts, minAns, maxAns, isPilot, parentMeta = {}) {
   const err = (m) => errors.push(`${prefix} ${m}`)
   if (!Array.isArray(q.options) || q.options.length !== wantOpts) err(`选项应为 ${wantOpts} 个`)
   if (!Array.isArray(q.answer) || q.answer.length < minAns || q.answer.length > maxAns) err(`答案个数应在 ${minAns}–${maxAns} 之间`)
@@ -71,9 +104,20 @@ function checkOptions(prefix, q, wantOpts, minAns, maxAns) {
   if (!q.stem || q.stem.length < 8) err('题干过短')
   if (!q.explain || cjkCount(q.explain) < 15) err('解析过短（至少 15 个汉字）')
   if (Array.isArray(q.options) && q.options.some((o) => !o || /^[A-E][.、．]/.test(o))) err('选项为空或带了 A./B. 前缀（前端会自动加字母）')
+
+  const origin = q.origin ?? parentMeta.origin
+  const basis = q.basis ?? parentMeta.basis
+  if (origin !== undefined && !VALID_ORIGINS.has(origin)) {
+    err(`origin 字段非法（${origin}），须为 past-exam-adapted 或 syllabus-original`)
+  }
+  if (isPilot) {
+    if (!origin || !VALID_ORIGINS.has(origin)) err('样板章题目必须提供合法的 origin 来源类别')
+    if (!basis || cjkCount(basis) < 6) err('样板章题目必须提供至少 6 个汉字的 basis 法规/考纲依据')
+  }
+  return origin
 }
 
-function checkQuiz(c) {
+function checkQuiz(c, isPilot) {
   const err = (m) => errors.push(`[${c.id}/quiz] ${m}`)
   const file = join(root, 'data', 'quizzes', `${c.id}.json`)
   if (!existsSync(file)) return err(`缺少题目文件 data/quizzes/${c.id}.json`), 0
@@ -87,14 +131,23 @@ function checkQuiz(c) {
   if (!Array.isArray(data.questions)) return err('缺少 questions 数组'), 0
   const count = { single: 0, multi: 0, case: 0 }
   let units = 0
+  let adaptedCount = 0
   for (const q of data.questions) {
     const p = `[${c.id}/${q.id ?? '?'}]`
     if (!q.id || !q.id.startsWith(c.id + '-')) errors.push(`${p} 题目 id 必须以 ${c.id}- 开头`)
     if (seenIds.has(q.id)) errors.push(`${p} 题目 id 重复`)
     seenIds.add(q.id)
-    if (q.type === 'single') checkOptions(p, q, 4, 1, 1), count.single++, units++
-    else if (q.type === 'multi') checkOptions(p, q, 5, 2, 4), count.multi++, units++
-    else if (q.type === 'case') {
+    if (q.type === 'single') {
+      const o = checkOptions(p, q, 4, 1, 1, isPilot)
+      if (o === 'past-exam-adapted') adaptedCount++
+      count.single++
+      units++
+    } else if (q.type === 'multi') {
+      const o = checkOptions(p, q, 5, 2, 4, isPilot)
+      if (o === 'past-exam-adapted') adaptedCount++
+      count.multi++
+      units++
+    } else if (q.type === 'case') {
       count.case++
       if (!q.material || cjkCount(q.material) < 50) errors.push(`${p} 案例材料过短（至少 50 个汉字）`)
       if (!Array.isArray(q.items) || q.items.length < 2 || q.items.length > 5) errors.push(`${p} 案例小题应为 2–5 道`)
@@ -103,21 +156,23 @@ function checkQuiz(c) {
         if (!it.id || !it.id.startsWith(q.id + '-')) errors.push(`${ip} 小题 id 必须以 ${q.id}- 开头`)
         if (seenIds.has(it.id)) errors.push(`${ip} 题目 id 重复`)
         seenIds.add(it.id)
-        checkOptions(ip, it, 4, 1, 4)
+        const o = checkOptions(ip, it, 4, 1, 4, isPilot, { origin: q.origin, basis: q.basis })
+        if (o === 'past-exam-adapted') adaptedCount++
         units++
       }
     } else errors.push(`${p} 未知题型 ${q.type}`)
   }
   const min = MIN_Q[c.subject]
   for (const k of Object.keys(min)) if (count[k] < min[k]) err(`${k} 题 ${count[k]} 道，少于下限 ${min[k]}`)
+  if (isPilot && adaptedCount < 3) err(`样板章题库至少应包含 3 道经 2026 新规核验的历年真题考法（past-exam-adapted），实际 ${adaptedCount} 道`)
   return units
 }
 
 const targets = chapters.filter((c) => !only || only.includes(c.id))
 if (only && targets.length !== only.length) errors.push(`--only 中有未知章节 id：${only.join(',')}`)
 for (const c of targets) {
-  const cjk = checkChapter(c)
-  const q = checkQuiz(c)
+  const { cjk, isPilot } = checkChapter(c)
+  const q = checkQuiz(c, isPilot)
   stats.push({ id: c.id, cjk: cjk ?? 0, q })
 }
 

@@ -9,6 +9,10 @@ import StudyPlan from './components/StudyPlan.vue'
 import MistakeBook from './components/MistakeBook.vue'
 import ProgressIO from './components/ProgressIO.vue'
 import ChapterList from './components/ChapterList.vue'
+import GuidedBlock from './components/GuidedBlock.vue'
+import QuickCheck from './components/QuickCheck.vue'
+import SourceBadge from './components/SourceBadge.vue'
+import EconSupplyDemandLab from './components/EconSupplyDemandLab.vue'
 
 export default {
   extends: DefaultTheme,
@@ -21,5 +25,9 @@ export default {
     app.component('MistakeBook', MistakeBook)
     app.component('ProgressIO', ProgressIO)
     app.component('ChapterList', ChapterList)
+    app.component('GuidedBlock', GuidedBlock)
+    app.component('QuickCheck', QuickCheck)
+    app.component('SourceBadge', SourceBadge)
+    app.component('EconSupplyDemandLab', EconSupplyDemandLab)
   }
 } satisfies Theme
