@@ -15,15 +15,17 @@
 ```bash
 npm install
 npm run dev       # 本地开发预览 http://localhost:5173/intermediate-economist-hr/
-npm run check     # 内容校验 + 生产构建
+npm run typecheck # TypeScript 与 Vue 组件静态类型检查
+npm test          # 运行回归单元测试
+npm run check     # 全量门禁：内容校验 + 类型检查 + 单元测试 + 生产构建 + 产物烟雾验证
 npm run preview   # 预览构建结果
 ```
 
 ## 部署到 GitHub Pages
 
-1. 推送到 `main` 分支。
+1. 推送到 `main` 分支（Pull Request 也会自动触发完整的 5 道验证门禁）。
 2. 在仓库 **Settings → Pages** 中，把 **Source** 设为 **GitHub Actions**。
-3. `.github/workflows/deploy.yml` 会自动运行校验、构建并发布到 `https://<用户名>.github.io/intermediate-economist-hr/`。
+3. `.github/workflows/ci.yml` 会在验证与构建通过后自动发布到 `https://<用户名>.github.io/intermediate-economist-hr/`。
 
 ## 考试科目总览
 

@@ -1,6 +1,6 @@
 // 内容校验：章节文件结构、自测题格式与题量、样板章双模式及依据门禁
 // 用法：node scripts/validate.mjs [--only hr-03,econ-01] [--quiet]
-import { readFileSync, existsSync } from 'node:fs'
+import { readFileSync, existsSync, readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chapters, chapterFile } from '../.vitepress/data/chapters.ts'
@@ -175,6 +175,15 @@ for (const c of targets) {
   const { cjk, isPilot } = checkChapter(c)
   const q = checkQuiz(c, isPilot)
   stats.push({ id: c.id, cjk: cjk ?? 0, q })
+}
+if (!only) {
+  const validQuizFiles = new Set(chapters.map((c) => `${c.id}.json`))
+  for (const name of readdirSync(join(root, 'data', 'quizzes'))) {
+    if (!name.endsWith('.json')) continue
+    if (!validQuizFiles.has(name)) {
+      errors.push(`[quiz] 发现未在 chapters.ts 注册的多余题库文件：data/quizzes/${name}`)
+    }
+  }
 }
 
 if (!quiet) {
