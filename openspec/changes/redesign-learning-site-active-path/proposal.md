@@ -6,16 +6,16 @@
 
 ## What Changes
 
-- **全新学习站视觉系统**：以「薄雾冰蓝白 `#F3F6FB` + 深钴海蓝 `#1E4EC7` + 松石青绿 `#0E6E52` + 暖杏金 `#8F4F04`」取代默认 VitePress 青绿色技术文档皮肤，建立完整亮/暗双色 `:root` 语义令牌、4px 间距标尺、单层非套娃容器层次、现代浏览器 UI 主题化与 WCAG AA（≥4.5:1）无障碍规范。
+- **全新学习站视觉系统**：以「薄雾冰蓝白 `#F3F6FB` + 深钴海蓝 `#1E4EC7` + 松石青绿 `#0E6E52` + 暖杏金 `#8F4F04`」建立浅色和深色语义令牌、4px 间距标尺及单层容器层次，落实正文与说明文字 4.5:1、控件边框与焦点环 3:1 的对比度要求与键盘操作。
 - **重设计首页学习工作台（替代默认 Hero + Markdown 表格）**：
-  - 首屏左侧聚焦「下一站学习任务」主卡（集成定制 3D 平衡天平雕塑静物主视觉、当前章节进度与一键继续/直达刷题操作）；
-  - 首屏右侧提供单层清爽的「今日到期复习（D+2 / D+7 / D+21）」勾选清单，支持在首页直接完成打卡并联动进度；
-  - 下方呈现按 `docs/study-plan.md` 科学顺序组织的「科学通关路径」（人力实务推荐先专业理论、再实务、后政策法规）及高频速查、错题本、五年期阶段路线与进度导入导出；
+  - 首屏左侧聚焦「下一站学习任务」主卡，展示定制 3D 平衡天平雕塑、实际章节学习状态及一键继续/直达自测操作。
+  - 首屏右侧提供「今日到期复习（D+2 / D+7 / D+21）」清单，覆盖逾期复习，支持直接勾选与当次撤销。
+  - 下方呈现按 `docs/study-plan.md` 组织的双科「科学通关路径」、高频工具、错题本、五阶段备考路线与进度导入导出。人力实务按专业理论、实务、政策法规的顺序组织。
   - 考试日期修改与法条数字快速速览升级为原生 `<dialog closedby="any">` 模态弹窗，消除 `window.prompt()` 或行内突兀输入框。
-- **重设计科目课程目录（替代纯 `<table>` 列表）**：将 `ChapterList.vue` 升级为可按「全部 / 五星高频 / 2026 变动 / 未完成」实时筛选的卡片式课程地图，支持在人力实务默认「科学推荐顺序」与「教材自然章序」间切换，并清晰标示考频星级、2026 变动精要、学习状态与自测最佳分。
+- **重设计科目课程目录**：升级为卡片式课程地图，支持「全部 / 五星高频 / 2026 变动 / 未完成」筛选和带筛选条件的首页直达链接。人力实务默认采用科学推荐顺序，支持切换为教材章序。
 - **升级章节精读与交互自测课堂**：
   - 重排 `ChapterProgress.vue`、`SyllabusBox.vue` 与长文讲义排印（舒适行长、清晰 2026 新增考点提示、基于 `@container` 的响应式数据表）；
-  - 为 `Quiz.vue` 新增「逐题闯关（一题一屏、即时判分与解析、顶部进度分段条）」与「整卷总览」双模式切换，保持真实考试计分规则（单选 1 分、多选/案例少选每个正确选项 0.5 分）与错题本自动收录逻辑不变；
+  - 为 `Quiz.vue` 新增「逐题闯关」与「整卷总览」，同一轮共享作答与判分结果。沿用考试计分和错题本规则，每道题每轮只记一次。
   - 同步升级 `MistakeBook.vue`、`StudyPlan.vue`、`ProgressIO.vue` 视觉与交互一致性。
 - **零侵入内容与数据兼容**：不修改 56 篇章节 Markdown 讲义的标题结构与组件标签，完全保留 `localStorage` 存储键 `ehr:v1` 结构及 `npm run check`（`validate.mjs` + `vitepress build`）校验兼容性。
 
@@ -34,11 +34,12 @@
 
 - **受影响文件**：
   - `index.md`（切换为定制全宽学习工作台首页布局，保留语义结构）
-  - `.vitepress/config.mts`（优化顶部导航标签、深色主题 `theme-color`、`color-scheme` meta 及精简技术文档元素）
+  - `.vitepress/config.mts`（学习导航、浏览器主题色、讲义表格渲染及发布与中文搜索的内容范围）
+  - `.vitepress/data/chapters.ts`（在章节元数据中显式标记 2026 年重点变动）
   - `.vitepress/theme/index.ts`、新增 `.vitepress/theme/tokens.css`、重构 `.vitepress/theme/custom.css`
-  - `.vitepress/theme/components/` 下全部 8 个 Vue 组件及新增首页/弹窗组合组件（`HomeWorkbench.vue`、`ExamDateDialog.vue` 等）
+  - `.vitepress/theme/components/` 下七个现有学习组件及新增首页、弹窗组件（`HomeWorkbench.vue`、`ExamDateDialog.vue` 等），保留 `Dashboard` 全局注册
   - `public/images/hero-equilibrium.jpg`（落盘定稿 3D 平衡天平学习主视觉静态资源）
-  - `.vitepress/theme/store.ts`（扩展首页直接勾选单条到期复习的便捷写入能力，保持 `ehr:v1` JSON schema 100% 向后兼容）
+  - 首页复用 `.vitepress/theme/store.ts` 的现有接口读写 `ehr:v1`，兼容现有进度和 JSON 备份
 - **不受影响 / 明确范围外**：
   - 56 篇章节 Markdown 正文内容、`data/quizzes/*.json` 题库内容、`scripts/validate.mjs` 校验规则及 GitHub Actions 部署流程不做破坏性变更。
   - 暂不引入后端账号同步或跨设备云存储（仍坚持零后端纯静态站点 + 本地 JSON 导入导出）。
