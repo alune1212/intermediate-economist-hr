@@ -1,3 +1,7 @@
+<script setup lang="ts">
+import ChapterList from '../.vitepress/theme/components/ChapterList.vue'
+</script>
+
 # 《经济基础知识》（中级）
 
 依据 **2026 版官方教材**，全书 **6 部分 37 章**。2026 版框架和章名都没有变，内容变动约 12%–15%（第 1 章重写，财税、金融、法律部分有政策更新）。

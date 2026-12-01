@@ -34,27 +34,74 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
+const pendingDialogClose = new WeakMap<HTMLDialogElement, () => void>()
+const dialogSessionMap = new WeakMap<HTMLDialogElement, number>()
+
+/** 立即作废挂起中的退出过渡清理任务，供弹窗重新打开前同步调用 */
+export function cancelPendingDialogClose(dialog: HTMLDialogElement | null) {
+  if (!dialog) return
+  pendingDialogClose.get(dialog)?.()
+}
+
+/** 打开模态 <dialog>，在调用 showModal() 前同步清理上一轮挂起的关闭过渡并递增会话令牌 */
+export function openModalDialog(dialog: HTMLDialogElement | null) {
+  if (!dialog) return
+  cancelPendingDialogClose(dialog)
+  dialog.inert = false
+  dialogSessionMap.set(dialog, (dialogSessionMap.get(dialog) ?? 0) + 1)
+  if (!dialog.open) {
+    dialog.showModal()
+  }
+}
+
 /**
  * 关闭模态 <dialog> 并兼容不支持离散退出过渡的浏览器。
  * - 支持 allow-discrete + overlay 时直接调用原生 close()，由 CSS 播放退出过渡；
- * - 否则在未开启减少动效时先标记 data-closing 等待过渡结束再 close()，并设超时兜底。
+ * - 否则在未开启减少动效时先标记 data-closing 等待过渡结束再 close()，并设超时兜底；
+ * - 若过渡期间弹窗已提前关闭或再次打开（含排队的异步 close 事件尚未派发场景），立即作废旧回调。
  */
 export function closeModalDialog(dialog: HTMLDialogElement | null, returnValue = '') {
   if (!dialog || !dialog.open) return
+  cancelPendingDialogClose(dialog)
+  const closingSession = dialogSessionMap.get(dialog) ?? 0
   if (supportsTopLayerExit() || prefersReducedMotion()) {
     dialog.close(returnValue)
     return
   }
   dialog.setAttribute('data-closing', '')
+  dialog.inert = true
   let finished = false
-  const finish = () => {
+  let timerId = 0
+
+  const cleanup = () => {
     if (finished) return
     finished = true
+    pendingDialogClose.delete(dialog)
+    if (timerId) window.clearTimeout(timerId)
+    dialog.removeEventListener('transitionend', finish)
+    dialog.removeEventListener('close', onEarlyClose)
     dialog.removeAttribute('data-closing')
-    if (dialog.open) dialog.close(returnValue)
+    dialog.inert = false
   }
+
+  const onEarlyClose = () => {
+    // 忽略上一轮会话延迟到达的排队 close 事件（此时新会话已将 dialog.open 置为 true）
+    if (dialog.open) return
+    cleanup()
+  }
+
+  const finish = () => {
+    if (finished) return
+    cleanup()
+    if (dialog.open && (dialogSessionMap.get(dialog) ?? 0) === closingSession) {
+      dialog.close(returnValue)
+    }
+  }
+
+  pendingDialogClose.set(dialog, cleanup)
+  dialog.addEventListener('close', onEarlyClose)
   dialog.addEventListener('transitionend', finish, { once: true })
-  window.setTimeout(finish, 260)
+  timerId = window.setTimeout(finish, 260)
 }
 
 /**

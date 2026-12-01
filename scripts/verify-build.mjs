@@ -1,9 +1,18 @@
-// 构建产物烟雾验证：核心页面、分章讲义和题库、搜索双资产及内部目录排除
+// 构建产物验证：核心页面、独立转换前令牌级速记卡计数与层级残留检查、真实启动入口 + hashmap 归属与双向 AST 分包隔离
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, dirname } from 'node:path'
+import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gunzipSync } from 'node:zlib'
+import { createMarkdownRenderer } from 'vitepress'
 import { chapters, chapterFile } from '../.vitepress/data/chapters.ts'
+import {
+  analyzeRawFlashcardTokens,
+  auditFlashcardHtml,
+  extractStaticRelativeImports,
+  hasAstIdentifier,
+  inspectHtmlBootstrapAndPreloads,
+  isValidVitePressAppEntry
+} from './build-audit-utils.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const dist = join(root, '.vitepress', 'dist')
@@ -18,6 +27,47 @@ const ensureNonEmpty = (relPath) => {
 if (!existsSync(dist)) {
   console.error('✘ 未找到 .vitepress/dist，请先执行 npm run build')
   process.exit(1)
+}
+
+const minSample = extractStaticRelativeImports(
+  'import{a}from"./a.js";import"./b.js";export{c}from"./c.js";const d=()=>import("./lazy.js");'
+)
+if (minSample.join(',') !== './a.js,./b.js,./c.js') {
+  errors.push(`AST 静态导入提取器自检异常：${minSample.join(',')}`)
+}
+
+// 独立的纯净 Markdown 渲染器（不挂载项目自定义规则，并关闭默认 anchor 防止重复显式 ID 干扰令牌统计）
+const rawMdRenderer = await createMarkdownRenderer(root, { lineNumbers: false }, '/intermediate-economist-hr/')
+rawMdRenderer.core.ruler.disable('anchor', true)
+
+// 读取 VitePress 构建生成的 hashmap.json 与唯一启动入口 app.<hash>.js
+const hashmapPath = join(dist, 'hashmap.json')
+const hashmap = existsSync(hashmapPath) ? JSON.parse(readFileSync(hashmapPath, 'utf8')) : {}
+if (Object.keys(hashmap).length === 0) {
+  errors.push('缺少或为空的 .vitepress/dist/hashmap.json')
+}
+
+const assetsDir = join(dist, 'assets')
+const assets = existsSync(assetsDir) ? readdirSync(assetsDir) : []
+const appEntryFiles = assets.filter((f) => /^app\.[^.]+\.js$/.test(f))
+let expectedAppEntryFile = ''
+if (appEntryFiles.length !== 1) {
+  errors.push(`构建产物中的主启动入口 app.*.js 数量异常：实际 ${appEntryFiles.length} 个（应为 1 个）`)
+} else {
+  expectedAppEntryFile = appEntryFiles[0]
+  const appAbs = resolve(assetsDir, expectedAppEntryFile)
+  const appCode = readFileSync(appAbs, 'utf8')
+  if (!isValidVitePressAppEntry(appCode)) {
+    errors.push(`主启动入口 ${expectedAppEntryFile} 缺少 VitePressApp / .lean.js 路由加载器或 #app 挂载调用`)
+  } else {
+    const appStaticDeps = extractStaticRelativeImports(appCode, appAbs).map((s) => resolve(dirname(appAbs), s))
+    const hasHashMapRuntime = appStaticDeps.some(
+      (depAbs) => existsSync(depAbs) && hasAstIdentifier(readFileSync(depAbs, 'utf8'), '__VP_HASH_MAP__')
+    )
+    if (!hasHashMapRuntime) {
+      errors.push(`主启动入口 ${expectedAppEntryFile} 的直属静态依赖未接入 __VP_HASH_MAP__ 路由表`)
+    }
+  }
 }
 
 // 1. 核心入口与功能页面
@@ -36,14 +86,73 @@ const corePages = [
 ]
 for (const p of corePages) ensureNonEmpty(p)
 
-// 2. 全部 56 章讲义静态页面
+// 2. 全部 56 章讲义静态页面与独立转换前令牌级核对 + 层级化残留前缀检测
+let totalFlashcardChecks = 0
+let expectedTotalFlashcards = 0
 for (const c of chapters) {
-  ensureNonEmpty(chapterFile(c).replace(/\.md$/, '.html'))
+  const relMd = chapterFile(c)
+  const relHtml = relMd.replace(/\.md$/, '.html')
+  ensureNonEmpty(relHtml)
+  const fullHtmlPath = join(dist, relHtml)
+  if (!existsSync(fullHtmlPath)) continue
+
+  const mdSource = readFileSync(join(root, relMd), 'utf8')
+  const { expectedConverted, expectedEscapedLiteral, expectedWrappedLeadingBracket } = analyzeRawFlashcardTokens(
+    rawMdRenderer,
+    mdSource
+  )
+  expectedTotalFlashcards += expectedConverted
+
+  const html = readFileSync(fullHtmlPath, 'utf8')
+  const audit = auditFlashcardHtml(html)
+
+  if (!audit.topLevelHeadingFound) {
+    errors.push(`章节 ${c.id}（${relHtml}）缺少顶层 #速记卡 标题区块`)
+    continue
+  }
+
+  if (audit.activeFlashcardIdCount !== 1) {
+    errors.push(`章节 ${c.id}（${relHtml}）页面中 id="速记卡" 出现 ${audit.activeFlashcardIdCount} 次（必须唯一为 1）`)
+  }
+
+  if (audit.sectionCheckCount === 0 || audit.sectionCheckCount !== expectedConverted) {
+    errors.push(
+      `章节 ${c.id}（${relHtml}）#速记卡 复选框数（${audit.sectionCheckCount}）与独立转换前预期数（${expectedConverted}）不一致`
+    )
+  }
+
+  if (audit.pageCheckCount !== audit.sectionCheckCount) {
+    errors.push(
+      `章节 ${c.id}（${relHtml}）在 #速记卡 之外出现意外的 ehr-flashcard-check（整页 ${audit.pageCheckCount} vs 速记卡 ${audit.sectionCheckCount}）`
+    )
+  }
+
+  if (audit.malformedWrappedItems > 0) {
+    errors.push(`章节 ${c.id}（${relHtml}）#速记卡 存在 ${audit.malformedWrappedItems} 条结构残缺的 ehr-flashcard-li`)
+  }
+
+  if (audit.unconvertedTopLiPrefixCount > expectedEscapedLiteral) {
+    errors.push(
+      `章节 ${c.id}（${relHtml}）#速记卡 顶层列表项存在 ${audit.unconvertedTopLiPrefixCount - expectedEscapedLiteral} 条未转换的残留 [ ] 待办前缀`
+    )
+  }
+
+  if (audit.wrappedResidualPrefixCount > expectedWrappedLeadingBracket) {
+    errors.push(
+      `章节 ${c.id}（${relHtml}）#速记卡 已包装复选条内部残留 ${audit.wrappedResidualPrefixCount - expectedWrappedLeadingBracket} 条未剥离的 [ ] 前缀`
+    )
+  }
+
+  totalFlashcardChecks += audit.sectionCheckCount
+}
+
+if (expectedTotalFlashcards !== 727 || totalFlashcardChecks !== expectedTotalFlashcards) {
+  errors.push(
+    `全站 56 章速记卡复选框总数核对失败：独立令牌预期 ${expectedTotalFlashcards}（基线 727），构建实际 ${totalFlashcardChecks}`
+  )
 }
 
 // 3. 定制插件 local-search-assets.ts 产出的搜索索引双资产（JSON + Gzip）
-const assetsDir = join(dist, 'assets')
-const assets = existsSync(assetsDir) ? readdirSync(assetsDir) : []
 const jsonFiles = assets.filter((f) => /^search-index\..+\.json$/.test(f))
 const binFiles = assets.filter((f) => /^search-index\..+\.bin$/.test(f))
 
@@ -77,9 +186,156 @@ for (const forbidden of ['openspec', 'templates', 'design-demos', 'refs']) {
   }
 }
 
+// 6. AST 递归追踪真实 module 入口、内联 hashmap、专属 .lean.js/.js 与 modulepreload 静态依赖
+const parsedEdgesCache = new Map()
+const chunkCodeCache = new Map()
+
+function readAssetCode(absPath) {
+  if (!chunkCodeCache.has(absPath)) {
+    chunkCodeCache.set(absPath, readFileSync(absPath, 'utf8'))
+  }
+  return chunkCodeCache.get(absPath)
+}
+
+function getStaticDeps(absPath) {
+  if (!parsedEdgesCache.has(absPath)) {
+    const code = readAssetCode(absPath)
+    const relSpecs = extractStaticRelativeImports(code, absPath)
+    parsedEdgesCache.set(
+      absPath,
+      relSpecs.map((s) => resolve(dirname(absPath), s))
+    )
+  }
+  return parsedEdgesCache.get(absPath)
+}
+
+function expectedPageChunkNames(relHtmlPath) {
+  const mdKey = relHtmlPath.replace(/\.html$/, '').replace(/\//g, '_') + '.md'
+  const hash = hashmap[mdKey.toLowerCase()]
+  if (!hash) return null
+  return {
+    mdKey,
+    hash,
+    lean: `${mdKey}.${hash}.lean.js`,
+    full: `${mdKey}.${hash}.js`
+  }
+}
+
+function collectStaticJsForHtml(relHtmlPath) {
+  const htmlPath = join(dist, relHtmlPath)
+  if (!existsSync(htmlPath)) {
+    errors.push(`分包校验未找到页面 HTML：${relHtmlPath}`)
+    return ''
+  }
+  const html = readFileSync(htmlPath, 'utf8')
+  const seedFiles = new Set()
+  const expectedChunks = expectedPageChunkNames(relHtmlPath)
+  if (!expectedChunks) {
+    errors.push(`hashmap.json 中未找到页面 ${relHtmlPath} 对应的哈希映射`)
+    return ''
+  }
+
+  const inspection = inspectHtmlBootstrapAndPreloads(html, {
+    base: '/intermediate-economist-hr/',
+    expectedAppEntryFile,
+    expectedLeanFile: expectedChunks.lean,
+    expectedMdKey: expectedChunks.mdKey,
+    expectedHash: expectedChunks.hash
+  })
+
+  for (const file of inspection.moduleScriptFiles) {
+    const abs = resolve(assetsDir, file)
+    if (!existsSync(abs)) errors.push(`页面 ${relHtmlPath} 引用的模块入口脚本不存在：${file}`)
+    else seedFiles.add(abs)
+  }
+
+  for (const file of inspection.modulePreloadFiles) {
+    const abs = resolve(assetsDir, file)
+    if (!existsSync(abs)) errors.push(`页面 ${relHtmlPath} modulepreload 脚本不存在：${file}`)
+    else seedFiles.add(abs)
+  }
+
+  if (inspection.hasExpectedPagePreload) {
+    const fullAbs = resolve(assetsDir, expectedChunks.full)
+    if (!existsSync(fullAbs)) {
+      errors.push(`页面 ${relHtmlPath} 缺少与 ${expectedChunks.lean} 配对的完整页面模块 ${expectedChunks.full}`)
+    } else {
+      seedFiles.add(fullAbs)
+    }
+  }
+
+  if (!inspection.hasValidAppBootstrap || !inspection.hasExpectedPagePreload || !inspection.hasMatchingInlineHash) {
+    errors.push(
+      `页面 ${relHtmlPath} 有效 HTML 入口或预加载校验未通过（appBootstrap=${inspection.hasValidAppBootstrap}, pageLean=${inspection.hasExpectedPagePreload}, inlineHash=${inspection.hasMatchingInlineHash}）`
+    )
+  }
+
+  const visited = new Set()
+  const queue = [...seedFiles]
+  const chunks = []
+
+  while (queue.length > 0) {
+    const abs = queue.shift()
+    if (visited.has(abs)) continue
+    visited.add(abs)
+    if (!existsSync(abs)) {
+      errors.push(`页面 ${relHtmlPath} 的静态依赖模块缺失：${abs}`)
+      continue
+    }
+    chunks.push(readAssetCode(abs))
+    for (const depAbs of getStaticDeps(abs)) {
+      if (!visited.has(depAbs)) queue.push(depAbs)
+    }
+  }
+
+  return chunks.join('\n')
+}
+
+const isolatedComponents = [
+  { name: 'HomeWorkbench', marker: '今日学习行动舱' },
+  { name: 'ChapterList', marker: 'ehr-catalog-toolbar' },
+  { name: 'MistakeBook', marker: 'ehr-mistakes' },
+  { name: 'ProgressIO', marker: '确认清空本地学习数据' },
+  { name: 'StudyPlan', marker: '五阶段备考计划看板' },
+  { name: 'Dashboard', marker: 'ehr-dash-grid' }
+]
+
+for (const c of chapters) {
+  const relHtml = chapterFile(c).replace(/\.md$/, '.html')
+  const bundle = collectStaticJsForHtml(relHtml)
+  for (const item of isolatedComponents) {
+    if (bundle.includes(item.marker)) {
+      errors.push(`普通章节页面（${relHtml}）的首载静态依赖图中仍包含 ${item.name} 实现代码`)
+    }
+  }
+}
+
+const expectedHostMappings = [
+  { host: 'index.html', allowed: ['HomeWorkbench', 'ProgressIO'] },
+  { host: '01-economics-basics/index.html', allowed: ['ChapterList'] },
+  { host: '02-hr-management/index.html', allowed: ['ChapterList'] },
+  { host: '03-practice/mistakes/index.html', allowed: ['MistakeBook', 'ProgressIO'] },
+  { host: 'docs/study-plan.html', allowed: ['StudyPlan'] }
+]
+
+for (const { host, allowed } of expectedHostMappings) {
+  const hostBundle = collectStaticJsForHtml(host)
+  for (const item of isolatedComponents) {
+    const shouldInclude = allowed.includes(item.name)
+    const isIncluded = hostBundle.includes(item.marker)
+    if (shouldInclude && !isIncluded) {
+      errors.push(`宿主页面（${host}）的静态依赖图中未找到预期的 ${item.name} 组件实现`)
+    } else if (!shouldInclude && isIncluded) {
+      errors.push(`宿主页面（${host}）的静态依赖图中越界包含了非本页组件 ${item.name}`)
+    }
+  }
+}
+
 if (errors.length) {
   for (const e of errors) console.error('✘ ' + e)
   console.error(`\n构建产物验证失败：${errors.length} 个错误`)
   process.exit(1)
 }
-console.log(`✔ 构建产物验证通过（核心页 ${corePages.length} 个、${chapters.length} 章讲义与独立题库、搜索索引双资产）`)
+console.log(
+  `✔ 构建产物验证通过（核心页 ${corePages.length} 个、${chapters.length} 章讲义独立核对 ${totalFlashcardChecks} 个速记卡复选框与独立题库、真实启动入口与双向 AST 分包隔离、搜索索引双资产）`
+)

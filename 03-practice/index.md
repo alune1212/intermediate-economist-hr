@@ -1,9 +1,30 @@
+<script setup lang="ts">
+import { withBase } from 'vitepress'
+</script>
+
 # 练习：错题本与模拟考试
 
-| 页面 | 说明 |
-| --- | --- |
-| [错题本](./mistakes/) | 章节自测的错题自动收录，可按章节重做 |
-| [模考记录](./mock-exams/) | 历年真题和整套模拟卷的限时成绩与失分复盘 |
+<div class="ehr-hub-grid" role="list" aria-label="练习与复盘入口">
+  <article class="ehr-hub-card" role="listitem">
+    <span class="ehr-tag small warn">薄弱点清零</span>
+    <p class="ehr-hub-title">
+      <a :href="withBase('/03-practice/mistakes/')" class="ehr-hub-link">错题本</a>
+    </p>
+    <p class="ehr-hub-desc">
+      章节自测的错题与少选题自动收录，支持按章节筛选重做，连续答对 2 次自动移出。
+    </p>
+  </article>
+
+  <article class="ehr-hub-card" role="listitem">
+    <span class="ehr-tag small">手工记录</span>
+    <p class="ehr-hub-title">
+      <a :href="withBase('/03-practice/mock-exams/')" class="ehr-hub-link">模考记录</a>
+    </p>
+    <p class="ehr-hub-desc">
+      历年真题和整套模拟卷的限时成绩、各题型得分、总用时与主要失分模块复盘。
+    </p>
+  </article>
+</div>
 
 ## 刷题总览（手工记录）
 

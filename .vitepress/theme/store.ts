@@ -70,17 +70,41 @@ export function addDays(date: string, n: number): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }
 
+function isPlainRecord(val: unknown): val is Record<string, unknown> {
+  return typeof val === 'object' && val !== null && !Array.isArray(val)
+}
+
+function normalizeProgressMap(raw: unknown): Record<string, ProgressRec> {
+  if (!isPlainRecord(raw)) return {}
+  const out: Record<string, ProgressRec> = {}
+  for (const [id, item] of Object.entries(raw)) {
+    if (!isPlainRecord(item)) continue
+    const st = item.status
+    const status: Status =
+      st === 'learning' || st === 'done' || st === 'solid' || st === 'todo' ? st : 'todo'
+    const revArr = Array.isArray(item.reviews) ? item.reviews : []
+    const reviews = REVIEW_DAYS.map((_, idx) => Boolean(revArr[idx]))
+    const rec: ProgressRec = { status, reviews }
+    if (typeof item.firstDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.firstDate)) {
+      rec.firstDate = item.firstDate
+    }
+    out[id] = rec
+  }
+  return out
+}
+
 function apply(raw: string | null) {
   let data: Partial<State> = {}
   try {
-    data = raw ? JSON.parse(raw) : {}
+    const parsed = raw ? JSON.parse(raw) : {}
+    data = isPlainRecord(parsed) ? (parsed as Partial<State>) : {}
   } catch {
     data = {}
   }
-  state.progress = data.progress ?? {}
-  state.mistakes = data.mistakes ?? {}
-  state.quiz = data.quiz ?? {}
-  state.examDate = data.examDate
+  state.progress = normalizeProgressMap(data.progress)
+  state.mistakes = isPlainRecord(data.mistakes) ? (data.mistakes as Record<string, MistakeRec>) : {}
+  state.quiz = isPlainRecord(data.quiz) ? (data.quiz as Record<string, QuizRec>) : {}
+  state.examDate = typeof data.examDate === 'string' ? data.examDate : undefined
   state.readingMode = data.readingMode === 'review' ? 'review' : 'guided'
   state.quizMode = data.quizMode === 'exam' ? 'exam' : 'instant'
   stateVersion.value++
@@ -131,7 +155,7 @@ export function exportState(): string {
 
 export function importState(text: string) {
   const data = JSON.parse(text)
-  if (typeof data !== 'object' || !data) throw new Error('文件格式不正确')
+  if (!isPlainRecord(data)) throw new Error('文件格式不正确')
   apply(JSON.stringify(data))
 }
 

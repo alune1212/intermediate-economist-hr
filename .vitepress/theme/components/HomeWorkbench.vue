@@ -96,7 +96,8 @@ watch(stateVersion, () => {
   sessionReviewedKeys.value.clear()
 })
 
-const examDate = computed(() => state.examDate || DEFAULT_EXAM_DATE)
+const examDate = computed(() => (mounted.value && state.examDate ? state.examDate : DEFAULT_EXAM_DATE))
+const isEstimatedExamDate = computed(() => !mounted.value || !state.examDate)
 const daysLeft = computed(() => (mounted.value ? calcDaysLeft(state.examDate) : null))
 
 const missionChapter = computed<Chapter | null>(() => {
@@ -176,7 +177,7 @@ function buildSubjectStages(subject: Subject) {
     return {
       part: p,
       orderLabel: subject === 'hr' ? `第 ${idx + 1} 站` : `板块 ${idx + 1}`,
-      rangeLabel: `第 ${firstNo}–${lastNo} 章`,
+      rangeLabel: `第 ${firstNo} 至 ${lastNo} 章`,
       guide: guideMap[p.key] ?? '',
       done,
       total: list.length,
@@ -313,6 +314,7 @@ function onOpenLegalQuick(e: Event) {
               </span>
               <span
                 class="ehr-stars"
+                role="img"
                 :aria-label="`考频重要度 ${missionChapter.stars} 星，满分 5 星`"
               >
                 <span aria-hidden="true">{{ '★'.repeat(missionChapter.stars) }}{{ '☆'.repeat(5 - missionChapter.stars) }}</span>
@@ -427,14 +429,16 @@ function onOpenLegalQuick(e: Event) {
             class="ehr-due-row"
             :class="{ done: isItemReviewed(item) }"
           >
-            <input
-              :id="`ehr-due-${item.chapterId}-${item.reviewIndex}`"
-              type="checkbox"
-              class="ehr-due-checkbox"
-              :checked="isItemReviewed(item)"
-              :aria-label="`${isItemReviewed(item) ? '撤销' : '完成'} ${item.subjectShort} 第 ${item.chapter.no} 章 ${item.chapter.title} D+${item.reviewDay} 复习打卡`"
-              @change="onToggleDueItem(item)"
-            />
+            <label :for="`ehr-due-${item.chapterId}-${item.reviewIndex}`" class="ehr-due-check-cell">
+              <input
+                :id="`ehr-due-${item.chapterId}-${item.reviewIndex}`"
+                type="checkbox"
+                class="ehr-due-checkbox"
+                :checked="isItemReviewed(item)"
+                :aria-label="`${isItemReviewed(item) ? '撤销' : '完成'} ${item.subjectShort} 第 ${item.chapter.no} 章 ${item.chapter.title} D+${item.reviewDay} 复习打卡`"
+                @change="onToggleDueItem(item)"
+              />
+            </label>
             <div class="ehr-due-info">
               <a :href="withBase(chapterLink(item.chapter))" class="ehr-due-link">
                 第 {{ item.chapter.no }} 章 {{ item.chapter.title }}
@@ -676,7 +680,7 @@ function onOpenLegalQuick(e: Event) {
           </div>
 
           <div class="ehr-phase-links ehr-num">
-            <span>目标考试日 {{ examDate }}<template v-if="!state.examDate">（暂估）</template></span>
+            <span>目标考试日 {{ examDate }}<template v-if="isEstimatedExamDate">（暂估）</template></span>
             <button type="button" class="ehr-text-action" @click="onOpenExamDate">调整日期</button>
             <a :href="withBase('/docs/study-plan')" class="ehr-text-action">完整计划看板</a>
           </div>
@@ -857,10 +861,11 @@ function onOpenLegalQuick(e: Event) {
   filter: brightness(0.78) contrast(1.08);
 }
 
-/* 右侧：今日到期复习卡（纯白面 + 轻影） */
+/* 右侧：今日到期复习卡（纯白面 + 1px 细边 + 轻影） */
 .ehr-review-panel {
   background-color: var(--ehr-surface);
   color: var(--ehr-ink);
+  border: 1px solid var(--ehr-border);
   box-shadow: var(--ehr-shadow-card);
   border-radius: var(--ehr-r-lg);
   padding: var(--ehr-s-6);
@@ -883,6 +888,7 @@ function onOpenLegalQuick(e: Event) {
   font-size: 18px;
   font-weight: 700;
   color: var(--ehr-ink);
+  text-wrap: balance;
 }
 
 .ehr-review-chip {
@@ -952,10 +958,17 @@ function onOpenLegalQuick(e: Event) {
   background-color: var(--ehr-surface-hover);
 }
 
+.ehr-due-check-cell {
+  display: inline-grid;
+  place-items: center;
+  padding-top: 2px;
+  cursor: pointer;
+}
+
 .ehr-due-checkbox {
   width: 20px;
   height: 20px;
-  margin: 2px 0 0;
+  margin: 0;
   cursor: pointer;
   flex-shrink: 0;
   accent-color: var(--ehr-ok);
@@ -1022,7 +1035,7 @@ function onOpenLegalQuick(e: Event) {
   background: transparent;
   border: none;
   padding: var(--ehr-s-1) var(--ehr-s-2);
-  min-height: 36px;
+  min-block-size: 36px;
   border-radius: var(--ehr-r-sm);
   font-size: 13px;
   font-weight: 600;
@@ -1143,12 +1156,13 @@ function onOpenLegalQuick(e: Event) {
 }
 
 .ehr-ch-node {
-  width: 28px;
-  height: 28px;
+  min-inline-size: 28px;
+  min-block-size: 28px;
+  padding: 0 var(--ehr-s-1);
   border-radius: var(--ehr-r-sm);
   font-size: 12px;
   font-weight: 700;
-  display: grid;
+  display: inline-grid;
   place-items: center;
   text-decoration: none;
   background-color: var(--ehr-surface-subtle);
@@ -1205,6 +1219,7 @@ function onOpenLegalQuick(e: Event) {
 }
 
 .ehr-tool-card {
+  position: relative;
   background-color: var(--ehr-surface-subtle);
   color: var(--ehr-ink);
   border-radius: var(--ehr-r-md);
@@ -1213,6 +1228,11 @@ function onOpenLegalQuick(e: Event) {
   flex-direction: column;
   align-items: flex-start;
   gap: var(--ehr-s-2);
+  transition: background-color 0.15s ease;
+}
+
+.ehr-tool-card:hover {
+  background-color: var(--ehr-surface-hover);
 }
 
 .ehr-tool-card h3 {
@@ -1239,7 +1259,7 @@ function onOpenLegalQuick(e: Event) {
   display: inline-flex;
   align-items: center;
   padding: var(--ehr-s-2) var(--ehr-s-3);
-  min-height: 36px;
+  min-block-size: 36px;
   border-radius: var(--ehr-r-sm);
   border: 1px solid var(--ehr-border-strong);
   background-color: var(--ehr-surface);
@@ -1250,6 +1270,13 @@ function onOpenLegalQuick(e: Event) {
   text-decoration: none;
   cursor: pointer;
   transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.ehr-tool-action::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--ehr-r-md);
 }
 
 .ehr-tool-action:hover {
@@ -1426,6 +1453,20 @@ function onOpenLegalQuick(e: Event) {
   .ehr-tools-grid,
   .ehr-phase-list {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (pointer: coarse) {
+  .ehr-ch-node {
+    min-inline-size: 36px;
+    min-block-size: 36px;
+    font-size: 13px;
+  }
+
+  .ehr-due-check-cell {
+    min-inline-size: 36px;
+    min-block-size: 36px;
+    padding-top: 0;
   }
 }
 

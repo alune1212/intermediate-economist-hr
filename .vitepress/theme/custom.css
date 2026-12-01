@@ -23,13 +23,15 @@
 }
 
 .VPNavBarMenuLink {
+  display: inline-flex;
+  align-items: center;
   font-weight: 600 !important;
   white-space: nowrap;
   border-radius: var(--ehr-r-sm);
   padding: 0 var(--ehr-s-3) !important;
-  line-height: 36px !important;
-  height: 36px;
-  margin: auto 2px;
+  line-height: 1.4 !important;
+  min-block-size: 36px;
+  margin: auto 4px;
   transition: color 0.16s ease, background-color 0.16s ease;
 }
 
@@ -55,6 +57,7 @@
 
 .VPFooter {
   background-color: var(--ehr-canvas) !important;
+  color: var(--ehr-ink) !important;
   border-top: 1px solid var(--ehr-border) !important;
 }
 
@@ -115,7 +118,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--ehr-s-2);
-  min-height: 44px;
+  min-block-size: 44px;
   padding: var(--ehr-s-2) var(--ehr-s-5);
   border-radius: var(--ehr-r-md);
   font-size: 15px;
@@ -134,12 +137,12 @@
   box-shadow: 0 3px 0 var(--ehr-brand-edge);
 }
 
-.ehr-btn-primary:hover:not(:disabled) {
+.ehr-btn-primary:hover:not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--ehr-brand-deep);
   border-color: var(--ehr-brand-deep);
 }
 
-.ehr-btn-primary:active:not(:disabled) {
+.ehr-btn-primary:active:not(:disabled):not([aria-disabled="true"]) {
   transform: translateY(2px);
 }
 
@@ -150,8 +153,8 @@
   border: 1.5px solid var(--ehr-border-strong);
 }
 
-.ehr-btn-outline:hover:not(:disabled),
-.ehr-btn:hover:not(:disabled) {
+.ehr-btn-outline:hover:not(:disabled):not([aria-disabled="true"]),
+.ehr-btn:hover:not(:disabled):not([aria-disabled="true"]) {
   border-color: var(--ehr-brand);
   color: var(--ehr-brand) !important;
   background-color: var(--ehr-brand-soft);
@@ -164,7 +167,7 @@
   box-shadow: 0 3px 0 var(--ehr-brand-edge);
 }
 
-.ehr-btn.primary:hover:not(:disabled) {
+.ehr-btn.primary:hover:not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--ehr-brand-deep);
   border-color: var(--ehr-brand-deep);
 }
@@ -174,20 +177,21 @@
   border-color: var(--ehr-bad-border);
 }
 
-.ehr-btn.danger:hover:not(:disabled) {
+.ehr-btn.danger:hover:not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--ehr-bad-soft);
   border-color: var(--ehr-bad);
 }
 
-.ehr-btn:disabled,
-.ehr-btn-primary:disabled,
-.ehr-btn-outline:disabled {
-  opacity: 0.48;
+:is(.ehr-btn, .ehr-btn-primary, .ehr-btn-outline):is(:disabled, [aria-disabled="true"]) {
+  background-color: var(--ehr-surface-subtle) !important;
+  color: var(--ehr-ink-3) !important;
+  border-color: var(--ehr-border-strong) !important;
+  box-shadow: none !important;
   cursor: not-allowed;
 }
 
 .ehr-btn-compact {
-  min-height: 36px;
+  min-block-size: 36px;
   padding: var(--ehr-s-1) var(--ehr-s-3);
   border-radius: var(--ehr-r-sm);
   font-size: 13.5px;
@@ -198,7 +202,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--ehr-s-1);
-  min-height: 36px;
+  min-block-size: 36px;
   padding: var(--ehr-s-1) var(--ehr-s-2);
   border-radius: var(--ehr-r-sm);
   font-size: 14px;
@@ -231,7 +235,7 @@
   position: relative;
   flex: none;
   padding: var(--ehr-s-2) var(--ehr-s-4);
-  min-height: 40px;
+  min-block-size: 40px;
   border-radius: var(--ehr-r-sm);
   font-size: 14px;
   font-weight: 600;
@@ -303,7 +307,7 @@
 
 .ehr-tag.small {
   font-size: 12px;
-  padding: 2px var(--ehr-s-2);
+  padding: var(--ehr-s-1) var(--ehr-s-2);
 }
 
 .ehr-tag.warn {
@@ -381,6 +385,10 @@ dialog.ehr-dialog[open]:where(:not([data-closing])) {
   opacity: 1;
 }
 
+dialog.ehr-dialog[data-closing] {
+  pointer-events: none;
+}
+
 dialog.ehr-dialog::backdrop {
   background-color: var(--ehr-backdrop-clear);
   overflow: hidden;
@@ -444,6 +452,15 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
   color: var(--ehr-ink);
 }
 
+/* 文档底部上下章翻页按钮交互边框对比度满足 WCAG 非文本 3:1 要求 */
+.VPDocFooter a.pager-link {
+  border-color: var(--ehr-border-strong);
+}
+
+.VPDocFooter a.pager-link:hover {
+  border-color: var(--ehr-brand);
+}
+
 /* ================= 响应式数据表容器 ================= */
 .ehr-table-wrap {
   overflow-x: auto;
@@ -454,6 +471,15 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
   border: 1px solid var(--ehr-border);
   border-radius: var(--ehr-r-md);
   background-color: var(--ehr-surface);
+  background-image:
+    var(--ehr-surface-mask-start),
+    var(--ehr-surface-mask-end),
+    var(--ehr-table-shadow-start),
+    var(--ehr-table-shadow-end);
+  background-position: left center, right center, left center, right center;
+  background-repeat: no-repeat;
+  background-size: 28px 100%, 28px 100%, 14px 100%, 14px 100%;
+  background-attachment: local, local, scroll, scroll;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -475,27 +501,27 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
 
 .vp-doc .ehr-table-wrap tr,
 .ehr-table-wrap tr {
-  background-color: transparent !important;
-  border-top: none !important;
+  background-color: transparent;
+  border-top: none;
 }
 
 .vp-doc .ehr-table-wrap th,
 .vp-doc .ehr-table-wrap td,
 .ehr-table-wrap th,
 .ehr-table-wrap td {
-  border: none !important;
-  border-bottom: 1px solid var(--ehr-border) !important;
+  border: none;
+  border-bottom: 1px solid var(--ehr-border);
   padding: var(--ehr-s-3) var(--ehr-s-4);
   text-align: left;
   vertical-align: top;
-  background-color: transparent !important;
+  background-color: transparent;
   font-size: 14.5px;
   line-height: 1.65;
 }
 
 .vp-doc .ehr-table-wrap thead th,
 .ehr-table-wrap thead th {
-  background-color: var(--ehr-surface-subtle) !important;
+  background-color: var(--ehr-surface-subtle);
   color: var(--ehr-ink);
   font-weight: 700;
   white-space: nowrap;
@@ -505,7 +531,7 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
 .vp-doc .ehr-table-wrap tbody tr:last-child th,
 .ehr-table-wrap tbody tr:last-child td,
 .ehr-table-wrap tbody tr:last-child th {
-  border-bottom: none !important;
+  border-bottom: none;
 }
 
 @container (width < 520px) {
@@ -536,7 +562,7 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
 
 .ehr-seg-btn {
   padding: var(--ehr-s-1) var(--ehr-s-3);
-  min-height: 36px;
+  min-block-size: 36px;
   font-size: 13.5px;
   font-weight: 600;
   border-radius: var(--ehr-r-pill);
@@ -568,6 +594,13 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
   cursor: pointer;
 }
 
+@media (pointer: coarse) {
+  .ehr-check {
+    min-block-size: 36px;
+    padding-block: var(--ehr-s-1);
+  }
+}
+
 .ehr-check small {
   color: var(--ehr-ink-3);
 }
@@ -577,41 +610,7 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
   font-weight: 700;
 }
 
-/* 旧版仪表盘保留兼容样式 */
-.ehr-dash-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--ehr-s-4);
-}
-
-.ehr-dash-grid.two {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.ehr-dash {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ehr-s-4);
-}
-
-.ehr-dash-grid .ehr-card,
-.ehr-dash > .ehr-card {
-  margin: 0;
-}
-
-.ehr-big {
-  font-size: 32px;
-  font-weight: 800;
-  color: var(--ehr-brand);
-  line-height: 1.3;
-}
-
-.ehr-big small {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--ehr-ink-2);
-}
-
+/* 错题本、学习计划与进度备份共享工具样式 */
 .ehr-subject-head {
   display: flex;
   justify-content: space-between;
@@ -641,31 +640,6 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
   border-radius: 4px;
 }
 
-.ehr-part-row {
-  display: flex;
-  align-items: center;
-  gap: var(--ehr-s-3);
-  font-size: 13.5px;
-  margin: var(--ehr-s-2) 0;
-}
-
-.ehr-part-row > span:first-child {
-  width: 150px;
-  flex-shrink: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.ehr-next {
-  display: flex;
-  align-items: center;
-  gap: var(--ehr-s-2);
-  margin: var(--ehr-s-2) 0;
-  font-size: 14px;
-  flex-wrap: wrap;
-}
-
 .ehr-quiz-actions {
   display: flex;
   flex-wrap: wrap;
@@ -675,7 +649,7 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
 }
 
 .ehr-quiz-actions select {
-  min-height: 44px;
+  min-block-size: 44px;
   border: 1.5px solid var(--ehr-border-strong);
   border-radius: var(--ehr-r-md);
   padding: var(--ehr-s-2) var(--ehr-s-3);
@@ -684,11 +658,41 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
   font-size: 14.5px;
 }
 
-@media (max-width: 760px) {
-  .ehr-dash-grid,
-  .ehr-dash-grid.two {
-    grid-template-columns: minmax(0, 1fr);
+/* 受控折叠容器与统一几何折角指示器 */
+.ehr-collapsible {
+  block-size: auto;
+  overflow: clip;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (interpolate-size: allow-keywords) {
+    .ehr-collapsible {
+      transition: block-size 0.2s ease-out, opacity 0.16s ease-out;
+    }
   }
+}
+
+.ehr-collapsible.is-collapsed {
+  block-size: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ehr-chevron {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-right: 1.8px solid currentColor;
+  border-bottom: 1.8px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 0.16s ease-out;
+  flex-shrink: 0;
+  margin-left: var(--ehr-s-1);
+}
+
+.ehr-chevron.open {
+  transform: rotate(-135deg);
 }
 
 /* 导学情境块与依据徽章 */
@@ -707,37 +711,54 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-  padding: 10px 14px;
+  gap: var(--ehr-s-2);
+  width: 100%;
+  padding: var(--ehr-s-3) var(--ehr-s-4);
+  background: transparent;
+  border: none;
+  color: var(--ehr-ink);
+  text-align: left;
+  font: inherit;
 }
 .ehr-guided-head.clickable { cursor: pointer; }
 .ehr-guided-head.clickable:hover { background: var(--vp-c-default-soft); }
 .ehr-guided-head:focus-visible { outline-offset: -3px; }
-.ehr-guided-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
+.ehr-guided-title { display: inline-flex; align-items: center; gap: var(--ehr-s-2); flex-wrap: wrap; font-size: 14px; }
 .ehr-guided-tag {
-  display: inline-block;
-  padding: 1px 8px;
-  border-radius: 999px;
-  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  padding: var(--ehr-s-1) var(--ehr-s-2);
+  border-radius: var(--ehr-r-pill);
+  font-size: 12px;
   font-weight: 600;
+  line-height: 1.2;
   background: var(--vp-c-brand-1);
   color: var(--ehr-ink-on-accent);
+  white-space: nowrap;
 }
-.ehr-guided-toggle { font-size: 12px; color: var(--vp-c-brand-1); white-space: nowrap; }
-.ehr-guided-body { padding: 0 16px 12px; font-size: 14.5px; line-height: 1.78; }
-.ehr-guided-body p { margin: 8px 0; }
+.ehr-guided-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ehr-s-1);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--vp-c-brand-1);
+  white-space: nowrap;
+}
+.ehr-guided-body { padding: 0 var(--ehr-s-4) var(--ehr-s-3); font-size: 14.5px; line-height: 1.78; }
+.ehr-guided-body p { margin: var(--ehr-s-2) 0; }
 
 .ehr-source-badge {
   display: inline-flex;
   align-items: center;
-  padding: 1px 9px;
-  border-radius: 6px;
+  padding: var(--ehr-s-1) var(--ehr-s-2);
+  border-radius: var(--ehr-r-sm);
   font-size: 12px;
-  line-height: 1.6;
+  line-height: 1.4;
   background: var(--ehr-surface-subtle);
   color: var(--ehr-ink-2);
   border: 1px solid var(--ehr-border);
-  margin: 2px 4px 2px 0;
+  margin: var(--ehr-s-1) var(--ehr-s-1) var(--ehr-s-1) 0;
   vertical-align: baseline;
 }
 .ehr-source-badge.syllabus {
@@ -748,45 +769,111 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
 
 /* 节内即学即练判断卡 */
 .ehr-quick-check {
-  border: 1px solid var(--vp-c-divider);
-  border-radius: 10px;
-  padding: 12px 16px;
-  margin: 16px 0;
-  background: var(--vp-c-bg-alt);
+  border: 1px solid var(--ehr-border);
+  border-radius: var(--ehr-r-md);
+  padding: var(--ehr-s-4);
+  margin: var(--ehr-s-4) 0;
+  background: var(--ehr-surface);
 }
-.ehr-quick-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
-.ehr-quick-stem { margin: 8px 0; font-size: 14.5px; line-height: 1.7; }
-.vp-doc .ehr-quick-opts { list-style: none; padding-left: 0; margin: 8px 0; }
-.vp-doc .ehr-quick-opts > li {
-  margin: 6px 0;
-  padding: 6px 10px;
-  border: 1px solid var(--ehr-border-strong);
-  border-radius: var(--ehr-r-sm);
-  cursor: pointer;
-  line-height: 1.6;
-}
-.vp-doc .ehr-quick-opts > li:hover { border-color: var(--ehr-brand); }
-.vp-doc .ehr-quick-opts > li.selected { border-color: var(--ehr-brand); background: var(--ehr-brand-soft); }
-.vp-doc .ehr-quick-opts > li.right { border-color: var(--ehr-ok); background: var(--ehr-ok-soft); }
-.vp-doc .ehr-quick-opts > li.wrong { border-color: var(--ehr-bad); background: var(--ehr-bad-soft); }
-.ehr-quick-opts .ehr-opt-letter { font-weight: 700; margin-right: 8px; color: var(--ehr-ink-2); }
-.ehr-quick-check .ehr-explain {
+.ehr-quick-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ehr-s-2);
   font-size: 14px;
-  line-height: 1.7;
-  padding: 8px 12px;
+}
+.ehr-quick-head-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ehr-s-2);
+  flex-wrap: wrap;
+}
+.ehr-quick-stem { margin: var(--ehr-s-2) 0 var(--ehr-s-3); font-size: 14.5px; line-height: 1.7; }
+.ehr-quick-opts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ehr-s-2);
+  margin: var(--ehr-s-2) 0;
+}
+.ehr-quick-opt {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ehr-s-2);
+  width: 100%;
+  min-block-size: 44px;
+  padding: var(--ehr-s-2) var(--ehr-s-3);
+  border: 1.5px solid var(--ehr-border-strong);
   border-radius: var(--ehr-r-sm);
+  background: var(--ehr-surface);
+  color: var(--ehr-ink);
+  font-size: 14.5px;
+  line-height: 1.6;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.ehr-quick-opt:hover { border-color: var(--ehr-brand); background: var(--ehr-surface-hover); }
+.ehr-quick-opt.selected { border-color: var(--ehr-brand); background: var(--ehr-brand-soft); }
+.ehr-quick-opt.right { border-color: var(--ehr-ok); background: var(--ehr-ok-soft); }
+.ehr-quick-opt.wrong { border-color: var(--ehr-bad); background: var(--ehr-bad-soft); }
+.ehr-quick-opt .ehr-opt-letter { font-weight: 700; color: var(--ehr-brand); flex-shrink: 0; min-inline-size: 18px; }
+.ehr-quick-opt-body { flex: 1; min-width: 0; }
+.ehr-quick-opt-verdict {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 0 var(--ehr-s-2);
+  border-radius: var(--ehr-r-pill);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ehr-quick-opt.right .ehr-quick-opt-verdict {
+  background: var(--ehr-surface);
+  color: var(--ehr-ok);
+  border: 1px solid var(--ehr-ok-border);
+}
+.ehr-quick-opt.wrong .ehr-quick-opt-verdict {
+  background: var(--ehr-surface);
+  color: var(--ehr-bad);
+  border: 1px solid var(--ehr-bad-border);
+}
+.ehr-quick-check .ehr-explain {
+  margin-top: var(--ehr-s-3);
+  font-size: 14px;
+  line-height: 1.72;
+  padding: var(--ehr-s-3) var(--ehr-s-4);
+  border-radius: var(--ehr-r-sm);
+  border: 1px solid var(--ehr-bad-border);
   background: var(--ehr-bad-soft);
 }
-.ehr-quick-check .ehr-explain.ok { background: var(--ehr-ok-soft); }
-.ehr-quick-explain-text { margin-top: 4px; }
-.ehr-link-btn { font-size: 12px; color: var(--vp-c-brand-1); cursor: pointer; background: none; border: none; padding: 2px 6px; }
-.ehr-link-btn:hover { text-decoration: underline; }
+.ehr-quick-check .ehr-explain.ok {
+  border-color: var(--ehr-ok-border);
+  background: var(--ehr-ok-soft);
+}
+.ehr-quick-explain-text { margin-top: var(--ehr-s-1); }
+.ehr-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ehr-s-1);
+  min-block-size: 32px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--vp-c-brand-1);
+  white-space: nowrap;
+  cursor: pointer;
+  background: none;
+  border: none;
+  border-radius: var(--ehr-r-sm);
+  padding: var(--ehr-s-1) var(--ehr-s-2);
+}
+.ehr-link-btn:hover { background: var(--ehr-brand-soft); }
 
 /* 经济学可动沙盘 */
 .ehr-lab {
   border: 1px solid var(--vp-c-divider);
-  border-radius: 12px;
-  margin: 18px 0;
+  border-radius: var(--ehr-r-md);
+  margin: var(--ehr-s-4) 0;
   background: var(--vp-c-bg-soft);
   overflow: hidden;
 }
@@ -794,36 +881,207 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
-  padding: 12px 16px;
+  gap: var(--ehr-s-2);
+  padding: var(--ehr-s-3) var(--ehr-s-4);
   border-bottom: 1px solid var(--vp-c-divider);
   flex-wrap: wrap;
 }
-.ehr-lab-title-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14.5px; }
-.ehr-lab-body { padding: 14px 16px; }
-.ehr-lab-tabs { margin-bottom: 12px; flex-wrap: wrap; }
-.ehr-lab-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.ehr-lab.is-collapsed .ehr-lab-head { border-bottom-color: transparent; }
+.ehr-lab-title-group { display: flex; align-items: center; gap: var(--ehr-s-2); flex-wrap: wrap; font-size: 14.5px; }
+.ehr-lab-body { padding: var(--ehr-s-4); }
+.ehr-lab-tabs { margin-bottom: var(--ehr-s-3); flex-wrap: wrap; }
+.ehr-lab-tabs .ehr-seg-btn {
+  white-space: normal;
+  text-align: left;
+  line-height: 1.35;
+}
+.ehr-lab-btns { display: flex; flex-wrap: wrap; gap: var(--ehr-s-2); margin-bottom: var(--ehr-s-3); }
 .ehr-chip {
-  padding: 4px 10px;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 32px;
+  padding: var(--ehr-s-1) var(--ehr-s-3);
   font-size: 12.5px;
-  border-radius: 999px;
-  border: 1px solid var(--vp-c-divider);
-  background: var(--vp-c-bg);
+  font-weight: 600;
+  border-radius: var(--ehr-r-pill);
+  border: 1px solid var(--ehr-border-strong);
+  background: var(--ehr-surface);
+  color: var(--ehr-ink-2);
+  white-space: nowrap;
   cursor: pointer;
   transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
 }
-.ehr-chip:hover { border-color: var(--vp-c-brand-1); }
+.ehr-chip:hover { border-color: var(--vp-c-brand-1); color: var(--vp-c-brand-1); }
 .ehr-chip.active { background: var(--vp-c-brand-1); color: var(--ehr-ink-on-accent); border-color: var(--vp-c-brand-1); }
-.ehr-lab-stage { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 16px; align-items: center; }
-@media (max-width: 720px) { .ehr-lab-stage { grid-template-columns: 1fr; } }
-.ehr-svg { width: 100%; height: auto; background: var(--vp-c-bg); border: 1px solid var(--vp-c-divider); border-radius: 8px; padding: 4px; }
-.ehr-lab-info p { margin: 8px 0; font-size: 14px; line-height: 1.72; }
-.ehr-lab-tip { padding: 8px 10px; border-radius: 8px; background: var(--vp-c-bg); border: 1px dashed var(--vp-c-divider); }
-.ehr-lab-slider-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; font-size: 13.5px; }
+.ehr-lab-stage { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: var(--ehr-s-4); align-items: center; }
+@media (max-width: 720px) { .ehr-lab-stage { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 480px) { .ehr-lab-body { padding: var(--ehr-s-3) var(--ehr-s-2); } }
+.ehr-svg { width: 100%; height: auto; display: block; background: var(--vp-c-bg); border: 1px solid var(--vp-c-divider); border-radius: var(--ehr-r-sm); padding: 0; }
+.ehr-svg text {
+  paint-order: stroke fill;
+  stroke: var(--vp-c-bg);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.ehr-lab-info { min-width: 0; }
+.ehr-lab-info > .ehr-tag {
+  white-space: normal;
+  max-width: 100%;
+  line-height: 1.45;
+  border-radius: var(--ehr-r-sm);
+}
+.ehr-lab-info p { margin: var(--ehr-s-2) 0; font-size: 14px; line-height: 1.72; }
+.ehr-lab-tip { padding: var(--ehr-s-2) var(--ehr-s-3); border-radius: var(--ehr-r-sm); background: var(--vp-c-bg); border: 1px dashed var(--vp-c-divider); }
+.ehr-lab-slider-row { display: flex; flex-direction: column; gap: var(--ehr-s-2); margin-bottom: var(--ehr-s-3); font-size: 13.5px; }
 .ehr-lab-slider-row input[type='range'] { width: 100%; max-width: 360px; accent-color: var(--vp-c-brand-1); }
 .ehr-text-ok { color: var(--ehr-ok); }
 .ehr-text-bad { color: var(--ehr-bad); }
 
 /* 题源标识与依据 */
 .ehr-tag.exam-origin { background: var(--ehr-warn-soft); color: var(--ehr-warn); }
-.ehr-explain-basis { margin-top: 6px; }
+.ehr-explain-basis {
+  margin: var(--ehr-s-2) 0 0 !important;
+  padding-top: var(--ehr-s-2);
+  border-top: 1px dashed var(--ehr-border-strong);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ehr-ink-2);
+}
+
+/* ================= 章末速记卡可勾选自检条 ================= */
+.vp-doc ul.ehr-flashcard-list {
+  list-style: none;
+  padding-left: 0;
+  margin: var(--ehr-s-4) 0 var(--ehr-s-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ehr-s-2);
+}
+
+.vp-doc ul.ehr-flashcard-list > li.ehr-flashcard-li {
+  margin: 0;
+  padding: 0;
+}
+
+.vp-doc ul.ehr-flashcard-list > li.ehr-flashcard-li + li.ehr-flashcard-li {
+  margin-top: 0;
+}
+
+.ehr-flashcard-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ehr-s-3);
+  min-block-size: 40px;
+  padding: var(--ehr-s-3) var(--ehr-s-4);
+  border-radius: var(--ehr-r-md);
+  border: 1px solid var(--ehr-border);
+  background-color: var(--ehr-surface);
+  color: var(--ehr-ink);
+  font-size: 14.5px;
+  line-height: 1.68;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.ehr-flashcard-item:hover {
+  border-color: var(--ehr-brand);
+  background-color: var(--ehr-surface-hover);
+}
+
+.ehr-flashcard-item:has(.ehr-flashcard-check:focus-visible) {
+  outline: 2.5px solid var(--ehr-brand);
+  outline-offset: 2px;
+}
+
+.ehr-flashcard-check {
+  width: 18px;
+  height: 18px;
+  margin-top: 4px;
+  flex-shrink: 0;
+  cursor: pointer;
+  accent-color: var(--ehr-ok);
+}
+
+.ehr-flashcard-check:focus-visible {
+  outline: none !important;
+}
+
+.ehr-flashcard-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.ehr-flashcard-item:has(.ehr-flashcard-check:checked) {
+  border-color: var(--ehr-ok-border);
+  background-color: var(--ehr-ok-soft);
+}
+
+.ehr-flashcard-item:has(.ehr-flashcard-check:checked) .ehr-flashcard-text {
+  color: var(--ehr-ink-2);
+}
+
+/* ================= 二级总览页导览卡片网格 ================= */
+.ehr-hub-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ehr-s-4);
+  margin: var(--ehr-s-5) 0 var(--ehr-s-6);
+}
+
+.ehr-hub-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ehr-s-2);
+  padding: var(--ehr-s-5);
+  border-radius: var(--ehr-r-md);
+  border: 1px solid var(--ehr-border);
+  background-color: var(--ehr-surface);
+  color: var(--ehr-ink);
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.ehr-hub-card:hover {
+  border-color: var(--ehr-brand);
+  background-color: var(--ehr-surface-hover);
+}
+
+.ehr-hub-title {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.ehr-hub-link {
+  color: var(--ehr-ink) !important;
+  text-decoration: none !important;
+}
+
+.ehr-hub-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--ehr-r-md);
+}
+
+.ehr-hub-link:hover {
+  color: var(--ehr-brand) !important;
+}
+
+.ehr-hub-desc {
+  margin: 0 !important;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--ehr-ink-2);
+}
+
+@media (max-width: 680px) {
+  .ehr-hub-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

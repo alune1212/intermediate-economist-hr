@@ -1,3 +1,7 @@
+<script setup lang="ts">
+import ChapterList from '../.vitepress/theme/components/ChapterList.vue'
+</script>
+
 # 《人力资源管理专业知识和实务》（中级）
 
 依据 **2026 版官方教材**，全书 **3 部分 19 章**。2026 版的结构调整：

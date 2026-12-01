@@ -3,5 +3,5 @@ withDefaults(defineProps<{ text: string; kind?: 'law' | 'syllabus' }>(), { kind:
 </script>
 
 <template>
-  <span v-if="false" class="ehr-source-badge" :class="kind">{{ text }}</span>
+  <span class="ehr-source-badge" :class="kind">{{ text }}</span>
 </template>

@@ -1,3 +1,7 @@
+<script setup lang="ts">
+import StudyPlan from '../.vitepress/theme/components/StudyPlan.vue'
+</script>
+
 # 学习计划（目标：2028 年 11 月两科一次通过）
 
 - **目标考试**：2028 年 11 月（具体日期以人社部当年通知为准，首页倒计时可修改）

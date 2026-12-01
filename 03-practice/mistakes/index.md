@@ -1,3 +1,8 @@
+<script setup lang="ts">
+import MistakeBook from '../../.vitepress/theme/components/MistakeBook.vue'
+import ProgressIO from '../../.vitepress/theme/components/ProgressIO.vue'
+</script>
+
 # 错题本
 
 章节自测提交后，做错或少选的题会**自动收录**到这里（保存在浏览器本地）。在错题本中**连续做对 2 次**后自动移出。
