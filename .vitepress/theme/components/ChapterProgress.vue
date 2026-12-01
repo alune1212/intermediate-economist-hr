@@ -144,7 +144,7 @@ function onToggleReview(index: number, day: number) {
       </div>
       <div class="ehr-progress-meta ehr-num">
         <span v-if="rec.firstDate" class="ehr-muted">首学 {{ rec.firstDate }}</span>
-        <span v-if="quiz" class="ehr-progress-best">自测最佳 {{ quiz.best }}/{{ quiz.total }}</span>
+        <span v-if="quiz" class="ehr-progress-best">自测最佳 {{ quiz.best }}/{{ quiz.bestTotal ?? quiz.total }}</span>
       </div>
     </div>
   </section>

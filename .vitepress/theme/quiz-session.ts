@@ -1,5 +1,6 @@
 // 双模式自测共享的本轮作答与判分状态机（逐题闯关 / 整卷总览共用，每题每轮仅记一次，章节整轮仅存一次）
 import { fullScore, scoreUnit, type Unit } from './quiz-core.ts'
+import { mistakeKey } from './mistake-identity.ts'
 
 export type QuizMode = 'chapter' | 'mistakes'
 export type GradeStatus = 'correct' | 'partial' | 'wrong'
@@ -16,10 +17,12 @@ export interface MistakeEntry {
   addedAt: string
   wrong: number
   streak: number
+  lastMode?: QuizMode
 }
 
 export interface QuizScoreEntry {
   best: number
+  bestTotal?: number
   total: number
   last: number
   at: string
@@ -101,23 +104,25 @@ function recordMistakeOnce(
   if (round.recordedKeys.has(unit.key)) return false
   round.recordedKeys.add(unit.key)
 
-  const existing = store.mistakes[unit.key]
+  const key = mistakeKey(unit)
+  const existing = store.mistakes[key]
   if (!isFull) {
-    store.mistakes[unit.key] = {
+    store.mistakes[key] = {
       chapter: unit.chapter,
       addedAt: existing?.addedAt ?? dateStr,
       wrong: (existing?.wrong ?? 0) + 1,
-      streak: 0
+      streak: 0,
+      lastMode: round.mode
     }
     return false
   }
 
   if (existing) {
     if (round.mode === 'mistakes' && existing.streak + 1 >= 2) {
-      delete store.mistakes[unit.key]
+      delete store.mistakes[key]
       return true
     }
-    store.mistakes[unit.key] = { ...existing, streak: existing.streak + 1 }
+    store.mistakes[key] = { ...existing, streak: existing.streak + 1, lastMode: round.mode }
   }
   return false
 }
@@ -136,8 +141,11 @@ function maybeFinalizeRound(
     const earned = getRoundEarnedScore(round)
     const total = getRoundTotalScore(round)
     const prev = store.quiz[round.chapterId]
+    const prevTotal = prev?.bestTotal ?? prev?.total ?? 0
+    const keepPreviousBest = prev && prev.best * total > earned * prevTotal
     store.quiz[round.chapterId] = {
-      best: Math.max(prev?.best ?? 0, earned),
+      best: keepPreviousBest ? prev.best : earned,
+      bestTotal: keepPreviousBest ? prevTotal : total,
       total,
       last: earned,
       at: dateStr
@@ -147,23 +155,13 @@ function maybeFinalizeRound(
   }
 }
 
-/**
- * 判分单题（用于逐题闯关「检查答案」）。
- * 若本题本轮已判分，直接返回既有结果，不重复计分、不重复写入错题或连对记录。
- */
-export function gradeSingleUnit(
+function gradeUnansweredUnit(
   round: QuizRoundState,
-  unitKey: string,
+  unit: Unit,
   store: QuizPersistenceTarget,
   dateStr: string
-): GradedResult | null {
-  const unit = round.units.find((u) => u.key === unitKey)
-  if (!unit) return null
-  if (round.graded[unitKey]) {
-    return round.graded[unitKey]
-  }
-
-  const picked = round.picked[unitKey] ?? []
+): GradedResult {
+  const picked = round.picked[unit.key] ?? []
   const score = scoreUnit(unit, picked)
   const full = fullScore(unit)
   const removed = recordMistakeOnce(round, unit, score === full, store, dateStr)
@@ -174,7 +172,21 @@ export function gradeSingleUnit(
     status: classifyGrade(score, full),
     removedFromMistakes: removed
   }
-  round.graded[unitKey] = result
+  round.graded[unit.key] = result
+  return result
+}
+
+/** 逐题判分时，重复检查直接返回本轮已有结果。 */
+export function gradeSingleUnit(
+  round: QuizRoundState,
+  unitKey: string,
+  store: QuizPersistenceTarget,
+  dateStr: string
+): GradedResult | null {
+  const unit = round.units.find((u) => u.key === unitKey)
+  if (!unit) return null
+  if (round.graded[unitKey]) return round.graded[unitKey]
+  const result = gradeUnansweredUnit(round, unit, store, dateStr)
   maybeFinalizeRound(round, store, dateStr)
   return result
 }
@@ -191,7 +203,7 @@ export function submitPaperRound(
   let newlyGradedCount = 0
   for (const unit of round.units) {
     if (round.graded[unit.key]) continue
-    gradeSingleUnit(round, unit.key, store, dateStr)
+    gradeUnansweredUnit(round, unit, store, dateStr)
     newlyGradedCount++
   }
   maybeFinalizeRound(round, store, dateStr)

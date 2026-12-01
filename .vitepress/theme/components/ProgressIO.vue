@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useId } from 'vue'
 import { cancelPendingDialogClose, closeModalDialog, openModalDialog, restoreOpenerFocus } from '../dialog'
-import { exportState, importState, loadState, resetState, state } from '../store'
+import { exportState, importState, loadState, resetState, state, storageError } from '../store'
 
 const confirmTitleId = useId()
 const msg = ref('')
@@ -45,9 +45,9 @@ async function doImport(e: Event) {
   const file = input.files?.[0]
   if (!file) return
   try {
-    importState(await file.text())
-    isError.value = false
-    msg.value = '导入成功，章节进度、复习记录、自测成绩、错题本与目标日期已同步。'
+    await importState(await file.text())
+    isError.value = storageError.value
+    msg.value = storageError.value ? '备份已在本页恢复，浏览器暂未保存。' : '已恢复并保存备份中的学习记录与设置。'
   } catch (err) {
     isError.value = true
     msg.value = '导入失败：' + (err as Error).message
@@ -78,7 +78,7 @@ function onConfirmReset() {
   cancelPendingDialogClose(el)
   resetState()
   isError.value = false
-  msg.value = '已清空本地学习进度与错题记录。'
+  msg.value = '已清空本页学习进度与错题记录。'
   el.close('confirm')
 }
 
@@ -95,7 +95,7 @@ function handleConfirmClose() {
   <section class="ehr-card ehr-io" aria-label="本地学习进度备份与恢复">
     <div class="ehr-io-head">
       <strong>本地进度备份与恢复</strong>
-      <span class="ehr-muted">学习记录保存在当前浏览器（ehr:v1），换设备或清理缓存前可导出 JSON 备份。</span>
+      <span class="ehr-muted">学习记录保存在当前浏览器。新版会自动迁移旧进度，请刷新其他已打开的学习页后继续。换设备或清理缓存前可导出 JSON 备份。</span>
     </div>
 
     <div class="ehr-quiz-actions">

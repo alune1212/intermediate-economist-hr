@@ -33,7 +33,8 @@ test('跨日追加新到期节点，保留本次打卡可供撤销，重新进�
 test('离开首次读取进度的组件后仍能保存学习状态', async (t) => {
   const saved = new Map()
   const localStorageDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
-  Object.defineProperty(globalThis, 'window', { configurable: true, value: new EventTarget() })
+  const win = Object.assign(new EventTarget(), { navigator: { locks: { request: async (_key, task) => task() } } })
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: win })
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     value: { getItem: saved.get.bind(saved), setItem: saved.set.bind(saved) }
@@ -50,5 +51,5 @@ test('离开首次读取进度的组件后仍能保存学习状态', async (t) =
 
   setStatus('hr-01', 'learning')
   await nextTick()
-  assert.equal(JSON.parse(saved.get('ehr:v1')).progress['hr-01'].status, 'learning')
+  assert.equal(JSON.parse(saved.get('ehr:v2')).progress['hr-01'].status, 'learning')
 })

@@ -257,7 +257,7 @@ function setHrOrder(mode: HrOrderMode) {
           <div class="ehr-ch-foot ehr-num">
             <span class="ehr-ch-sections">共 {{ row.chapter.sections.length }} 节</span>
             <span v-if="row.quiz" class="ehr-ch-score">
-              最佳 {{ row.quiz.best }}/{{ row.quiz.total }}
+              最佳 {{ row.quiz.best }}/{{ row.quiz.bestTotal ?? row.quiz.total }}
             </span>
             <span v-else class="ehr-ch-score pending">待自测</span>
           </div>

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import DefaultTheme from 'vitepress/theme'
+import { useNav } from 'vitepress/dist/client/theme-default/composables/nav.js'
 import { onContentUpdated, useData, useRoute } from 'vitepress'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { DEFAULT_EXAM_DATE } from '../data/plan'
-import { loadState, state } from './store'
-import { calcDaysLeft } from './study'
+import { loadState, retryStorage, state, storageError } from './store'
+import { daysToExam as daysLeft, startStudyClock } from './study-clock'
 import { openExamDateDialog } from './dialog'
 import { syncLocalNavVisibility, syncRouteSearch } from './navigation'
 import ExamDateDialog from './components/ExamDateDialog.vue'
@@ -12,13 +13,14 @@ import ExamDateDialog from './components/ExamDateDialog.vue'
 const { Layout } = DefaultTheme
 const { isDark } = useData()
 const route = useRoute()
+const { closeScreen, isScreenOpen } = useNav()
 
 const LIGHT_THEME_COLOR = '#1E4EC7'
 const DARK_THEME_COLOR = '#0E1522'
 
 const mounted = ref(false)
 const examDate = computed(() => (mounted.value && state.examDate ? state.examDate : DEFAULT_EXAM_DATE))
-const daysLeft = computed(() => (mounted.value ? calcDaysLeft(state.examDate) : null))
+let stopClock: (() => void) | undefined
 let tableResizeObserver: ResizeObserver | null = null
 let localNavObserver: ResizeObserver | null = null
 
@@ -91,11 +93,23 @@ function onOpenExamDate(e: Event) {
   openExamDateDialog(e.currentTarget as HTMLElement | null)
 }
 
+function onResize() {
+  syncLocalNavVisibility()
+  if (isScreenOpen.value && window.matchMedia('(min-width: 1200px)').matches) {
+    closeScreen()
+    const focus = document.activeElement
+    if (focus === document.body || focus?.closest('#VPNavScreen, .VPNavBarHamburger')) {
+      document.querySelector<HTMLElement>('.VPNavBarTitle .title')?.focus()
+    }
+  }
+}
+
 onMounted(() => {
   loadState()
+  stopClock = startStudyClock()
   syncRouteSearch()
   observeLocalNav()
-  window.addEventListener('resize', syncLocalNavVisibility)
+  window.addEventListener('resize', onResize)
   mounted.value = true
   syncDocumentTheme(isDark.value)
   nextTick(() => {
@@ -105,7 +119,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('resize', syncLocalNavVisibility)
+  stopClock?.()
+  window.removeEventListener('resize', onResize)
   localNavObserver?.disconnect()
   localNavObserver = null
   tableResizeObserver?.disconnect()
@@ -131,6 +146,13 @@ watch(
 
 <template>
   <Layout>
+    <template #layout-bottom>
+      <div v-if="storageError" :inert="isScreenOpen" class="ehr-storage-notice">
+        <span role="alert">浏览器暂时无法读取或保存学习记录。本页修改仍可从首页导出备份。</span>
+        <button type="button" class="ehr-btn-outline ehr-btn-compact" @click="retryStorage">重试保存</button>
+      </div>
+    </template>
+
     <template #nav-bar-content-after>
       <div class="ehr-nav-countdown-wrap">
         <button
@@ -163,6 +185,21 @@ watch(
 </template>
 
 <style scoped>
+.ehr-storage-notice {
+  position: fixed;
+  inset: auto var(--ehr-s-4) var(--ehr-s-4);
+  z-index: var(--vp-z-index-local-nav);
+  margin-inline: auto;
+  max-width: 46rem;
+  padding: var(--ehr-s-3);
+  display: flex;
+  align-items: center;
+  gap: var(--ehr-s-3);
+  background: var(--ehr-surface);
+  border: 1px solid var(--ehr-warn);
+  border-radius: var(--ehr-r-sm);
+}
+
 .ehr-nav-countdown-wrap {
   display: none;
   align-items: center;

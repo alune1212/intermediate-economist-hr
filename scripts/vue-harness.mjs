@@ -33,6 +33,10 @@ export class TestNode {
     return cur.tag === 'ROOT'
   }
 
+  get options() {
+    return this.children.filter((child) => child.tag === 'option')
+  }
+
   focus() {
     const self = Vue.toRaw(this)
     if (TestNode.activeDocument) {
@@ -180,6 +184,7 @@ export function setupDomGlobals() {
   globalThis.URL.createObjectURL = () => 'blob:test'
   globalThis.URL.revokeObjectURL = () => {}
   globalThis.window = {
+    navigator: { locks: { request: async (_key, task) => task() } },
     location: { pathname: '/intermediate-economist-hr/', search: '', hash: '' },
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
     addEventListener() {},

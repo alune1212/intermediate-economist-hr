@@ -1,22 +1,20 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { DEFAULT_EXAM_DATE, phases } from '../../data/plan'
-import { loadState, state, today } from '../store'
-import { calcDaysLeft, evaluatePhase, evaluatePlanOverall } from '../study'
+import { loadState, state } from '../store'
+import { evaluatePhase, evaluatePlanOverall } from '../study'
+import { daysToExam as daysLeft, studyDate as now } from '../study-clock'
 import { openExamDateDialog } from '../dialog'
 
 const mounted = ref(false)
-const now = ref('')
 
 onMounted(() => {
   loadState()
-  now.value = today()
   mounted.value = true
 })
 
 const examDate = computed(() => (mounted.value && state.examDate ? state.examDate : DEFAULT_EXAM_DATE))
 const isEstimatedExamDate = computed(() => !mounted.value || !state.examDate)
-const daysLeft = computed(() => (mounted.value ? calcDaysLeft(state.examDate) : null))
 const overall = computed(() => evaluatePlanOverall(phases, now.value))
 
 const rows = computed(() =>

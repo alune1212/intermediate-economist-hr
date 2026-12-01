@@ -1,6 +1,6 @@
 import { defineConfig, type DefaultTheme } from 'vitepress'
-import { chapters, parts, subjects, chapterLink, type Subject } from './data/chapters'
-import { localSearchAssets } from './local-search-assets'
+import { chapters, parts, subjects, chapterLink, type Subject } from './data/chapters.ts'
+import { localSearchAssets } from './local-search-assets.ts'
 
 function subjectSidebar(subject: Subject): DefaultTheme.SidebarItem[] {
   const s = subjects[subject]
@@ -48,15 +48,19 @@ const toolsSidebar: DefaultTheme.SidebarItem[] = [
   }
 ]
 
-// 中文搜索：单字 + 相邻二字组合，英文/数字按词
+// 索引与查询共用自包含的分词函数，VitePress 会将它序列化到浏览器。
 function cjkTokenize(text: string): string[] {
-  const words = text.toLowerCase().match(/[a-z0-9.%]+|[\u4e00-\u9fa5]/g) ?? []
   const out: string[] = []
-  for (let i = 0; i < words.length; i++) {
-    const w = words[i]
-    out.push(w)
-    const next = words[i + 1]
-    if (next && /[\u4e00-\u9fa5]/.test(w) && /[\u4e00-\u9fa5]/.test(next)) out.push(w + next)
+  for (const word of text.toLowerCase().match(/[a-z0-9]+(?:\.[a-z0-9]+)*%?|\p{Script=Han}+/gu) ?? []) {
+    if (/^[a-z0-9]/.test(word)) {
+      out.push(word)
+      continue
+    }
+    const chars = Array.from(word)
+    for (let i = 0; i < chars.length; i++) {
+      out.push(chars[i])
+      if (i + 1 < chars.length) out.push(chars[i] + chars[i + 1])
+    }
   }
   return out
 }
@@ -68,10 +72,6 @@ export default defineConfig({
   base: '/intermediate-economist-hr/',
   cleanUrls: true,
   lastUpdated: true,
-  scrollOffset: {
-    selector: ['.VPLocalNav[data-ehr-visible]', '.VPNavBar'],
-    padding: 24
-  },
   srcExclude: [
     'AGENTS.md',
     'README.md',
@@ -99,6 +99,7 @@ export default defineConfig({
     ]
   ],
   markdown: {
+    tasklist: false,
     lineNumbers: false,
     config(md) {
       // 由滚动外层管理焦点，内表沿用 Markdown 的原生属性渲染。
@@ -403,8 +404,8 @@ export default defineConfig({
       { component: 'SubjectNavLink', props: { subject: 'hr' } },
       { component: 'SubjectNavLink', props: { subject: 'econ' } },
       { text: '速查', link: '/04-cheat-sheets/', activeMatch: '^/04-cheat-sheets/' },
-      { text: '错题本', link: '/03-practice/mistakes/', activeMatch: '^/03-practice/' },
-      { text: '学习计划', link: '/docs/study-plan', activeMatch: '^/docs/' }
+      { text: '错题本', link: '/03-practice/mistakes/' },
+      { text: '学习计划', link: '/docs/study-plan' }
     ],
     sidebar: {
       '/01-economics-basics/': subjectSidebar('econ'),
@@ -428,22 +429,10 @@ export default defineConfig({
         },
         miniSearch: {
           options: { tokenize: cjkTokenize, processTerm: (t: string) => t },
-          // 客户端函数会被序列化，必须自包含，不能引用外部变量
           searchOptions: {
             combineWith: 'AND',
             prefix: false,
-            fuzzy: false,
-            processTerm: (t: string) => t,
-            tokenize: (text: string) => {
-              const words = text.toLowerCase().match(/[a-z0-9.%]+|[\u4e00-\u9fa5]/g) || []
-              const out: string[] = []
-              for (let i = 0; i < words.length; i++) {
-                out.push(words[i])
-                const n = words[i + 1]
-                if (n && /[\u4e00-\u9fa5]/.test(words[i]) && /[\u4e00-\u9fa5]/.test(n)) out.push(words[i] + n)
-              }
-              return out
-            }
+            fuzzy: false
           }
         }
       }

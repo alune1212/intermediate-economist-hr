@@ -4,20 +4,21 @@ import { withBase } from 'vitepress'
 import Quiz from './Quiz.vue'
 import { loadQuiz, quizIds, type Unit } from '../quiz'
 import { useMistakeQuizzes } from '../mistake-quizzes'
-import { loadState, state } from '../store'
+import { loadState, state, stateVersion } from '../store'
 import { chapterLink, chapters, subjects } from '../../data/chapters'
 
 const ready = ref(false)
 const filter = ref('all')
 const session = ref<Unit[] | null>(null)
 const sessionSeed = ref(0)
+watch(stateVersion, () => { session.value = null })
 const sessionNote = ref<HTMLElement | null>(null)
 const retryButton = ref<HTMLButtonElement | null>(null)
 const overview = ref<HTMLElement | null>(null)
 const tableWrapEl = ref<HTMLElement | null>(null)
 const tableOverflows = ref(false)
 let tableResizeObserver: ResizeObserver | null = null
-const { mistakes, loading, failed, retryFailed } = useMistakeQuizzes(
+const { mistakes, unmatched, loading, failed, retryFailed } = useMistakeQuizzes(
   () => ready.value ? state.mistakes : undefined,
   quizIds,
   loadQuiz
@@ -132,8 +133,8 @@ function start() {
     <section v-else-if="!failed" ref="overview" class="ehr-card ehr-mistake-summary" tabindex="-1" aria-label="错题本概览">
       <div class="ehr-subject-head">
         <div class="ehr-mistake-title">
-          <strong class="ehr-num">当前错题 {{ mistakes.length }} 题</strong>
-          <span class="ehr-tag small ghost">连续答对 2 次自动移出</span>
+          <strong class="ehr-num">可重做错题 {{ mistakes.length }} 题</strong>
+          <span class="ehr-tag small ghost">重做答对且累计连对满 2 次移出</span>
         </div>
         <span class="ehr-muted">章节自测中未满分的题目会自动收录至此，可按章或全量重做</span>
       </div>
@@ -176,14 +177,24 @@ function start() {
         </button>
       </div>
 
-      <p v-else class="ehr-mistake-empty">
+      <p v-else-if="!unmatched.length" class="ehr-mistake-empty">
         错题本目前是空的。前往任意章节讲义完成随堂自测后，未满分的题目会自动汇总到这里。
       </p>
+      <details v-if="unmatched.length">
+        <summary>待核对的历史错题（{{ unmatched.length }} 条）</summary>
+        <p>这些记录暂时无法与当前题库中的题目对应，可随备份保留，也可逐条移除。</p>
+        <ul>
+          <li v-for="[key, record] in unmatched" :key="key">
+            {{ record.chapter }} · {{ key }} · 错 {{ record.wrong }} 次
+            <button type="button" class="ehr-text-action" :aria-label="`移除历史错题 ${key}`" @click="delete state.mistakes[key]">移除</button>
+          </li>
+        </ul>
+      </details>
     </section>
 
     <div v-if="session && session.length" class="ehr-mistake-session">
       <p ref="sessionNote" class="ehr-session-note ehr-num" tabindex="-1">
-        本轮重做题单已锁定（共 {{ session.length }} 题）：答满 2 次移出错题本后，本轮解析仍保留查看。
+        本轮重做共 {{ session.length }} 题。章节自测与错题重做均累计连对，未满分会清零。重做答对且累计连对达到 2 次时移出，本轮解析仍可查看。
       </p>
       <Quiz :key="sessionSeed" :units="session" mode="mistakes">
         <template v-if="nextUnits.length" #summary-actions>

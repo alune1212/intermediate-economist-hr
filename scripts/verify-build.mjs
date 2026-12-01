@@ -8,6 +8,7 @@ import { chapters, chapterFile } from '../.vitepress/data/chapters.ts'
 import {
   analyzeRawFlashcardTokens,
   auditFlashcardHtml,
+  extractExecutableHashMaps,
   extractStaticRelativeImports,
   hasAstIdentifier,
   inspectHtmlBootstrapAndPreloads,
@@ -49,6 +50,15 @@ if (Object.keys(hashmap).length === 0) {
 
 const assetsDir = join(dist, 'assets')
 const assets = existsSync(assetsDir) ? readdirSync(assetsDir) : []
+const chunksDir = join(assetsDir, 'chunks')
+const metadataFiles = existsSync(chunksDir)
+  ? readdirSync(chunksDir).filter((file) => /^metadata\.[\da-f]+\.js$/.test(file))
+  : []
+if (metadataFiles.length !== 1) errors.push(`路由元数据文件数量异常：实际 ${metadataFiles.length} 个（应为 1 个）`)
+const metadata = metadataFiles.length === 1 ? {
+  file: `chunks/${metadataFiles[0]}`,
+  maps: extractExecutableHashMaps(readFileSync(join(chunksDir, metadataFiles[0]), 'utf8'))
+} : null
 const appEntryFiles = assets.filter((f) => /^app\.[^.]+\.js$/.test(f))
 let expectedAppEntryFile = ''
 if (appEntryFiles.length !== 1) {
@@ -186,7 +196,7 @@ for (const forbidden of ['openspec', 'templates', 'design-demos', 'refs']) {
   }
 }
 
-// 6. AST 递归追踪真实 module 入口、内联 hashmap、专属 .lean.js/.js 与 modulepreload 静态依赖
+// 6. AST 递归追踪真实 module 入口、元数据路由表、专属 .lean.js/.js 与 modulepreload 静态依赖
 const parsedEdgesCache = new Map()
 const chunkCodeCache = new Map()
 
@@ -240,7 +250,8 @@ function collectStaticJsForHtml(relHtmlPath) {
     expectedAppEntryFile,
     expectedLeanFile: expectedChunks.lean,
     expectedMdKey: expectedChunks.mdKey,
-    expectedHash: expectedChunks.hash
+    expectedHash: expectedChunks.hash,
+    metadata
   })
 
   for (const file of inspection.moduleScriptFiles) {
@@ -264,9 +275,9 @@ function collectStaticJsForHtml(relHtmlPath) {
     }
   }
 
-  if (!inspection.hasValidAppBootstrap || !inspection.hasExpectedPagePreload || !inspection.hasMatchingInlineHash) {
+  if (!inspection.hasValidAppBootstrap || !inspection.hasExpectedPagePreload || !inspection.hasMatchingHash) {
     errors.push(
-      `页面 ${relHtmlPath} 有效 HTML 入口或预加载校验未通过（appBootstrap=${inspection.hasValidAppBootstrap}, pageLean=${inspection.hasExpectedPagePreload}, inlineHash=${inspection.hasMatchingInlineHash}）`
+      `页面 ${relHtmlPath} 有效 HTML 入口或预加载校验未通过（主入口=${inspection.hasValidAppBootstrap}，页面预加载=${inspection.hasExpectedPagePreload}，路由哈希=${inspection.hasMatchingHash}）`
     )
   }
 

@@ -228,7 +228,7 @@ export function stripFrontmatter(mdSource) {
  * - expectedWrappedLeadingBracket：剥离外层 `[ ] ` 后正文仍以 `[ ]` 起始的极端合法条目数。
  */
 export function analyzeRawFlashcardTokens(rawMd, mdSource) {
-  const rulesToBypass = ['anchor', 'ehr_flashcard_checklist', 'ehr_table_wrap']
+  const rulesToBypass = ['anchor', 'task_list', 'ehr_flashcard_checklist', 'ehr_table_wrap']
   const ruler = rawMd.core?.ruler
   const reenable = []
   if (ruler?.__rules__) {
@@ -600,7 +600,7 @@ export function isValidVitePressAppEntry(code) {
       ts.isPropertyAssignment(node) &&
       ((ts.isIdentifier(node.name) && node.name.text === 'name') ||
         (ts.isStringLiteral(node.name) && node.name.text === 'name')) &&
-      ts.isStringLiteral(node.initializer) &&
+      ts.isStringLiteralLike(node.initializer) &&
       node.initializer.text === 'VitePressApp'
     ) {
       hasAppNameProp = true
@@ -612,14 +612,14 @@ export function isValidVitePressAppEntry(code) {
         if (
           method === 'mount' &&
           node.arguments.length >= 1 &&
-          ts.isStringLiteral(node.arguments[0]) &&
+          ts.isStringLiteralLike(node.arguments[0]) &&
           node.arguments[0].text === '#app'
         ) {
           hasMountAppCall = true
         } else if (
           method === 'replace' &&
           node.arguments.length >= 2 &&
-          ts.isStringLiteral(node.arguments[1]) &&
+          ts.isStringLiteralLike(node.arguments[1]) &&
           node.arguments[1].text === '.lean.js'
         ) {
           hasLeanReplaceCall = true
@@ -654,8 +654,8 @@ export function hasAstIdentifier(code, identifierName) {
   return found
 }
 
-/** 从可执行内联 JS 脚本 AST 中提取顶层 `window.__VP_HASH_MAP__ = JSON.parse("...")` 赋值（忽略注释） */
-function extractExecutableInlineHashMaps(scriptCode) {
+/** 从元数据脚本的 AST 中提取顶层 `window.__VP_HASH_MAP__ = JSON.parse("...")` 赋值。 */
+export function extractExecutableHashMaps(scriptCode) {
   const maps = []
   let sf
   try {
@@ -713,13 +713,13 @@ function extractExecutableInlineHashMaps(scriptCode) {
 
 /**
  * 校验单页有效 HTML（排除注释、template 子树、非可执行脚本类型与 JS 注释）中的：
- * - 唯一主启动模块入口（精确出现 1 次且等于 expectedAppEntryFile）；
+ * - 唯一主启动模块入口与位于它前面的指定元数据模块；
  * - 无重复 modulepreload 且包含页面专属 .lean.js；
- * - 唯一可执行内联 window.__VP_HASH_MAP__ 赋值且哈希匹配。
+ * - 元数据中的唯一可执行 window.__VP_HASH_MAP__ 赋值且哈希匹配。
  */
 export function inspectHtmlBootstrapAndPreloads(
   html,
-  { base = '/intermediate-economist-hr/', expectedAppEntryFile, expectedLeanFile, expectedMdKey, expectedHash }
+  { base = '/intermediate-economist-hr/', expectedAppEntryFile, expectedLeanFile, expectedMdKey, expectedHash, metadata }
 ) {
   const tokens = tokenizeActiveHtml(html)
   const moduleScriptFiles = []
@@ -739,7 +739,7 @@ export function inspectHtmlBootstrapAndPreloads(
           moduleScriptFiles.push(`INVALID:${src}`)
         }
       } else if (!src && EXECUTABLE_SCRIPT_TYPES.has(typeAttr) && tokens[i + 1]?.type === 'rawtext') {
-        const extracted = extractExecutableInlineHashMaps(tokens[i + 1].text)
+        const extracted = extractExecutableHashMaps(tokens[i + 1].text)
         inlineHashMaps.push(...extracted)
       }
     } else if (tok.type === 'open' && tok.tag === 'link') {
@@ -751,17 +751,22 @@ export function inspectHtmlBootstrapAndPreloads(
     }
   }
 
+  const expectedScripts = metadata ? [metadata.file, expectedAppEntryFile] : [expectedAppEntryFile]
   const hasValidAppBootstrap = Boolean(
-    expectedAppEntryFile && moduleScriptFiles.length === 1 && moduleScriptFiles[0] === expectedAppEntryFile
+    expectedAppEntryFile &&
+      moduleScriptFiles.length === expectedScripts.length &&
+      expectedScripts.every((file, i) => moduleScriptFiles[i] === file)
   )
   const leanOccurrences = expectedLeanFile ? modulePreloadFiles.filter((f) => f === expectedLeanFile).length : 0
   const hasUniquePreloads = new Set(modulePreloadFiles).size === modulePreloadFiles.length
   const hasExpectedPagePreload = Boolean(expectedLeanFile && leanOccurrences === 1 && hasUniquePreloads)
-  const hasMatchingInlineHash = Boolean(
-    inlineHashMaps.length === 1 &&
+  const maps = metadata ? metadata.maps : inlineHashMaps
+  const hasMatchingHash = Boolean(
+    maps.length === 1 &&
+      (!metadata || inlineHashMaps.length === 0) &&
       expectedMdKey &&
       expectedHash &&
-      inlineHashMaps[0][expectedMdKey.toLowerCase()] === expectedHash
+      maps[0][expectedMdKey.toLowerCase()] === expectedHash
   )
 
   return {
@@ -769,6 +774,6 @@ export function inspectHtmlBootstrapAndPreloads(
     modulePreloadFiles,
     hasValidAppBootstrap,
     hasExpectedPagePreload,
-    hasMatchingInlineHash
+    hasMatchingHash
   }
 }

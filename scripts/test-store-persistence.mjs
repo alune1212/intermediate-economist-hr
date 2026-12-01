@@ -1,0 +1,218 @@
+// 多个独立模块模拟同源标签页，控制浏览器锁与 storage 事件的先后顺序。
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { nextTick } from 'vue'
+
+let moduleId = 0
+const key = 'ehr:v2'
+const legacyKey = 'ehr:v1'
+
+function browser(t, initial) {
+  const disk = new Map(initial ? [[legacyKey, JSON.stringify(initial)]] : [])
+  const queue = []
+  const access = { readable: true, writable: true, removable: true }
+  let writes = 0
+  const storage = {
+    getItem(name) {
+      if (!access.readable) throw new Error('无法读取')
+      return disk.get(name) ?? null
+    },
+    setItem(name, value) {
+      if (!access.writable) throw new Error('无法写入')
+      disk.set(name, value)
+      writes++
+    },
+    removeItem(name) {
+      if (!access.removable) throw new Error('无法移除')
+      disk.delete(name)
+    }
+  }
+  const locks = { request: (_name, task) => new Promise((resolve, reject) => {
+    queue.push(() => { try { resolve(task()) } catch (err) { reject(err) } })
+  }) }
+  for (const name of ['window', 'localStorage']) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name)
+    t.after(() => previous ? Object.defineProperty(globalThis, name, previous) : delete globalThis[name])
+  }
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage })
+  async function tab() {
+    const win = Object.assign(new EventTarget(), { navigator: { locks } })
+    Object.defineProperty(globalThis, 'window', { configurable: true, value: win })
+    const store = await import(`../.vitepress/theme/store.ts?tab=${moduleId++}`)
+    store.loadState()
+    return { ...store, win }
+  }
+  async function flush() {
+    await nextTick()
+    let rounds = 0
+    while (queue.length) {
+      assert.ok(rounds++ < 20, '远端同步不应引起循环写入')
+      queue.shift()()
+      await nextTick()
+    }
+  }
+  function notify(tab, changedKey = key) {
+    tab.win.dispatchEvent(Object.assign(new Event('storage'), { key: changedKey, newValue: '过期的事件数据' }))
+  }
+  return { access, disk, tab, flush, notify, writes: () => writes, saved: () => JSON.parse(disk.get(key)) }
+}
+
+test('错误、截断和不兼容的 JSON 均不会覆盖任何已保存记录，兼容旧章节备份', async t => {
+  const env = browser(t)
+  const page = await env.tab()
+  page.setStatus('hr-01', 'done')
+  await env.flush()
+  const saved = env.disk.get(key)
+  const valid = JSON.parse(page.exportState())
+  const truncated = { ...valid }
+  delete truncated.quiz
+  for (const file of [
+    {}, { unrelated: true }, { progress: {} }, { progress: { wrong: { status: 'done' } } },
+    truncated, { progress: {}, mistakes: {}, quiz: {}, theme: 'dark' },
+    { progress: {}, mistakes: {}, quiz: {}, version: 1 }, { progress: {}, mistakes: {}, quiz: {}, exportedAt: valid.exportedAt },
+    { ...valid, app: 'different' }, { ...valid, version: 2 },
+    { ...valid, examDate: '2026-02-30' }, { ...valid, mistakes: { bad: null } },
+    { ...valid, progress: { 'hr-01': { status: 'done', reviews: ['false'] } } }
+  ]) {
+    assert.throws(() => page.importState(JSON.stringify(file)))
+  }
+  await env.flush()
+  assert.equal(env.disk.get(key), saved)
+  assert.equal(page.getProgress('hr-01').status, 'done')
+  assert.equal(page.stateVersion.value, 0)
+  page.importState(JSON.stringify({ progress: { 'econ-02': { status: 'learning' } } }))
+  await env.flush()
+  assert.deepEqual(env.saved().progress['econ-02'].reviews, [false, false, false])
+  assert.equal(env.saved().progress['hr-01'], undefined)
+  page.importState(JSON.stringify(valid))
+  await env.flush()
+  assert.equal(env.saved().progress['hr-01'].status, 'done')
+})
+
+test('旧版仅迁移一次，旧页回写不能覆盖新进度或恢复已清空的数据', async t => {
+  const legacy = { progress: { 'hr-01': { status: 'done' } }, quiz: {}, mistakes: {} }
+  const env = browser(t, legacy)
+  const page = await env.tab()
+  await env.flush()
+  assert.equal(env.saved().progress['hr-01'].status, 'done')
+  assert.deepEqual(JSON.parse(env.disk.get(legacyKey)), legacy)
+
+  page.setStatus('econ-02', 'solid')
+  await env.flush()
+  legacy.progress['hr-03'] = { status: 'learning' }
+  env.disk.set(legacyKey, JSON.stringify(legacy))
+  env.notify(page, legacyKey)
+  page.win.dispatchEvent(new Event('focus'))
+  assert.equal(page.getProgress('econ-02').status, 'solid')
+  assert.equal(page.getProgress('hr-03').status, 'todo')
+
+  page.importState(page.exportState())
+  await env.flush()
+  assert.deepEqual(JSON.parse(env.disk.get(legacyKey)), legacy)
+  page.resetState()
+  await env.flush()
+  assert.equal(env.disk.has(legacyKey), false)
+  env.disk.set(legacyKey, JSON.stringify(legacy))
+  env.notify(page, legacyKey)
+  const reloaded = await env.tab()
+  assert.deepEqual(reloaded.state.progress, {})
+  assert.deepEqual(env.saved().progress, {})
+  assert.deepEqual(JSON.parse(env.disk.get(legacyKey)), legacy)
+})
+
+test('清空途中旧存档删除失败，重开页面继续清理，并保留新版的空存档', async t => {
+  const env = browser(t, { progress: { 'hr-01': { status: 'done' } } })
+  const page = await env.tab()
+  await env.flush()
+  env.access.removable = false
+  page.resetState()
+  await env.flush()
+  assert.equal(page.storageError.value, true)
+  assert.equal(env.disk.has(legacyKey), true)
+  assert.deepEqual(env.saved().progress, {})
+  assert.equal(env.saved().clearLegacy, true)
+  env.access.removable = true
+  const reloaded = await env.tab()
+  await env.flush()
+  assert.equal(reloaded.storageError.value, false)
+  assert.equal(env.disk.has(legacyKey), false)
+  assert.equal(env.saved().clearLegacy, undefined)
+  assert.deepEqual(reloaded.state.progress, {})
+})
+
+test('并发修改两章和同章两项打卡均保留，旧事件不会回写，跨页替换终止旧世代', async t => {
+  const env = browser(t)
+  const a = await env.tab(), b = await env.tab()
+  a.setStatus('hr-01', 'done')
+  a.toggleReview('hr-01', 0)
+  b.setStatus('econ-02', 'learning')
+  b.toggleReview('hr-01', 1)
+  await env.flush()
+  for (const page of [a, b]) env.notify(page)
+  await env.flush()
+  assert.equal(env.writes(), 2)
+  assert.equal(a.getProgress('econ-02').status, 'learning')
+  assert.deepEqual(b.getProgress('hr-01'), a.getProgress('hr-01'))
+  assert.deepEqual(a.getProgress('hr-01').reviews, [true, true, false])
+  assert.equal(a.stateVersion.value, 0)
+  assert.equal(b.stateVersion.value, 0)
+
+  a.resetState()
+  b.setStatus('hr-03', 'solid')
+  await env.flush()
+  env.notify(b)
+  assert.deepEqual(env.saved().progress, {})
+  assert.equal(b.stateVersion.value, 1)
+  assert.equal(a.stateVersion.value, 1)
+  b.setStatus('hr-04', 'done')
+  await env.flush()
+  env.notify(a)
+  assert.equal(a.getProgress('hr-04').status, 'done')
+  assert.equal(a.stateVersion.value, 1)
+})
+
+test('首次读取受限仍可学习，恢复访问时合并旧记录，写满时可导出并重试', async t => {
+  const env = browser(t, { progress: { 'hr-01': { status: 'done' } } })
+  env.access.readable = false
+  const page = await env.tab()
+  page.setStatus('econ-02', 'learning')
+  await env.flush()
+  assert.equal(page.storageError.value, true)
+  assert.equal(page.getProgress('econ-02').status, 'learning')
+  env.access.readable = true
+  page.win.dispatchEvent(new Event('focus'))
+  await env.flush()
+  assert.equal(env.saved().progress['hr-01'].status, 'done')
+  assert.equal(env.saved().progress['econ-02'].status, 'learning')
+  assert.equal(page.storageError.value, false)
+  env.access.writable = false
+  page.toggleReview('hr-01', 1)
+  await env.flush()
+  assert.equal(page.storageError.value, true)
+  assert.deepEqual(env.saved().progress['hr-01'].reviews, [false, false, false])
+  assert.deepEqual(JSON.parse(page.exportState()).progress['hr-01'].reviews, [false, true, false])
+  env.access.writable = true
+  page.retryStorage()
+  await env.flush()
+  assert.deepEqual(env.saved().progress['hr-01'].reviews, [false, true, false])
+  assert.equal(page.storageError.value, false)
+})
+
+test('同时练习同一题会累计错误次数、保留最佳成绩，重做满分可跨页累计移出', async t => {
+  const env = browser(t)
+  const a = await env.tab(), b = await env.tab()
+  const id = 'm2:econ-02-q01'
+  const mistake = { chapter: 'econ-02', addedAt: '2026-11-30', wrong: 1, streak: 0, lastMode: 'chapter' }
+  a.state.mistakes[id] = { ...mistake }
+  b.state.mistakes[id] = { ...mistake }
+  a.state.quiz['econ-02'] = { best: 8, bestTotal: 8, total: 8, last: 8, at: '2026-11-30' }
+  b.state.quiz['econ-02'] = { best: 9, bestTotal: 15, total: 15, last: 9, at: '2026-11-30' }
+  await env.flush()
+  for (const page of [a, b]) env.notify(page)
+  assert.equal(a.state.mistakes[id].wrong, 2)
+  assert.deepEqual(env.saved().quiz['econ-02'], { best: 8, bestTotal: 8, total: 15, last: 9, at: '2026-11-30' })
+  a.state.mistakes[id] = { ...a.state.mistakes[id], streak: 1, lastMode: 'chapter' }
+  b.state.mistakes[id] = { ...b.state.mistakes[id], streak: 1, lastMode: 'mistakes' }
+  await env.flush()
+  assert.equal(env.saved().mistakes[id], undefined)
+})
