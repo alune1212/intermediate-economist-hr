@@ -6,7 +6,7 @@ import {
   type Chapter
 } from '../data/chapters.ts'
 import { DEFAULT_EXAM_DATE, type Phase } from '../data/plan.ts'
-import { REVIEW_DAYS, addDays, type ProgressRec } from './store.ts'
+import { REVIEW_DAYS, addDays, today, type ProgressRec } from './store.ts'
 
 export interface DueReviewItem {
   key: string
@@ -34,11 +34,9 @@ export function diffCalendarDays(a: string, b: string): number {
   return Math.round(ms / 86400000)
 }
 
-/** 计算距离目标考试日期的天数（最小为 0） */
+/** 按本地自然日计算，考试当天及以后均显示 0 天。 */
 export function calcDaysLeft(examDate: string | undefined, nowMs = Date.now()): number {
-  const target = examDate || DEFAULT_EXAM_DATE
-  const ms = new Date(`${target}T08:30:00+08:00`).getTime() - nowMs
-  return Math.max(0, Math.ceil(ms / 86400000))
+  return Math.max(0, diffCalendarDays(examDate || DEFAULT_EXAM_DATE, today(new Date(nowMs))))
 }
 
 /**

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { useData, withBase } from 'vitepress'
+import { navInjectionKey } from 'vitepress/dist/client/theme-default/composables/nav.js'
 import { computed, inject, onMounted, ref } from 'vue'
 import { subjects, type Subject } from '../../data/chapters'
 import { buildCatalogHref, parseCatalogFilter, routeSearch } from '../navigation'
 
 const props = defineProps<{ subject: Subject; screenMenu?: boolean }>()
 const { page } = useData()
-const closeScreen = inject<() => void>('close-screen')
+const nav = inject(navInjectionKey, null)
 const mounted = ref(false)
 onMounted(() => (mounted.value = true))
 
@@ -25,7 +26,7 @@ const href = computed(() => {
     :class="[screenMenu ? 'ehr-screen-subject-link' : 'VPNavBarMenuLink ehr-bar-subject-link', { active }]"
     :href="href"
     :aria-current="current ? 'page' : undefined"
-    @click="closeScreen?.()"
+    @click="screenMenu && nav?.closeScreen()"
   >{{ subject.short }}</a>
 </template>
 

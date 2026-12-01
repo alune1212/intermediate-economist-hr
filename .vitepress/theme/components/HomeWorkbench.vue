@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { withBase } from 'vitepress'
 import {
   chapters,
@@ -17,17 +17,16 @@ import {
   loadState,
   state,
   stateVersion,
-  today,
   toggleReview
 } from '../store'
 import {
-  calcDaysLeft,
   collectDueReviews,
   evaluatePhase,
   evaluatePlanOverall,
   selectNextMissionChapter,
   type DueReviewItem
 } from '../study'
+import { daysToExam as daysLeft, refreshStudyClock, studyDate as nowDate } from '../study-clock'
 import { openExamDateDialog } from '../dialog'
 import { buildCatalogHref } from '../navigation'
 import LegalQuickDialog from './LegalQuickDialog.vue'
@@ -35,9 +34,7 @@ import ProgressIO from './ProgressIO.vue'
 
 const mounted = ref(false)
 const legalDialogRef = ref<InstanceType<typeof LegalQuickDialog> | null>(null)
-const nowDate = ref('')
 const sessionReviewedKeys = ref(new Set<string>())
-let midnightTimer: number | undefined
 const liveNotice = ref('')
 
 // 科学通关路径选项卡（手动激活 roving tabindex 模式）
@@ -70,26 +67,9 @@ const ECON_PART_GUIDE: Record<string, string> = {
 // 默认首章（人力第 7 章）用于 SSR 与客户端水合首帧，确保零水合不匹配
 const defaultStartChapter: Chapter = chapters.find((c) => c.id === 'hr-07') ?? chapters[0]
 
-function refreshDate() {
-  const now = new Date()
-  nowDate.value = today(now)
-  const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
-  window.clearTimeout(midnightTimer)
-  midnightTimer = window.setTimeout(refreshDate, nextMidnight.getTime() - now.getTime())
-}
-
 onMounted(() => {
   loadState()
-  refreshDate()
-  document.addEventListener('visibilitychange', refreshDate)
-  window.addEventListener('focus', refreshDate)
   mounted.value = true
-})
-
-onBeforeUnmount(() => {
-  window.clearTimeout(midnightTimer)
-  document.removeEventListener('visibilitychange', refreshDate)
-  window.removeEventListener('focus', refreshDate)
 })
 
 watch(stateVersion, () => {
@@ -98,7 +78,6 @@ watch(stateVersion, () => {
 
 const examDate = computed(() => (mounted.value && state.examDate ? state.examDate : DEFAULT_EXAM_DATE))
 const isEstimatedExamDate = computed(() => !mounted.value || !state.examDate)
-const daysLeft = computed(() => (mounted.value ? calcDaysLeft(state.examDate) : null))
 
 const missionChapter = computed<Chapter | null>(() => {
   if (!mounted.value) return defaultStartChapter
@@ -234,7 +213,7 @@ function isItemReviewed(item: DueReviewItem): boolean {
 }
 
 function onToggleDueItem(item: DueReviewItem) {
-  refreshDate()
+  refreshStudyClock()
   toggleReview(item.chapterId, item.reviewIndex)
   const doneNow = isItemReviewed(item)
   if (doneNow) sessionReviewedKeys.value.add(item.key)
@@ -337,7 +316,7 @@ function onOpenLegalQuick(e: Event) {
               </div>
               <span class="ehr-num">一轮完成 {{ totalDoneCount }} / {{ chapters.length }} 章</span>
               <span v-if="missionQuiz" class="ehr-mission-best ehr-num">
-                本章最佳 {{ missionQuiz.best }}/{{ missionQuiz.total }}
+                本章最佳 {{ missionQuiz.best }}/{{ missionQuiz.bestTotal ?? missionQuiz.total }}
               </span>
             </div>
 
@@ -373,7 +352,7 @@ function onOpenLegalQuick(e: Event) {
                 :href="withBase(mistakeCount > 0 ? '/03-practice/mistakes/' : '/04-cheat-sheets/')"
                 class="ehr-btn-primary"
               >
-                {{ mistakeCount > 0 ? `进入错题本重做（${mistakeCount} 题）` : '打开冲刺速查总览' }}
+                {{ mistakeCount > 0 ? `查看错题本（${mistakeCount} 条记录）` : '打开冲刺速查总览' }}
               </a>
               <a
                 :href="withBase(mistakeCount > 0 ? '/04-cheat-sheets/' : '/03-practice/mistakes/')"
@@ -465,7 +444,7 @@ function onOpenLegalQuick(e: Event) {
             目标日 {{ examDate }}（距考 {{ daysLeft !== null ? daysLeft : '—' }} 天）
           </button>
           <a :href="withBase('/03-practice/mistakes/')" class="ehr-foot-link ehr-num">
-            错题本 {{ mistakeCount }} 题
+            错题本 {{ mistakeCount }} 条
           </a>
         </div>
       </section>
@@ -628,7 +607,7 @@ function onOpenLegalQuick(e: Event) {
         <article class="ehr-tool-card">
           <h3>我的错题本</h3>
           <p class="ehr-num">
-            当前累计待消灭错题 {{ mistakeCount }} 题，在错题本连续答对 2 次后自动移出。
+            当前保存 {{ mistakeCount }} 条错题记录。章节自测和错题重做均累计连对，重做答满分且累计连对至少 2 次时自动移出。
           </p>
           <div class="ehr-tool-foot">
             <a
@@ -636,7 +615,7 @@ function onOpenLegalQuick(e: Event) {
               class="ehr-tool-action ehr-num"
               :class="{ alert: mistakeCount > 0 }"
             >
-              {{ mistakeCount > 0 ? `重做 ${mistakeCount} 道错题` : '查看错题本' }}
+              查看错题本
             </a>
           </div>
         </article>

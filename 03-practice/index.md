@@ -11,7 +11,7 @@ import { withBase } from 'vitepress'
       <a :href="withBase('/03-practice/mistakes/')" class="ehr-hub-link">错题本</a>
     </p>
     <p class="ehr-hub-desc">
-      章节自测的错题与少选题自动收录，支持按章节筛选重做，连续答对 2 次自动移出。
+      章节自测未得满分的题目自动收录，支持按章重做。自测和重做均累计连对，重做答满分且累计连对至少 2 次时移出。
     </p>
   </article>
 

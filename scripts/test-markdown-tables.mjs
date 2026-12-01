@@ -5,6 +5,7 @@ import { createMarkdownRenderer, resolveConfig } from 'vitepress'
 import {
   analyzeRawFlashcardTokens,
   auditFlashcardHtml,
+  extractExecutableHashMaps,
   inspectHtmlBootstrapAndPreloads,
   isValidVitePressAppEntry
 } from './build-audit-utils.mjs'
@@ -179,7 +180,7 @@ test('构建静态审计工具：识别自定义容器内伪标题不截断、�
   })
   assert.equal(badInspect.hasValidAppBootstrap, false)
   assert.equal(badInspect.hasExpectedPagePreload, false)
-  assert.equal(badInspect.hasMatchingInlineHash, true)
+  assert.equal(badInspect.hasMatchingHash, true)
 
   const duplicateEntryAndCommentedMapHtml = [
     '<script type="module" src="/intermediate-economist-hr/assets/app.real.js"></script>',
@@ -198,7 +199,7 @@ test('构建静态审计工具：识别自定义容器内伪标题不截断、�
   })
   assert.equal(dupInspect.hasValidAppBootstrap, false, '重复主入口标签必须拒绝')
   assert.equal(dupInspect.hasExpectedPagePreload, true)
-  assert.equal(dupInspect.hasMatchingInlineHash, false, '非可执行脚本或 JS 注释内的 __VP_HASH_MAP__ 必须拒绝')
+  assert.equal(dupInspect.hasMatchingHash, false, '非可执行脚本或 JS 注释内的 __VP_HASH_MAP__ 必须拒绝')
 
   assert.equal(isValidVitePressAppEntry('export const dummy = 1'), false)
   assert.equal(
@@ -212,4 +213,26 @@ test('构建静态审计工具：识别自定义容器内伪标题不截断、�
     ),
     true
   )
+})
+
+test('VitePress 2 元数据模块须先于唯一主入口执行，路由哈希须来自该模块', () => {
+  const asset = '/intermediate-economist-hr/assets/'
+  const script = (file) => `<script type="module" src="${asset}${file}"></script>`
+  const file = 'chunks/metadata.1234abcd.js'
+  const code = 'window.__VP_HASH_MAP__=JSON.parse(\'{"index.md":"abcdefgh"}\')'
+  const options = {
+    expectedAppEntryFile: 'app.main.js',
+    expectedMdKey: 'index.md',
+    expectedHash: 'abcdefgh',
+    metadata: { file, maps: extractExecutableHashMaps(code) }
+  }
+  const html = script(file) + script(options.expectedAppEntryFile)
+  const inspect = (html, overrides = {}) => inspectHtmlBootstrapAndPreloads(html, { ...options, ...overrides })
+  assert.equal(inspect(html).hasValidAppBootstrap, true)
+  assert.equal(inspect(html).hasMatchingHash, true)
+  assert.equal(inspect(script(options.expectedAppEntryFile) + script(file)).hasValidAppBootstrap, false)
+  assert.equal(inspect(html + script(file)).hasValidAppBootstrap, false)
+  assert.equal(inspect(html, { expectedHash: '过期哈希' }).hasMatchingHash, false)
+  assert.equal(inspect(html + `<script>${code}</script>`).hasMatchingHash, false)
+  assert.equal(isValidVitePressAppEntry('const s={name:`VitePressApp`};import(t.replace(/x/,`.lean.js`));e.mount(`#app`)'), true)
 })

@@ -1,5 +1,6 @@
 import { computed, shallowReactive, watch } from 'vue'
 import { flatten, type QuizFile, type Unit } from './quiz-core.ts'
+import { mistakeKey } from './mistake-identity.ts'
 import type { MistakeRec } from './store.ts'
 
 type ChapterLoad = 'loading' | 'retrying' | 'failed' | Unit[]
@@ -43,13 +44,19 @@ export function useMistakeQuizzes(
     const current = records()
     return chapterIds.value.flatMap((id) => {
       const entry = loaded.get(id)
-      return Array.isArray(entry) ? entry.filter((unit) => current?.[unit.key]?.chapter === id) : []
+      return Array.isArray(entry) ? entry.filter((unit) => current?.[mistakeKey(unit)]?.chapter === id) : []
     })
+  })
+
+  const unmatched = computed(() => {
+    if (loading.value || failed.value) return []
+    const matched = new Set(mistakes.value.map(mistakeKey))
+    return Object.entries(records() ?? {}).filter(([key]) => !matched.has(key))
   })
 
   async function retryFailed() {
     await Promise.all(chapterIds.value.filter((id) => loaded.get(id) === 'failed').map((id) => load(id, true)))
   }
 
-  return { mistakes, loading, failed, retryFailed }
+  return { mistakes, unmatched, loading, failed, retryFailed }
 }

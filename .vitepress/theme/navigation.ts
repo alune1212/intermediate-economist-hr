@@ -231,7 +231,9 @@ export function pushCatalogFilter(next: CatalogFilter) {
   const target = `${url.pathname}${url.search}${url.hash}`
   const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
   if (target !== current) {
-    window.history.pushState(window.history.state ?? {}, '', target)
+    const scrollPosition = window.scrollY
+    window.history.replaceState({ ...window.history.state, scrollPosition }, '')
+    window.history.pushState({ scrollPosition }, '', target)
   }
   routeSearch.value = url.search
 }

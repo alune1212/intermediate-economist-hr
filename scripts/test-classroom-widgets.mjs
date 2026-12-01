@@ -1,6 +1,7 @@
 // 回归测试：Quiz / QuickCheck / GuidedBlock / SyllabusBox / EconSupplyDemandLab 依据渲染、活动面板隔离、键盘无障碍与语义令牌
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { setImmediate } from 'node:timers/promises'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { TestNode, Vue, loadVueModule, mountTestComponent, setupDomGlobals } from './vue-harness.mjs'
@@ -26,6 +27,73 @@ function isVisibleNode(node) {
   }
   return true
 }
+
+test('章节题库失败时可重试，切章后旧请求不能覆盖新题或错误状态', async (t) => {
+  setupDomGlobals()
+  const quizMod = loadVueModule(`${rootDir}/.vitepress/theme/quiz.ts`)
+  const staleLoad = Promise.withResolvers()
+  const calls = []
+  t.mock.method(quizMod, 'loadQuiz', async (id, cache, signal) => {
+    calls.push({ id, cache, signal })
+    if (id === 'hr-01' && cache === 'default') throw new Error('临时断网')
+    if (id === 'hr-01') return sampleQuizFile
+    if (id === 'hr-02') return staleLoad.promise
+    return { id, questions: [{ ...sampleQuizFile.questions[0], stem: '新章节题目' }] }
+  })
+  const chapter = Vue.ref('hr-01')
+  const mounted = mountTestComponent({ render: () => h(Quiz, { id: chapter.value }) })
+  t.after(mounted.unmount)
+  await setImmediate()
+  assert.match(mounted.root.textContent(), /本章题库加载失败/)
+  mounted.root.find((n) => n.tag === 'button' && n.textContent() === '重试加载').click()
+  await setImmediate()
+  assert.equal(calls[1].cache, 'reload')
+  assert.match(mounted.root.textContent(), /口头变更劳动合同/)
+  assert.doesNotMatch(mounted.root.textContent(), /本章题库加载失败/)
+  chapter.value = 'hr-02'
+  await mounted.nextTick()
+  chapter.value = 'hr-03'
+  await setImmediate()
+  assert.equal(calls[2].signal.aborted, true)
+  staleLoad.resolve(sampleQuizFile)
+  await setImmediate()
+  assert.match(mounted.root.textContent(), /新章节题目/)
+  assert.doesNotMatch(mounted.root.textContent(), /临时断网|本章题库加载失败|口头变更劳动合同/)
+})
+
+test('显式清空或导入结束旧错题重做轮次', async (t) => {
+  setupDomGlobals()
+  storeMod.loadState()
+  storeMod.resetState()
+  const emptyBackup = storeMod.exportState()
+  const quizMod = loadVueModule(`${rootDir}/.vitepress/theme/quiz.ts`)
+  const { mistakeKey } = loadVueModule(`${rootDir}/.vitepress/theme/mistake-identity.ts`)
+  const MistakeBook = loadVueModule(`${rootDir}/.vitepress/theme/components/MistakeBook.vue`).default
+  quizMod.quizIds.push('hr-01')
+  t.after(() => quizMod.quizIds.pop())
+  t.mock.method(quizMod, 'loadQuiz', async () => sampleQuizFile)
+  const mounted = mountTestComponent(MistakeBook)
+  t.after(mounted.unmount)
+  for (const replace of [() => storeMod.resetState(), () => storeMod.importState(emptyBackup)]) {
+    const key = mistakeKey(quizCore.flatten(sampleQuizFile)[0])
+    storeMod.state.mistakes[key] = { chapter: 'hr-01', addedAt: '2026-11-30', wrong: 1, streak: 0 }
+    await setImmediate()
+    mounted.root.find((n) => n.tag === 'button' && n.textContent().trim() === '开始重做').click()
+    await mounted.nextTick()
+    assert.match(mounted.root.textContent(), /检查答案/)
+    await replace()
+    await mounted.nextTick()
+    assert.doesNotMatch(mounted.root.textContent(), /检查答案|本轮重做共/)
+    assert.equal(Object.keys(storeMod.state.mistakes).length, 0)
+  }
+  storeMod.state.mistakes['hr-01-old'] = { chapter: 'hr-01', addedAt: '2026-11-30', wrong: 2, streak: 0 }
+  await mounted.nextTick()
+  assert.match(mounted.root.textContent(), /待核对的历史错题（1 条）/)
+  assert.doesNotMatch(mounted.root.textContent(), /开始重做|错题本目前是空的/)
+  mounted.root.find((n) => n.props['aria-label'] === '移除历史错题 hr-01-old').click()
+  await mounted.nextTick()
+  assert.equal(Object.keys(storeMod.state.mistakes).length, 0)
+})
 
 const sampleQuizFile = {
   id: 'hr-01',

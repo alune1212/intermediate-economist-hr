@@ -3,9 +3,13 @@
 import { readFileSync, existsSync, readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createMarkdownRenderer } from 'vitepress'
 import { chapters, chapterFile } from '../.vitepress/data/chapters.ts'
+import { checkQuickChecks } from './validate-quick-checks.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+const markdown = await createMarkdownRenderer(root, {}, '/')
+markdown.core.ruler.disable('anchor', true)
 const args = process.argv.slice(2)
 const onlyArg = args.find((a) => a.startsWith('--only'))
 const only = onlyArg ? (onlyArg.includes('=') ? onlyArg.split('=')[1] : args[args.indexOf(onlyArg) + 1]).split(',') : null
@@ -24,10 +28,9 @@ const stats = []
 
 const cjkCount = (s) => (s.match(/[\u4e00-\u9fa5]/g) || []).length
 
-function checkPilotProse(err, c, core) {
+function checkPilotProse(err, c, core, quickCount) {
   const minBlocks = Math.min(3, c.sections.length)
   const guidedCount = (core.match(/<GuidedBlock\b/g) || []).length
-  const quickCount = (core.match(/<QuickCheck\b/g) || []).length
   const badgeCount = (core.match(/<SourceBadge\b/g) || []).length
   if (guidedCount < minBlocks) err(`样板章至少需要 ${minBlocks} 个 <GuidedBlock> 导学情境块，实际 ${guidedCount} 个`)
   if (quickCount < minBlocks) err(`样板章至少需要 ${minBlocks} 个 <QuickCheck> 节内判断卡，实际 ${quickCount} 个`)
@@ -92,7 +95,7 @@ function checkChapter(c) {
     const core = body.slice(coreStart, coreEnd)
     const secs = [...core.matchAll(/^### 第(\S+?)节/gm)].length
     if (secs !== c.sections.length) err(`“正文精讲”应有 ${c.sections.length} 个“### 第X节”小标题，实际 ${secs} 个`)
-    if (isPilot) checkPilotProse(err, c, core)
+    if (isPilot) checkPilotProse(err, c, core, checkQuickChecks(markdown, md, err))
   }
   const n = cjkCount(body)
   if (n < MIN_CJK[c.subject]) err(`正文汉字 ${n} 个，少于下限 ${MIN_CJK[c.subject]}`)

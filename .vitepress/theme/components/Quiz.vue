@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from 'vue'
 import { withBase } from 'vitepress'
 import { chapters, partOf, subjects } from '../../data/chapters'
 import { flatten, loadQuiz, ORIGIN_LABEL, type Unit } from '../quiz'
@@ -14,7 +14,7 @@ import {
   type QuizMode,
   type QuizRoundState
 } from '../quiz-session'
-import { loadState, setQuizMode, state, today } from '../store'
+import { loadState, setQuizMode, state, stateVersion, today } from '../store'
 
 // 保持原有公开 Props 签名不变：<Quiz id="hr-03" /> 或 <Quiz :units="[...]" mode="mistakes" />
 const props = withDefaults(
@@ -27,6 +27,8 @@ type ViewMode = 'step' | 'paper'
 const uid = useId()
 const letters = 'ABCDE'
 const loading = ref(true)
+const loadFailed = ref(false)
+let request: AbortController | undefined
 const viewMode = computed<ViewMode>(() => state.quizMode === 'exam' ? 'paper' : 'step')
 const focusedMode = ref<ViewMode>(viewMode.value)
 const currentIndex = ref(0)
@@ -62,25 +64,34 @@ function resetRoundWith(units: Unit[]) {
   liveMessage.value = ''
 }
 
-async function init() {
+async function init(cache: RequestCache = 'default') {
+  request?.abort()
+  const controller = new AbortController()
+  request = controller
   loading.value = true
-  let list: Unit[] = []
-  if (props.units) {
-    list = props.units
-  } else if (props.id) {
-    const file = await loadQuiz(props.id)
-    list = file ? flatten(file) : []
+  if (cache !== 'reload') loadFailed.value = false
+  try {
+    let list = props.units ?? []
+    if (!props.units && props.id) {
+      const file = await loadQuiz(props.id, cache, controller.signal)
+      if (controller.signal.aborted) return
+      list = file ? flatten(file) : []
+    }
+    resetRoundWith(list)
+    loadFailed.value = false
+  } catch {
+    if (!controller.signal.aborted) loadFailed.value = true
+  } finally {
+    if (!controller.signal.aborted) loading.value = false
   }
-  resetRoundWith(list)
-  loading.value = false
 }
 
+onBeforeUnmount(() => request?.abort())
 onMounted(() => {
   loadState()
-  init()
+  watch([() => props.id, () => props.units, () => props.mode, stateVersion], () => init(), { immediate: true })
 })
 
-watch(() => [props.id, props.units, props.mode], init)
 watch(viewMode, (mode) => {
   focusedMode.value = mode
 })
@@ -336,7 +347,12 @@ function onModeTablistFocusout(e: FocusEvent) {
   <section class="ehr-quiz" aria-label="随堂自测练习区">
     <p class="ehr-sr-only" role="status" aria-live="polite" aria-atomic="true">{{ liveMessage }}</p>
 
-    <p v-if="loading" class="ehr-muted">题目加载中…</p>
+    <div v-if="loadFailed">
+      <p v-if="!loading" role="alert">本章题库加载失败，请联网后重试。</p>
+      <p v-else role="status">正在重新加载题库…</p>
+      <button type="button" class="ehr-btn-primary ehr-btn-compact" :disabled="loading" @click="init('reload')">重试加载</button>
+    </div>
+    <p v-else-if="loading" class="ehr-muted">题目加载中…</p>
     <p v-else-if="!round.units.length" class="ehr-muted">
       {{ mode === 'mistakes' ? '当前筛选范围内暂无错题。' : '本章自测题尚未添加。' }}
     </p>

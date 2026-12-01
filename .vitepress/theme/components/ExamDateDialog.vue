@@ -97,6 +97,7 @@ onBeforeUnmount(() => {
     class="ehr-dialog compact"
     closedby="any"
     aria-labelledby="ehr-exam-date-title"
+    @keydown.esc.stop
     @close="handleNativeClose"
   >
     <div class="ehr-dialog-inner">
