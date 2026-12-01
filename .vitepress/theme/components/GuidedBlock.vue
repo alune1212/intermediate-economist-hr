@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, useId, watch } from 'vue'
 import { state, loadState } from '../store'
 
 withDefaults(defineProps<{ title: string; tag?: string }>(), { tag: '情景推演' })
 
+const bodyId = useId()
 const mounted = ref(false)
 const peekOpen = ref(false)
 
@@ -25,23 +26,41 @@ const expanded = computed(() => !isReview.value || peekOpen.value)
 
 <template>
   <div class="ehr-guided" :class="{ collapsed: !expanded }">
-    <div
-      class="ehr-guided-head"
-      :class="{ clickable: isReview }"
-      :role="isReview ? 'button' : undefined"
-      :tabindex="isReview ? 0 : undefined"
-      @click="isReview && (peekOpen = !peekOpen)"
-      @keydown.enter.prevent="isReview && (peekOpen = !peekOpen)"
-      @keydown.space.prevent="isReview && (peekOpen = !peekOpen)"
+    <button
+      v-if="isReview"
+      type="button"
+      class="ehr-guided-head clickable"
+      :aria-expanded="expanded"
+      :aria-controls="bodyId"
+      @click="peekOpen = !peekOpen"
     >
-      <div class="ehr-guided-title">
+      <span class="ehr-guided-title">
         <span class="ehr-guided-tag">{{ tag }}</span>
         <strong>{{ title }}</strong>
-      </div>
-      <span v-if="isReview" class="ehr-guided-toggle">{{ peekOpen ? '收起导学 ▲' : '点击展开导学 ▼' }}</span>
+      </span>
+      <span class="ehr-guided-toggle">
+        <span>{{ peekOpen ? '收起导学' : '展开导学' }}</span>
+        <span class="ehr-chevron" :class="{ open: peekOpen }" aria-hidden="true" />
+      </span>
+    </button>
+
+    <div v-else class="ehr-guided-head">
+      <span class="ehr-guided-title">
+        <span class="ehr-guided-tag">{{ tag }}</span>
+        <strong>{{ title }}</strong>
+      </span>
     </div>
-    <div v-show="expanded" class="ehr-guided-body">
-      <slot />
+
+    <div
+      :id="bodyId"
+      class="ehr-collapsible"
+      :class="{ 'is-collapsed': !expanded }"
+      :inert="!expanded || undefined"
+      :aria-hidden="!expanded ? 'true' : undefined"
+    >
+      <div class="ehr-guided-body">
+        <slot />
+      </div>
     </div>
   </div>
 </template>

@@ -6,7 +6,7 @@ import { DEFAULT_EXAM_DATE } from '../data/plan'
 import { loadState, state } from './store'
 import { calcDaysLeft } from './study'
 import { openExamDateDialog } from './dialog'
-import { syncRouteSearch } from './navigation'
+import { syncLocalNavVisibility, syncRouteSearch } from './navigation'
 import ExamDateDialog from './components/ExamDateDialog.vue'
 
 const { Layout } = DefaultTheme
@@ -17,24 +17,30 @@ const LIGHT_THEME_COLOR = '#1E4EC7'
 const DARK_THEME_COLOR = '#0E1522'
 
 const mounted = ref(false)
-const examDate = computed(() => state.examDate || DEFAULT_EXAM_DATE)
+const examDate = computed(() => (mounted.value && state.examDate ? state.examDate : DEFAULT_EXAM_DATE))
 const daysLeft = computed(() => (mounted.value ? calcDaysLeft(state.examDate) : null))
 let tableResizeObserver: ResizeObserver | null = null
-let motionPreference: MediaQueryList | undefined
+let localNavObserver: ResizeObserver | null = null
 
-function syncHeadingAnchors() {
-  if (!motionPreference) return
-  for (const link of document.querySelectorAll<HTMLAnchorElement>('.vp-doc a.header-anchor')) {
-    // 原生同页锚点遵循 CSS 滚动设置，绕过 VitePress 的显式平滑滚动。
-    if (motionPreference.matches) link.target = '_self'
-    else link.removeAttribute('target')
+function observeLocalNav() {
+  if (typeof document === 'undefined') return
+  localNavObserver?.disconnect()
+  localNavObserver = null
+  const localNav = document.querySelector<HTMLElement>('.Layout > .VPLocalNav')
+  syncLocalNavVisibility()
+  if (localNav && typeof ResizeObserver !== 'undefined') {
+    localNavObserver = new ResizeObserver(() => syncLocalNavVisibility())
+    localNavObserver.observe(localNav)
   }
 }
 
-onContentUpdated(syncHeadingAnchors)
+onContentUpdated(() => {
+  observeLocalNav()
+  observeDocTables()
+})
 
 function updateWrapFocusable(el: HTMLElement) {
-  if (el.scrollWidth > el.clientWidth + 1) {
+  if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) {
     el.setAttribute('tabindex', '0')
   } else {
     el.removeAttribute('tabindex')
@@ -46,7 +52,7 @@ function observeDocTables() {
   tableResizeObserver?.disconnect()
   tableResizeObserver = null
 
-  const wraps = Array.from(document.querySelectorAll<HTMLElement>('.vp-doc .ehr-table-wrap'))
+  const wraps = Array.from(document.querySelectorAll<HTMLElement>('.vp-doc .ehr-table-wrap:not([data-ehr-self-managed])'))
   if (!wraps.length) return
 
   for (const w of wraps) {
@@ -56,11 +62,16 @@ function observeDocTables() {
   if (typeof ResizeObserver !== 'undefined') {
     tableResizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        updateWrapFocusable(entry.target as HTMLElement)
+        const el = entry.target as HTMLElement
+        const wrap = el.classList.contains('ehr-table-wrap') ? el : el.closest<HTMLElement>('.ehr-table-wrap')
+        if (wrap) updateWrapFocusable(wrap)
       }
     })
     for (const w of wraps) {
       tableResizeObserver.observe(w)
+      if (w.firstElementChild) {
+        tableResizeObserver.observe(w.firstElementChild)
+      }
     }
   }
 }
@@ -83,18 +94,20 @@ function onOpenExamDate(e: Event) {
 onMounted(() => {
   loadState()
   syncRouteSearch()
-  window.addEventListener('popstate', syncRouteSearch)
-  motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
-  motionPreference.addEventListener('change', syncHeadingAnchors)
-  syncHeadingAnchors()
+  observeLocalNav()
+  window.addEventListener('resize', syncLocalNavVisibility)
   mounted.value = true
   syncDocumentTheme(isDark.value)
-  nextTick(observeDocTables)
+  nextTick(() => {
+    observeLocalNav()
+    observeDocTables()
+  })
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('popstate', syncRouteSearch)
-  motionPreference?.removeEventListener('change', syncHeadingAnchors)
+  window.removeEventListener('resize', syncLocalNavVisibility)
+  localNavObserver?.disconnect()
+  localNavObserver = null
   tableResizeObserver?.disconnect()
   tableResizeObserver = null
 })
@@ -106,8 +119,13 @@ watch(isDark, (dark) => {
 watch(
   () => route.path,
   () => {
-    nextTick(observeDocTables)
-  }
+    observeLocalNav()
+    nextTick(() => {
+      observeLocalNav()
+      observeDocTables()
+    })
+  },
+  { flush: 'post' }
 )
 </script>
 
@@ -160,7 +178,7 @@ watch(
 .ehr-nav-countdown {
   display: inline-flex;
   align-items: center;
-  min-height: 36px;
+  min-block-size: 36px;
   padding: 0 var(--ehr-s-3);
   border-radius: var(--ehr-r-sm);
   border: 1px solid var(--ehr-border-strong);
@@ -190,7 +208,7 @@ watch(
   align-items: center;
   justify-content: space-between;
   gap: var(--ehr-s-3);
-  min-height: 44px;
+  min-block-size: 44px;
   padding: var(--ehr-s-2) var(--ehr-s-4);
   border-radius: var(--ehr-r-md);
   border: 1px solid var(--ehr-border-strong);
@@ -215,10 +233,13 @@ watch(
 </style>
 
 <style>
-@media (prefers-reduced-motion: reduce) {
-  .vp-doc :where(h1, h2, h3, h4, h5, h6)[id] {
-    scroll-margin-top: calc(var(--vp-nav-height) + var(--ehr-s-12) + var(--ehr-s-6));
-  }
+.vp-doc :where(h1, h3, h4, h5, h6)[id] {
+  scroll-margin-top: var(--ehr-sticky-offset);
+}
+
+/* .vp-doc h2 自带 24px padding-top 与上分隔线，扣除内边距后与 VitePress scrollTo() 落点严格一致 */
+.vp-doc h2[id] {
+  scroll-margin-top: calc(var(--ehr-sticky-offset) - 24px);
 }
 
 /* 顶栏吸顶时，讲义目录条随之下移，保留两层导航的操作空间。 */

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute, withBase } from 'vitepress'
+import { withBase } from 'vitepress'
 import {
   chapters,
   chapterLink,
@@ -21,7 +21,6 @@ import {
 } from '../navigation'
 
 const props = defineProps<{ subject: Subject }>()
-const route = useRoute()
 
 const mounted = ref(false)
 const hrOrder = ref<HrOrderMode>('recommended')
@@ -33,7 +32,7 @@ onMounted(() => {
 })
 
 watch(
-  () => [route.path, props.subject],
+  () => props.subject,
   () => {
     syncRouteSearch()
   }
@@ -178,7 +177,7 @@ function setHrOrder(mode: HrOrderMode) {
             :aria-pressed="hrOrder === 'book'"
             @click="setHrOrder('book')"
           >
-            教材章序（1–19）
+            教材章序（1 至 19）
           </button>
         </div>
       </div>
@@ -238,6 +237,7 @@ function setHrOrder(mode: HrOrderMode) {
             <span class="ehr-ch-no ehr-num">第 {{ row.chapter.no }} 章</span>
             <span
               class="ehr-stars ehr-ch-stars"
+              role="img"
               :aria-label="`考频重要度 ${row.chapter.stars} 星，满分 5 星`"
             >
               <span aria-hidden="true">{{ '★'.repeat(row.chapter.stars) }}{{ '☆'.repeat(5 - row.chapter.stars) }}</span>
@@ -323,7 +323,7 @@ function setHrOrder(mode: HrOrderMode) {
   display: inline-flex;
   align-items: center;
   gap: var(--ehr-s-2);
-  min-height: 38px;
+  min-block-size: 38px;
   padding: var(--ehr-s-1) var(--ehr-s-3);
   border-radius: var(--ehr-r-pill);
   border: 1.5px solid var(--ehr-border-strong);
@@ -395,7 +395,7 @@ function setHrOrder(mode: HrOrderMode) {
 
 .ehr-catalog-group {
   margin-bottom: var(--ehr-s-8);
-  scroll-margin-top: 84px;
+  scroll-margin-top: var(--ehr-sticky-offset);
 }
 
 .ehr-group-head {
@@ -477,6 +477,7 @@ function setHrOrder(mode: HrOrderMode) {
 }
 
 .ehr-ch-title {
+  position: static !important;
   margin: 0 !important;
   padding: 0 !important;
   font-size: 16.5px;
@@ -487,6 +488,13 @@ function setHrOrder(mode: HrOrderMode) {
 .ehr-ch-link {
   color: var(--ehr-ink) !important;
   text-decoration: none !important;
+}
+
+.ehr-ch-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--ehr-r-md);
 }
 
 .ehr-ch-link:hover {

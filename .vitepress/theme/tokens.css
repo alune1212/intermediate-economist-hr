@@ -3,6 +3,7 @@
 
 :root {
   color-scheme: light;
+  interpolate-size: allow-keywords;
 
   /* 轻快课程路径舱 · 浅色语义令牌（正文 >= 4.5:1，控件边线与焦点环 >= 3:1） */
   --ehr-canvas: #F3F6FB;
@@ -48,6 +49,23 @@
   --ehr-selection-ink: #111D30;
   --ehr-scroll-thumb: #6E85A5;
   --ehr-scroll-track: #E8EEF7;
+  --ehr-table-shadow-start: linear-gradient(90deg, rgba(17, 29, 48, 0.1), rgba(17, 29, 48, 0));
+  --ehr-table-shadow-end: linear-gradient(270deg, rgba(17, 29, 48, 0.1), rgba(17, 29, 48, 0));
+  --ehr-surface-mask-start: linear-gradient(90deg, var(--ehr-surface) 35%, rgba(255, 255, 255, 0));
+  --ehr-surface-mask-end: linear-gradient(270deg, var(--ehr-surface) 35%, rgba(255, 255, 255, 0));
+
+  /* 交互图表语义令牌（浅色画布对比度 >= 5.5:1） */
+  --ehr-chart-demand: #0B6E5E;
+  --ehr-chart-demand-shift: #085A4D;
+  --ehr-chart-supply: #9A4E04;
+  --ehr-chart-supply-shift: #7C3D02;
+  --ehr-chart-ceil: #B42B2B;
+  --ehr-chart-floor: #1E4EC7;
+  --ehr-chart-gain: #0E6E52;
+
+  /* 响应式吸顶导航避让高度（默认覆盖 <= 1279px 双层吸顶，>= 1280px 仅单层顶栏） */
+  --ehr-local-nav-height: 48px;
+  --ehr-sticky-offset: calc(var(--vp-nav-height, 64px) + var(--ehr-local-nav-height) + var(--ehr-s-6));
 
   /* 字体与排印令牌 */
   --ehr-font-display: "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
@@ -156,6 +174,31 @@
   --ehr-selection-ink: #EFF4FC;
   --ehr-scroll-thumb: #667FA6;
   --ehr-scroll-track: #131D2E;
+  --ehr-table-shadow-start: linear-gradient(90deg, rgba(0, 0, 0, 0.36), rgba(0, 0, 0, 0));
+  --ehr-table-shadow-end: linear-gradient(270deg, rgba(0, 0, 0, 0.36), rgba(0, 0, 0, 0));
+  --ehr-surface-mask-start: linear-gradient(90deg, var(--ehr-surface) 35%, rgba(21, 31, 49, 0));
+  --ehr-surface-mask-end: linear-gradient(270deg, var(--ehr-surface) 35%, rgba(21, 31, 49, 0));
+
+  /* 交互图表语义令牌（深色画布对比度 >= 7.6:1） */
+  --ehr-chart-demand: #52D6B8;
+  --ehr-chart-demand-shift: #7AE5CD;
+  --ehr-chart-supply: #F5B856;
+  --ehr-chart-supply-shift: #FACC7B;
+  --ehr-chart-ceil: #F28B8B;
+  --ehr-chart-floor: #82AAFF;
+  --ehr-chart-gain: #5CD4AB;
+}
+
+@media (960px <= width < 1280px) {
+  .Layout:not(:has(.VPLocalNav:not(.empty))) {
+    --ehr-sticky-offset: calc(var(--vp-nav-height, 64px) + var(--ehr-s-6));
+  }
+}
+
+@media (min-width: 1280px) {
+  :root {
+    --ehr-sticky-offset: calc(var(--vp-nav-height, 64px) + var(--ehr-s-6));
+  }
 }
 
 @supports not (scrollbar-color: auto) {
@@ -184,9 +227,9 @@ body {
   color: var(--ehr-ink);
 }
 
-/* 所有交互元素的即时高对比键盘焦点轮廓（无渐入延迟） */
-:where(a, button, input, select, textarea, summary, [tabindex="0"]):focus-visible {
-  outline: 2.5px solid var(--ehr-brand);
+/* 所有交互元素的即时高对比键盘焦点轮廓（无渐入延迟，仅锁定描边样式，允许局部全宽组件自定义内偏移） */
+:is(a, button, input, select, textarea, summary, [tabindex="0"]):focus-visible {
+  outline: 2.5px solid var(--ehr-brand) !important;
   outline-offset: 2px;
 }
 
@@ -204,6 +247,9 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :root {
+    interpolate-size: numeric-only;
+  }
   html {
     scroll-behavior: auto !important;
   }

@@ -14,7 +14,8 @@ onMounted(() => {
   mounted.value = true
 })
 
-const examDate = computed(() => state.examDate || DEFAULT_EXAM_DATE)
+const examDate = computed(() => (mounted.value && state.examDate ? state.examDate : DEFAULT_EXAM_DATE))
+const isEstimatedExamDate = computed(() => !mounted.value || !state.examDate)
 const daysLeft = computed(() => (mounted.value ? calcDaysLeft(state.examDate) : null))
 const overall = computed(() => evaluatePlanOverall(phases, now.value))
 
@@ -60,7 +61,7 @@ function onOpenExamDate(e: Event) {
           </span>
         </div>
         <p class="ehr-muted ehr-num">
-          目标考试日期：{{ examDate }}<template v-if="!state.examDate">（暂估）</template>，距考 {{ daysLeft !== null ? daysLeft : '—' }} 天
+          目标考试日期：{{ examDate }}<template v-if="isEstimatedExamDate">（暂估）</template>，距考 {{ daysLeft !== null ? daysLeft : '—' }} 天
         </p>
       </div>
       <button type="button" class="ehr-btn-outline ehr-btn-compact" @click="onOpenExamDate">

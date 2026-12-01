@@ -31,6 +31,7 @@ const viewMode = computed<ViewMode>(() => state.quizMode === 'exam' ? 'paper' : 
 const focusedMode = ref<ViewMode>(viewMode.value)
 const currentIndex = ref(0)
 const liveMessage = ref('')
+const stepMaterialRef = ref<HTMLElement | null>(null)
 const stepQuestionRef = ref<HTMLElement | null>(null)
 const stepExplanationRef = ref<HTMLElement | null>(null)
 const summaryCardRef = ref<HTMLElement | null>(null)
@@ -240,9 +241,14 @@ function onCheckCurrent() {
   nextTick(() => stepExplanationRef.value?.focus())
 }
 
+function revealStepQuestion() {
+  const target = currentUnit.value?.material ? stepMaterialRef.value : stepQuestionRef.value
+  revealQuizTarget(target ?? stepQuestionRef.value, 'start')
+}
+
 function goToStep(index: number) {
   currentIndex.value = index
-  nextTick(() => stepQuestionRef.value?.focus())
+  nextTick(revealStepQuestion)
 }
 
 function onNextStep() {
@@ -263,6 +269,8 @@ function onJumpSegment(idx: number) {
   currentIndex.value = idx
   if (viewMode.value === 'paper') {
     revealQuizTarget(document.getElementById(`ehr-paper-q-${uid}-${idx}`), 'start')
+  } else {
+    nextTick(revealStepQuestion)
   }
 }
 
@@ -401,7 +409,14 @@ function onModeTablistFocusout(e: FocusEvent) {
         class="ehr-quiz-panel"
       >
         <div v-if="currentUnit" class="ehr-q-stage">
-          <div v-if="currentUnit.material" class="ehr-material">
+          <div
+            v-if="currentUnit.material"
+            ref="stepMaterialRef"
+            class="ehr-material"
+            tabindex="-1"
+            role="region"
+            :aria-label="`第 ${currentIndex + 1} 题案例材料`"
+          >
             <div class="ehr-material-head">案例材料</div>
             <p class="ehr-material-body">{{ currentUnit.material }}</p>
           </div>
@@ -468,6 +483,9 @@ function onModeTablistFocusout(e: FocusEvent) {
               已连续 2 次答对本题，已自动从错题本移出（本轮解析仍保留供复盘）。
             </p>
             <p class="ehr-explain-body">{{ currentUnit.explain }}</p>
+            <p v-if="currentUnit.basis" class="ehr-explain-basis">
+              <strong>依据：</strong>{{ currentUnit.basis }}
+            </p>
           </div>
 
           <!-- 逐题闯关操作栏 -->
@@ -600,6 +618,9 @@ function onModeTablistFocusout(e: FocusEvent) {
                 已连续 2 次答对本题，已自动从错题本移出（本轮解析仍保留供复盘）。
               </p>
               <p class="ehr-explain-body">{{ u.explain }}</p>
+              <p v-if="u.basis" class="ehr-explain-basis">
+                <strong>依据：</strong>{{ u.basis }}
+              </p>
             </div>
           </div>
         </div>
@@ -725,16 +746,17 @@ function onModeTablistFocusout(e: FocusEvent) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  min-width: 36px;
-  height: 34px;
-  padding: 0 var(--ehr-s-2);
+  gap: var(--ehr-s-1);
+  min-inline-size: 36px;
+  min-block-size: 36px;
+  padding: var(--ehr-s-1) var(--ehr-s-2);
   border-radius: var(--ehr-r-sm);
   border: 1.5px solid var(--ehr-border-strong);
   background-color: var(--ehr-surface);
   color: var(--ehr-ink-2);
   font-size: 13px;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
   transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
 }
@@ -775,15 +797,23 @@ function onModeTablistFocusout(e: FocusEvent) {
 }
 
 .ehr-seg-glyph {
-  font-size: 11.5px;
+  font-size: 12px;
+}
+
+@media (pointer: coarse) {
+  .ehr-seg-pill {
+    min-inline-size: 38px;
+    min-block-size: 38px;
+  }
 }
 
 .ehr-quiz-panel[hidden] {
   display: none;
 }
 
-.ehr-quiz [tabindex="-1"] {
-  scroll-margin-top: var(--vp-nav-height);
+.ehr-quiz [tabindex="-1"],
+.ehr-q-stage {
+  scroll-margin-top: var(--ehr-sticky-offset);
 }
 
 .ehr-quiz [tabindex="-1"]:focus-visible {
@@ -913,7 +943,7 @@ function onModeTablistFocusout(e: FocusEvent) {
 .ehr-opt-input {
   width: 18px;
   height: 18px;
-  margin-top: 3px;
+  margin-top: var(--ehr-s-1);
   flex-shrink: 0;
   cursor: pointer;
 }
@@ -947,17 +977,17 @@ function onModeTablistFocusout(e: FocusEvent) {
   margin-top: var(--ehr-s-5);
   padding: var(--ehr-s-4) var(--ehr-s-5);
   border-radius: var(--ehr-r-md);
-  border-left: 3.5px solid var(--ehr-bad);
+  border: 1px solid var(--ehr-bad-border);
   background-color: var(--ehr-bad-soft);
 }
 
 .ehr-explain.correct {
-  border-left-color: var(--ehr-ok);
+  border-color: var(--ehr-ok-border);
   background-color: var(--ehr-ok-soft);
 }
 
 .ehr-explain.partial {
-  border-left-color: var(--ehr-warn);
+  border-color: var(--ehr-warn-border);
   background-color: var(--ehr-warn-soft);
 }
 

@@ -178,7 +178,7 @@ function onToggleReview(index: number, day: number) {
 .ehr-chapter-nav-link {
   display: inline-flex;
   align-items: center;
-  min-height: 34px;
+  min-block-size: 34px;
   padding: var(--ehr-s-1) var(--ehr-s-3);
   border-radius: var(--ehr-r-sm);
   font-size: 13.5px;

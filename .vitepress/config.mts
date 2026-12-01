@@ -68,6 +68,10 @@ export default defineConfig({
   base: '/intermediate-economist-hr/',
   cleanUrls: true,
   lastUpdated: true,
+  scrollOffset: {
+    selector: ['.VPLocalNav[data-ehr-visible]', '.VPNavBar'],
+    padding: 24
+  },
   srcExclude: [
     'AGENTS.md',
     'README.md',
@@ -101,6 +105,233 @@ export default defineConfig({
       md.renderer.rules.table_open = (tokens, idx, options, _env, renderer) =>
         renderer.renderToken(tokens, idx, options)
 
+      // 优先保障顶层标题锚点唯一性：仅剥离占用已声明标题锚点的冲突嵌套标题或非标题显式 ID（如引用/列表内的 {#速记卡}），完整保留无冲突的 {#reference}。
+      const rawAnchorRule = (
+        md.core.ruler as unknown as {
+          __rules__: Array<{ name: string; fn: (s: Parameters<Parameters<typeof md.core.ruler.push>[1]>[0]) => void }>
+        }
+      ).__rules__.find((r) => r.name === 'anchor')?.fn
+
+      if (rawAnchorRule) {
+        md.core.ruler.at('anchor', (state) => {
+          for (const tok of state.tokens) {
+            if (tok.type === 'heading_open' && tok.level > 0) {
+              tok.type = 'ehr_nested_heading_pending'
+            }
+          }
+          rawAnchorRule(state)
+
+          const topIds = new Set<string>()
+          for (const tok of state.tokens) {
+            if (tok.type === 'heading_open' && tok.level === 0) {
+              const id = tok.attrGet('id')
+              if (id) topIds.add(id)
+              tok.type = 'ehr_top_heading_done'
+            }
+          }
+
+          const nestedItems: Array<{
+            openTok: (typeof state.tokens)[number]
+            inlineTok: (typeof state.tokens)[number] | undefined
+            origChildren: NonNullable<(typeof state.tokens)[number]['children']>
+          }> = []
+
+          for (let i = 0; i < state.tokens.length; i++) {
+            const tok = state.tokens[i]
+            if (tok.type === 'ehr_nested_heading_pending') {
+              const inlineTok = state.tokens[i + 1]
+              nestedItems.push({
+                openTok: tok,
+                inlineTok,
+                origChildren: [...(inlineTok?.children ?? [])]
+              })
+            }
+          }
+
+          // 预先保留源码无冲突显式 {#id}，避免自动后缀（如 reference-1）抢占后续作者显式声明的唯一锚点
+          const reservedExplicitIds = new Set<string>()
+          for (const tok of state.tokens) {
+            if (tok.type === 'ehr_top_heading_done') continue
+            const explicit = tok.attrGet('id')
+            if (explicit && !topIds.has(explicit)) {
+              reservedExplicitIds.add(explicit)
+            }
+          }
+
+          const claimedIds = new Set<string>(topIds)
+          const nestedCounts = new Map<string, number>()
+
+          for (const item of nestedItems) {
+            item.openTok.type = 'heading_open'
+            rawAnchorRule(state)
+            const assignedId = item.openTok.attrGet('id')
+            if (assignedId && topIds.has(assignedId)) {
+              item.openTok.attrs = (item.openTok.attrs ?? []).filter(([k]) => k !== 'id' && k !== 'tabindex')
+              if (item.inlineTok) {
+                item.inlineTok.children = item.origChildren
+              }
+            } else if (assignedId) {
+              let finalId = assignedId
+              if (claimedIds.has(finalId)) {
+                let n = nestedCounts.get(assignedId) ?? 1
+                while (claimedIds.has(`${assignedId}-${n}`) || reservedExplicitIds.has(`${assignedId}-${n}`)) {
+                  n++
+                }
+                nestedCounts.set(assignedId, n + 1)
+                finalId = `${assignedId}-${n}`
+                item.openTok.attrSet('id', finalId)
+                const children = item.inlineTok?.children ?? []
+                for (let ci = item.origChildren.length; ci < children.length; ci++) {
+                  const child = children[ci]
+                  if (
+                    child.type === 'link_open' &&
+                    (child.attrGet('class') ?? '').split(/\s+/).includes('header-anchor')
+                  ) {
+                    const prevHref = child.attrGet('href')
+                    if (prevHref === `#${encodeURIComponent(assignedId)}`) {
+                      child.attrSet('href', `#${encodeURIComponent(finalId)}`)
+                    } else if (prevHref === `#${assignedId}`) {
+                      child.attrSet('href', `#${finalId}`)
+                    }
+                  }
+                }
+              }
+              claimedIds.add(finalId)
+            }
+            item.openTok.type = 'ehr_nested_heading_done'
+          }
+
+          for (const tok of state.tokens) {
+            if (tok.type === 'ehr_top_heading_done' || tok.type === 'ehr_nested_heading_done') {
+              tok.type = 'heading_open'
+            }
+          }
+
+          for (const tok of state.tokens) {
+            if (tok.type === 'heading_open') continue
+            const id = tok.attrGet('id')
+            if (!id) continue
+            if (claimedIds.has(id)) {
+              tok.attrs = (tok.attrs ?? []).filter(([k]) => k !== 'id')
+            } else {
+              claimedIds.add(id)
+            }
+          }
+        })
+      }
+
+      // 将每章顶层 `## 速记卡` 下顶层无序列表项首段的未转义 `- [ ] ` / `- [x] ` 编译为原生可勾选复选条，保留后续加粗与代码令牌。
+      md.core.ruler.push('ehr_flashcard_checklist', (state) => {
+        let inFlashcardSection = false
+        let topBulletOpenIdx = -1
+        let topBulletHasChecklist = false
+        let currentItem: {
+          itemOpenIdx: number
+          seenFirstBlock: boolean
+          inFirstParagraph: boolean
+          transformed: boolean
+        } | null = null
+
+        for (let i = 0; i < state.tokens.length; i++) {
+          const tok = state.tokens[i]
+
+          if (tok.type === 'heading_open' && tok.level === 0 && (tok.tag === 'h1' || tok.tag === 'h2')) {
+            const next = state.tokens[i + 1]
+            const headingText =
+              next && next.type === 'inline'
+                ? (next.children ?? [])
+                    .filter((c) => c.type === 'text' || c.type === 'code_inline')
+                    .map((c) => c.content)
+                    .join('')
+                    .replace(/\s+/g, ' ')
+                    .trim()
+                : ''
+            inFlashcardSection = tok.tag === 'h2' && headingText === '速记卡'
+            continue
+          }
+
+          if (!inFlashcardSection) continue
+
+          if (tok.type === 'bullet_list_open' && tok.level === 0) {
+            topBulletOpenIdx = i
+            topBulletHasChecklist = false
+            continue
+          }
+
+          if (tok.type === 'bullet_list_close' && tok.level === 0) {
+            if (topBulletOpenIdx >= 0 && topBulletHasChecklist) {
+              state.tokens[topBulletOpenIdx].attrJoin('class', 'ehr-flashcard-list')
+            }
+            topBulletOpenIdx = -1
+            topBulletHasChecklist = false
+            continue
+          }
+
+          if (topBulletOpenIdx < 0) continue
+
+          if (tok.type === 'list_item_open' && tok.level === 1) {
+            currentItem = {
+              itemOpenIdx: i,
+              seenFirstBlock: false,
+              inFirstParagraph: false,
+              transformed: false
+            }
+            continue
+          }
+
+          if (tok.type === 'list_item_close' && tok.level === 1) {
+            currentItem = null
+            continue
+          }
+
+          if (!currentItem) continue
+
+          if (tok.level === 2 && tok.nesting >= 0) {
+            if (!currentItem.seenFirstBlock && tok.type === 'paragraph_open') {
+              currentItem.inFirstParagraph = true
+            }
+            currentItem.seenFirstBlock = true
+            continue
+          }
+
+          if (tok.type === 'paragraph_close' && tok.level === 2) {
+            currentItem.inFirstParagraph = false
+            continue
+          }
+
+          if (tok.type === 'inline' && tok.level === 3 && currentItem.inFirstParagraph && !currentItem.transformed) {
+            // 校验原始行内源码以排除反斜杠转义（如 `\[ ] `）
+            if (!/^\[([ xX])\]\s+/.test(tok.content)) continue
+            const children = tok.children
+            if (!children || children.length === 0) continue
+            const first = children[0]
+            if (first.type !== 'text') continue
+            const m = first.content.match(/^\[([ xX])\]\s+/)
+            if (!m) continue
+
+            const isChecked = m[1].toLowerCase() === 'x'
+            first.content = first.content.slice(m[0].length)
+            if (first.content.length === 0) {
+              children.shift()
+            }
+            tok.content = tok.content.replace(/^\[[ xX]\]\s+/, '')
+
+            const openHtml = new state.Token('html_inline', '', 0)
+            openHtml.content = `<label class="ehr-flashcard-item"><input type="checkbox" class="ehr-flashcard-check"${isChecked ? ' checked' : ''} /><span class="ehr-flashcard-text">`
+
+            const closeHtml = new state.Token('html_inline', '', 0)
+            closeHtml.content = '</span></label>'
+
+            children.unshift(openHtml)
+            children.push(closeHtml)
+
+            currentItem.transformed = true
+            state.tokens[currentItem.itemOpenIdx].attrJoin('class', 'ehr-flashcard-li')
+            topBulletHasChecklist = true
+          }
+        }
+      })
+
       // 完成 Markdown 属性解析后再包装数据表。
       md.core.ruler.push('ehr_table_wrap', (state) => {
         const out: typeof state.tokens = []
@@ -111,7 +342,7 @@ export default defineConfig({
         for (let i = 0; i < state.tokens.length; i++) {
           const tok = state.tokens[i]
 
-          if (tok.type === 'heading_open') {
+          if (tok.type === 'heading_open' && tok.level === 0) {
             const next = state.tokens[i + 1]
             if (next && next.type === 'inline') {
               const text = (next.children ?? [])

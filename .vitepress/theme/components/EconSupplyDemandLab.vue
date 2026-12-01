@@ -1,8 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, useId } from 'vue'
 import { state, loadState } from '../store'
 import SourceBadge from './SourceBadge.vue'
 
+const uid = useId()
+const bodyId = `${uid}-body`
+const elasticSliderId = `${uid}-elastic-slider`
+const inelasticSliderId = `${uid}-inelastic-slider`
 const mounted = ref(false)
 const tab = ref<'shift' | 'elasticity'>('shift')
 
@@ -96,9 +100,9 @@ const scenes: Scene[] = [
 const sceneKey = ref<SceneKey>('base')
 const curScene = computed(() => scenes.find((s) => s.key === sceneKey.value)!)
 
-// SVG 坐标映射：Q in [0, 100] -> x in [48, 308]；P in [0, 100] -> y in [210, 20]
-const toX = (q: number) => 48 + q * 2.6
-const toY = (p: number) => 210 - p * 1.9
+// SVG 坐标映射（248x212 紧凑画布，保证 320px 视口下 12 单位文字实际渲染 >= 12 CSS px）：Q in [0, 100] -> x in [36, 226]；P in [0, 100] -> y in [186, 26]
+const toX = (q: number) => 36 + q * 1.9
+const toY = (p: number) => 186 - p * 1.6
 
 const eqPoint = computed(() => {
   const s = curScene.value
@@ -121,7 +125,8 @@ const goodCalc = computed(() => {
     const q1 = 160 - 2 * p1
     const dq = q1 - q0
     const dp = p1 - p0
-    const arcEd = dp === 0 ? 2.0 : Math.abs((dq / ((q0 + q1) / 2)) / (dp / ((p0 + p1) / 2)))
+    const arcEd =
+      dp === 0 ? null : Math.abs((dq / ((q0 + q1) / 2)) / (dp / ((p0 + p1) / 2))).toFixed(2)
     return {
       name: '智能洗地机（高档耐用品）',
       unitP: '百元',
@@ -133,7 +138,7 @@ const goodCalc = computed(() => {
       q1,
       tr0: p0 * q0,
       tr1: p1 * q1,
-      arcEd: arcEd.toFixed(2),
+      arcEd,
       maxP: 80,
       maxQ: 100,
       rule: '富有弹性（|Ed| > 1）：价格与总销售收入反方向变化，降价使销量增幅超过降价幅度，适合“薄利多销”。'
@@ -145,7 +150,8 @@ const goodCalc = computed(() => {
   const q1 = 98 - 3 * p1
   const dq = q1 - q0
   const dp = p1 - p0
-  const arcEd = dp === 0 ? 0.23 : Math.abs((dq / ((q0 + q1) / 2)) / (dp / ((p0 + p1) / 2)))
+  const arcEd =
+    dp === 0 ? null : Math.abs((dq / ((q0 + q1) / 2)) / (dp / ((p0 + p1) / 2))).toFixed(2)
   return {
     name: '日常口粮大米（生活必需品）',
     unitP: '元/公斤',
@@ -157,279 +163,326 @@ const goodCalc = computed(() => {
     q1,
     tr0: p0 * q0,
     tr1: p1 * q1,
-    arcEd: arcEd.toFixed(2),
+    arcEd,
     maxP: 10,
     maxQ: 100,
     rule: '缺乏弹性（|Ed| < 1）：价格与总销售收入同方向变化，丰收降价只换来微弱销量增长，总收入反而萎缩（“谷贱伤农”）。'
   }
 })
 
-const eX = (q: number, maxQ: number) => 48 + (q / maxQ) * 260
-const eY = (p: number, maxP: number) => 210 - (p / maxP) * 185
+const eX = (q: number, maxQ: number) => 36 + (q / maxQ) * 194
+const eY = (p: number, maxP: number) => 186 - (p / maxP) * 156
 </script>
 
 <template>
-  <div class="ehr-lab">
+  <div class="ehr-lab" :class="{ 'is-collapsed': !showLab }">
     <div class="ehr-lab-head">
       <div class="ehr-lab-title-group">
         <span class="ehr-tag">可动图表沙盘</span>
         <strong>供求曲线、价格管制与弹性收入实验室</strong>
       </div>
-      <button v-if="isReview" type="button" class="ehr-link-btn" @click="peekLab = !peekLab">
-        {{ peekLab ? '收起沙盘 ▲' : '展开互动沙盘 ▼' }}
+      <button
+        v-if="isReview"
+        type="button"
+        class="ehr-link-btn"
+        :aria-expanded="showLab"
+        :aria-controls="bodyId"
+        @click="peekLab = !peekLab"
+      >
+        <span>{{ peekLab ? '收起沙盘' : '展开互动沙盘' }}</span>
+        <span class="ehr-chevron" :class="{ open: peekLab }" aria-hidden="true" />
       </button>
     </div>
 
-    <div v-show="showLab" class="ehr-lab-body">
-      <div class="ehr-seg ehr-lab-tabs">
-        <button type="button" class="ehr-seg-btn" :class="{ active: tab === 'shift' }" @click="tab = 'shift'">
-          1. 点动 / 线动与价格管制
-        </button>
-        <button type="button" class="ehr-seg-btn" :class="{ active: tab === 'elasticity' }" @click="tab = 'elasticity'">
-          2. 弧弹性与总销售收入（薄利多销 vs 谷贱伤农）
-        </button>
-      </div>
-
-      <!-- 面板 1 -->
-      <div v-if="tab === 'shift'" class="ehr-lab-panel">
-        <div class="ehr-lab-btns">
+    <div
+      :id="bodyId"
+      class="ehr-collapsible"
+      :class="{ 'is-collapsed': !showLab }"
+      :inert="!showLab || undefined"
+      :aria-hidden="!showLab ? 'true' : undefined"
+    >
+      <div class="ehr-lab-body">
+        <div class="ehr-seg ehr-lab-tabs" role="group" aria-label="切换经济学实验面板">
           <button
-            v-for="s in scenes"
-            :key="s.key"
             type="button"
-            class="ehr-chip"
-            :class="{ active: sceneKey === s.key }"
-            @click="sceneKey = s.key"
+            class="ehr-seg-btn"
+            :class="{ active: tab === 'shift' }"
+            :aria-pressed="tab === 'shift'"
+            @click="tab = 'shift'"
           >
-            {{ s.label }}
+            1. 点动 / 线动与价格管制
+          </button>
+          <button
+            type="button"
+            class="ehr-seg-btn"
+            :class="{ active: tab === 'elasticity' }"
+            :aria-pressed="tab === 'elasticity'"
+            @click="tab = 'elasticity'"
+          >
+            2. 弧弹性与总销售收入（薄利多销 vs 谷贱伤农）
           </button>
         </div>
 
-        <div class="ehr-lab-stage">
-          <svg viewBox="0 0 340 240" class="ehr-svg" aria-label="供求均衡与价格管制交互图">
-            <!-- 坐标轴 -->
-            <line x1="48" y1="15" x2="48" y2="210" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.5" />
-            <line x1="48" y1="210" x2="320" y2="210" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.5" />
-            <text x="14" y="26" font-size="11" fill="currentColor">价格 P</text>
-            <text x="278" y="230" font-size="11" fill="currentColor">数量 Q</text>
+        <!-- 面板 1 -->
+        <div v-if="tab === 'shift'" class="ehr-lab-panel">
+          <div class="ehr-lab-btns" role="group" aria-label="选择供求与价格管制场景">
+            <button
+              v-for="s in scenes"
+              :key="s.key"
+              type="button"
+              class="ehr-chip"
+              :class="{ active: sceneKey === s.key }"
+              :aria-pressed="sceneKey === s.key"
+              @click="sceneKey = s.key"
+            >
+              {{ s.label }}
+            </button>
+          </div>
 
-            <!-- 基准 D0 与 S0 -->
-            <line
-              :x1="toX(10)"
-              :y1="toY(90)"
-              :x2="toX(90)"
-              :y2="toY(10)"
-              stroke="#0d9488"
-              :stroke-opacity="curScene.dShift ? 0.32 : 0.95"
-              :stroke-dasharray="curScene.dShift ? '4 3' : undefined"
-              stroke-width="2.2"
-            />
-            <text :x="toX(88)" :y="toY(14)" font-size="11" fill="#0d9488">D0</text>
+          <div class="ehr-lab-stage">
+            <svg role="img" viewBox="0 0 248 212" class="ehr-svg" aria-label="供求均衡与价格管制交互图">
+              <!-- 坐标轴 -->
+              <line x1="36" y1="14" x2="36" y2="186" stroke="var(--ehr-border-strong)" stroke-width="1.5" />
+              <line x1="36" y1="186" x2="238" y2="186" stroke="var(--ehr-border-strong)" stroke-width="1.5" />
+              <text x="42" y="18" font-size="12" fill="currentColor">价格 P</text>
+              <text x="242" y="204" font-size="12" text-anchor="end" fill="currentColor">数量 Q</text>
 
-            <line
-              :x1="toX(10)"
-              :y1="toY(10)"
-              :x2="toX(90)"
-              :y2="toY(90)"
-              stroke="#d97706"
-              :stroke-opacity="curScene.sShift ? 0.32 : 0.95"
-              :stroke-dasharray="curScene.sShift ? '4 3' : undefined"
-              stroke-width="2.2"
-            />
-            <text :x="toX(88)" :y="toY(88)" font-size="11" fill="#d97706">S0</text>
-
-            <!-- 平移后的 D1 -->
-            <template v-if="curScene.dShift">
-              <line :x1="toX(30)" :y1="toY(90)" :x2="toX(100)" :y2="toY(20)" stroke="#0f766e" stroke-width="2.6" />
-              <text :x="toX(96)" :y="toY(25)" font-size="11" font-weight="700" fill="#0f766e">D1（右移）</text>
-            </template>
-
-            <!-- 平移后的 S1 -->
-            <template v-if="curScene.sShift">
-              <line :x1="toX(30)" :y1="toY(10)" :x2="toX(100)" :y2="toY(80)" stroke="#b45309" stroke-width="2.6" />
-              <text :x="toX(92)" :y="toY(83)" font-size="11" font-weight="700" fill="#b45309">S1（右移）</text>
-            </template>
-
-            <!-- 基准均衡点 E0 -->
-            <circle :cx="toX(50)" :cy="toY(50)" r="4" fill="currentColor" fill-opacity="0.55" />
-            <text :x="toX(50) + 6" :y="toY(50) - 5" font-size="11" fill="currentColor">E0(50,50)</text>
-
-            <!-- 新均衡点 E1 -->
-            <template v-if="curScene.dShift || curScene.sShift">
+              <!-- 基准 D0 与 S0（平移后保留全对比度实色虚线 >= 3:1，以线型与线宽区分新旧曲线） -->
               <line
-                :x1="48"
-                :y1="toY(eqPoint.p)"
-                :x2="toX(eqPoint.q)"
-                :y2="toY(eqPoint.p)"
-                stroke="currentColor"
-                stroke-opacity="0.3"
-                stroke-dasharray="3 3"
+                :x1="toX(10)"
+                :y1="toY(90)"
+                :x2="toX(90)"
+                :y2="toY(10)"
+                stroke="var(--ehr-chart-demand)"
+                :stroke-dasharray="curScene.dShift ? '5 3' : undefined"
+                :stroke-width="curScene.dShift ? 1.8 : 2.3"
               />
-              <line
-                :x1="toX(eqPoint.q)"
-                :y1="toY(eqPoint.p)"
-                :x2="toX(eqPoint.q)"
-                :y2="210"
-                stroke="currentColor"
-                stroke-opacity="0.3"
-                stroke-dasharray="3 3"
-              />
-              <circle :cx="toX(eqPoint.q)" :cy="toY(eqPoint.p)" r="5" fill="#0f766e" />
-              <text :x="toX(eqPoint.q) + 6" :y="toY(eqPoint.p) + 4" font-size="11" font-weight="700" fill="#0f766e">
-                E1({{ eqPoint.q }},{{ eqPoint.p }})
-              </text>
-            </template>
+              <text :x="toX(90) + 4" :y="toY(10) + 6" font-size="12" fill="var(--ehr-chart-demand)">D0</text>
 
-            <!-- 自身价格变动点动 -->
-            <template v-if="curScene.ownPrice">
-              <circle :cx="toX(100 - curScene.ownPrice)" :cy="toY(curScene.ownPrice)" r="5.5" fill="#dc2626" />
-              <text :x="toX(65) + 6" :y="toY(35) - 4" font-size="11" font-weight="700" fill="#dc2626">A(Qd=65, P=35)</text>
-            </template>
-
-            <!-- 最高限价 / 保护价格 -->
-            <template v-if="curScene.controlPrice">
-              <rect
-                :x="toX(35)"
-                :y="toY(curScene.controlPrice) - 10"
-                :width="toX(65) - toX(35)"
-                height="20"
-                :fill="curScene.controlType === 'ceiling' ? '#dc2626' : '#2563eb'"
-                fill-opacity="0.16"
-              />
               <line
-                x1="48"
-                :y1="toY(curScene.controlPrice)"
-                x2="314"
-                :y2="toY(curScene.controlPrice)"
-                :stroke="curScene.controlType === 'ceiling' ? '#dc2626' : '#2563eb'"
-                stroke-width="2.2"
-                stroke-dasharray="6 3"
+                :x1="toX(10)"
+                :y1="toY(10)"
+                :x2="toX(90)"
+                :y2="toY(90)"
+                stroke="var(--ehr-chart-supply)"
+                :stroke-dasharray="curScene.sShift ? '5 3' : undefined"
+                :stroke-width="curScene.sShift ? 1.8 : 2.3"
               />
-              <circle :cx="toX(35)" :cy="toY(curScene.controlPrice)" r="4.5" :fill="curScene.controlType === 'ceiling' ? '#dc2626' : '#2563eb'" />
-              <circle :cx="toX(65)" :cy="toY(curScene.controlPrice)" r="4.5" :fill="curScene.controlType === 'ceiling' ? '#dc2626' : '#2563eb'" />
+              <text :x="toX(90) + 4" :y="toY(90) - 4" font-size="12" fill="var(--ehr-chart-supply)">S0</text>
+
+              <!-- 平移后的 D1 -->
+              <template v-if="curScene.dShift">
+                <line :x1="toX(30)" :y1="toY(90)" :x2="toX(100)" :y2="toY(20)" stroke="var(--ehr-chart-demand-shift)" stroke-width="2.6" />
+                <text x="244" :y="toY(20) - 8" font-size="12" font-weight="700" text-anchor="end" fill="var(--ehr-chart-demand-shift)">D1右移</text>
+              </template>
+
+              <!-- 平移后的 S1 -->
+              <template v-if="curScene.sShift">
+                <line :x1="toX(30)" :y1="toY(10)" :x2="toX(100)" :y2="toY(80)" stroke="var(--ehr-chart-supply-shift)" stroke-width="2.6" />
+                <text x="244" :y="toY(80) + 12" font-size="12" font-weight="700" text-anchor="end" fill="var(--ehr-chart-supply-shift)">S1右移</text>
+              </template>
+
+              <!-- 基准均衡点 E0 -->
+              <circle :cx="toX(50)" :cy="toY(50)" r="3.8" fill="var(--ehr-border-strong)" />
               <text
-                :x="toX(36)"
-                :y="toY(curScene.controlPrice) + (curScene.controlType === 'ceiling' ? 16 : -8)"
-                font-size="11"
-                font-weight="700"
-                :fill="curScene.controlType === 'ceiling' ? '#dc2626' : '#2563eb'"
+                :x="curScene.dShift || curScene.sShift ? toX(50) - 8 : toX(50)"
+                :y="curScene.dShift ? toY(50) + 15 : toY(50) - 10"
+                :text-anchor="curScene.dShift || curScene.sShift ? 'end' : 'middle'"
+                font-size="12"
+                fill="currentColor"
               >
-                {{ curScene.controlType === 'ceiling' ? '最高限价 P=35 → 短缺缺口 30' : '保护价格 P=65 → 过剩缺口 30' }}
+                E0(50,50)
               </text>
-            </template>
-          </svg>
 
-          <div class="ehr-lab-info">
-            <div class="ehr-tag warn">{{ curScene.badge }}</div>
-            <p>{{ curScene.summary }}</p>
-            <p class="ehr-lab-tip"><strong>做题抓手：</strong>{{ curScene.examTip }}</p>
-            <SourceBadge text="2026版《经济基础知识》第2章第1—3节" kind="syllabus" />
+              <!-- 新均衡点 E1 -->
+              <template v-if="curScene.dShift || curScene.sShift">
+                <line
+                  x1="36"
+                  :y1="toY(eqPoint.p)"
+                  :x2="toX(eqPoint.q)"
+                  :y2="toY(eqPoint.p)"
+                  stroke="var(--ehr-border-strong)"
+                  stroke-dasharray="3 3"
+                />
+                <line
+                  :x1="toX(eqPoint.q)"
+                  :y1="toY(eqPoint.p)"
+                  :x2="toX(eqPoint.q)"
+                  y2="186"
+                  stroke="var(--ehr-border-strong)"
+                  stroke-dasharray="3 3"
+                />
+                <circle :cx="toX(eqPoint.q)" :cy="toY(eqPoint.p)" r="4.6" fill="var(--ehr-chart-demand-shift)" />
+                <text :x="toX(eqPoint.q) + 6" :y="curScene.dShift ? toY(eqPoint.p) - 4 : toY(eqPoint.p) + 4" font-size="12" font-weight="700" fill="var(--ehr-chart-demand-shift)">
+                  E1({{ eqPoint.q }},{{ eqPoint.p }})
+                </text>
+              </template>
+
+              <!-- 自身价格变动点动 -->
+              <template v-if="curScene.ownPrice">
+                <circle :cx="toX(100 - curScene.ownPrice)" :cy="toY(curScene.ownPrice)" r="5" fill="var(--ehr-chart-ceil)" />
+                <text x="244" :y="toY(35) - 6" font-size="12" font-weight="700" text-anchor="end" fill="var(--ehr-chart-ceil)">A(65,35)</text>
+              </template>
+
+              <!-- 最高限价 / 保护价格 -->
+              <template v-if="curScene.controlPrice">
+                <rect
+                  :x="toX(35)"
+                  :y="toY(curScene.controlPrice) - 8"
+                  :width="toX(65) - toX(35)"
+                  height="16"
+                  :fill="curScene.controlType === 'ceiling' ? 'var(--ehr-chart-ceil)' : 'var(--ehr-chart-floor)'"
+                  fill-opacity="0.16"
+                />
+                <line
+                  x1="36"
+                  :y1="toY(curScene.controlPrice)"
+                  x2="236"
+                  :y2="toY(curScene.controlPrice)"
+                  :stroke="curScene.controlType === 'ceiling' ? 'var(--ehr-chart-ceil)' : 'var(--ehr-chart-floor)'"
+                  stroke-width="2"
+                  stroke-dasharray="6 3"
+                />
+                <circle :cx="toX(35)" :cy="toY(curScene.controlPrice)" r="4" :fill="curScene.controlType === 'ceiling' ? 'var(--ehr-chart-ceil)' : 'var(--ehr-chart-floor)'" />
+                <circle :cx="toX(65)" :cy="toY(curScene.controlPrice)" r="4" :fill="curScene.controlType === 'ceiling' ? 'var(--ehr-chart-ceil)' : 'var(--ehr-chart-floor)'" />
+                <text
+                  x="136"
+                  :y="curScene.controlType === 'ceiling' ? 154 : 64"
+                  text-anchor="middle"
+                  font-size="12"
+                  font-weight="700"
+                  :fill="curScene.controlType === 'ceiling' ? 'var(--ehr-chart-ceil)' : 'var(--ehr-chart-floor)'"
+                >
+                  {{ curScene.controlType === 'ceiling' ? '最高限价 P=35（短缺30）' : '保护价格 P=65（过剩30）' }}
+                </text>
+              </template>
+            </svg>
+
+            <div class="ehr-lab-info">
+              <div class="ehr-tag warn">{{ curScene.badge }}</div>
+              <p>{{ curScene.summary }}</p>
+              <p class="ehr-lab-tip"><strong>做题抓手：</strong>{{ curScene.examTip }}</p>
+              <SourceBadge text="2026版《经济基础知识》第2章第1至3节" kind="syllabus" />
+            </div>
           </div>
         </div>
-      </div>
 
-      <!-- 面板 2 -->
-      <div v-else class="ehr-lab-panel">
-        <div class="ehr-lab-btns">
-          <button type="button" class="ehr-chip" :class="{ active: goodKey === 'elastic' }" @click="goodKey = 'elastic'">
-            富有弹性：智能洗地机（|Ed| &gt; 1）
-          </button>
-          <button type="button" class="ehr-chip" :class="{ active: goodKey === 'inelastic' }" @click="goodKey = 'inelastic'">
-            缺乏弹性：口粮大米（|Ed| &lt; 1）
-          </button>
-        </div>
+        <!-- 面板 2 -->
+        <div v-else class="ehr-lab-panel">
+          <div class="ehr-lab-btns" role="group" aria-label="选择商品需求价格弹性类型">
+            <button
+              type="button"
+              class="ehr-chip"
+              :class="{ active: goodKey === 'elastic' }"
+              :aria-pressed="goodKey === 'elastic'"
+              @click="goodKey = 'elastic'"
+            >
+              富有弹性：智能洗地机（|Ed| &gt; 1）
+            </button>
+            <button
+              type="button"
+              class="ehr-chip"
+              :class="{ active: goodKey === 'inelastic' }"
+              :aria-pressed="goodKey === 'inelastic'"
+              @click="goodKey = 'inelastic'"
+            >
+              缺乏弹性：口粮大米（|Ed| &lt; 1）
+            </button>
+          </div>
 
-        <div class="ehr-lab-slider-row">
-          <template v-if="goodKey === 'elastic'">
-            <label>
-              拖动调整现行售价 P1：<strong>{{ elasticPrice }} {{ goodCalc.unitP }}</strong>（原价 P0 = 60 {{ goodCalc.unitP }}）
-            </label>
-            <input v-model.number="elasticPrice" type="range" min="44" max="74" step="2" />
-          </template>
-          <template v-else>
-            <label>
-              拖动调整现行粮价 P1：<strong>{{ inelasticPrice }} {{ goodCalc.unitP }}</strong>（原价 P0 = 6 {{ goodCalc.unitP }}）
-            </label>
-            <input v-model.number="inelasticPrice" type="range" min="4" max="8" step="0.5" />
-          </template>
-        </div>
+          <div class="ehr-lab-slider-row">
+            <template v-if="goodKey === 'elastic'">
+              <label :for="elasticSliderId" class="ehr-num">
+                拖动调整现行售价 P1：<strong>{{ elasticPrice }} {{ goodCalc.unitP }}</strong>（原价 P0 = 60 {{ goodCalc.unitP }}）
+              </label>
+              <input :id="elasticSliderId" v-model.number="elasticPrice" type="range" min="44" max="74" step="2" />
+            </template>
+            <template v-else>
+              <label :for="inelasticSliderId" class="ehr-num">
+                拖动调整现行粮价 P1：<strong>{{ inelasticPrice }} {{ goodCalc.unitP }}</strong>（原价 P0 = 6 {{ goodCalc.unitP }}）
+              </label>
+              <input :id="inelasticSliderId" v-model.number="inelasticPrice" type="range" min="4" max="8" step="0.5" />
+            </template>
+          </div>
 
-        <div class="ehr-lab-stage">
-          <svg viewBox="0 0 340 240" class="ehr-svg" aria-label="需求价格弹性与总销售收入面积图">
-            <line x1="48" y1="15" x2="48" y2="210" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.5" />
-            <line x1="48" y1="210" x2="320" y2="210" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.5" />
-            <text x="14" y="26" font-size="11" fill="currentColor">价格 P</text>
-            <text x="278" y="230" font-size="11" fill="currentColor">销量 Q</text>
+          <div class="ehr-lab-stage">
+            <svg role="img" viewBox="0 0 248 212" class="ehr-svg" aria-label="需求价格弹性与总销售收入面积图">
+              <line x1="36" y1="14" x2="36" y2="186" stroke="var(--ehr-border-strong)" stroke-width="1.5" />
+              <line x1="36" y1="186" x2="238" y2="186" stroke="var(--ehr-border-strong)" stroke-width="1.5" />
+              <text x="42" y="18" font-size="12" fill="currentColor">价格 P</text>
+              <text x="242" y="204" font-size="12" text-anchor="end" fill="currentColor">销量 Q</text>
 
-            <!-- 原总收入矩形 P0 * Q0 -->
-            <rect
-              x="48"
-              :y="eY(goodCalc.p0, goodCalc.maxP)"
-              :width="eX(goodCalc.q0, goodCalc.maxQ) - 48"
-              :height="210 - eY(goodCalc.p0, goodCalc.maxP)"
-              fill="currentColor"
-              fill-opacity="0.08"
-              stroke="currentColor"
-              stroke-opacity="0.4"
-              stroke-dasharray="4 3"
-            />
+              <!-- 原总收入矩形 P0 * Q0 -->
+              <rect
+                x="36"
+                :y="eY(goodCalc.p0, goodCalc.maxP)"
+                :width="eX(goodCalc.q0, goodCalc.maxQ) - 36"
+                :height="186 - eY(goodCalc.p0, goodCalc.maxP)"
+                fill="currentColor"
+                fill-opacity="0.08"
+                stroke="var(--ehr-border-strong)"
+                stroke-dasharray="4 3"
+              />
 
-            <!-- 新总收入矩形 P1 * Q1 -->
-            <rect
-              x="48"
-              :y="eY(goodCalc.p1, goodCalc.maxP)"
-              :width="eX(goodCalc.q1, goodCalc.maxQ) - 48"
-              :height="210 - eY(goodCalc.p1, goodCalc.maxP)"
-              :fill="goodCalc.tr1 >= goodCalc.tr0 ? '#16a34a' : '#dc2626'"
-              fill-opacity="0.2"
-              :stroke="goodCalc.tr1 >= goodCalc.tr0 ? '#16a34a' : '#dc2626'"
-              stroke-width="1.8"
-            />
+              <!-- 新总收入矩形 P1 * Q1 -->
+              <rect
+                x="36"
+                :y="eY(goodCalc.p1, goodCalc.maxP)"
+                :width="eX(goodCalc.q1, goodCalc.maxQ) - 36"
+                :height="186 - eY(goodCalc.p1, goodCalc.maxP)"
+                :fill="goodCalc.tr1 >= goodCalc.tr0 ? 'var(--ehr-chart-gain)' : 'var(--ehr-chart-ceil)'"
+                fill-opacity="0.2"
+                :stroke="goodCalc.tr1 >= goodCalc.tr0 ? 'var(--ehr-chart-gain)' : 'var(--ehr-chart-ceil)'"
+                stroke-width="1.8"
+              />
 
-            <!-- 需求曲线 -->
-            <line
-              v-if="goodKey === 'elastic'"
-              :x1="eX(12, 100)"
-              :y1="eY(74, 80)"
-              :x2="eX(76, 100)"
-              :y2="eY(42, 80)"
-              stroke="#0f766e"
-              stroke-width="2.5"
-            />
-            <line
-              v-else
-              :x1="eX(71, 100)"
-              :y1="eY(9, 10)"
-              :x2="eX(89, 100)"
-              :y2="eY(3, 10)"
-              stroke="#0f766e"
-              stroke-width="2.5"
-            />
+              <!-- 需求曲线 -->
+              <line
+                v-if="goodKey === 'elastic'"
+                :x1="eX(12, 100)"
+                :y1="eY(74, 80)"
+                :x2="eX(76, 100)"
+                :y2="eY(42, 80)"
+                stroke="var(--ehr-chart-demand-shift)"
+                stroke-width="2.5"
+              />
+              <line
+                v-else
+                :x1="eX(71, 100)"
+                :y1="eY(9, 10)"
+                :x2="eX(89, 100)"
+                :y2="eY(3, 10)"
+                stroke="var(--ehr-chart-demand-shift)"
+                stroke-width="2.5"
+              />
 
-            <circle :cx="eX(goodCalc.q0, goodCalc.maxQ)" :cy="eY(goodCalc.p0, goodCalc.maxP)" r="4" fill="currentColor" fill-opacity="0.55" />
-            <circle
-              :cx="eX(goodCalc.q1, goodCalc.maxQ)"
-              :cy="eY(goodCalc.p1, goodCalc.maxP)"
-              r="5"
-              :fill="goodCalc.tr1 >= goodCalc.tr0 ? '#16a34a' : '#dc2626'"
-            />
-          </svg>
+              <circle :cx="eX(goodCalc.q0, goodCalc.maxQ)" :cy="eY(goodCalc.p0, goodCalc.maxP)" r="4" fill="var(--ehr-border-strong)" />
+              <circle
+                :cx="eX(goodCalc.q1, goodCalc.maxQ)"
+                :cy="eY(goodCalc.p1, goodCalc.maxP)"
+                r="5"
+                :fill="goodCalc.tr1 >= goodCalc.tr0 ? 'var(--ehr-chart-gain)' : 'var(--ehr-chart-ceil)'"
+              />
+            </svg>
 
-          <div class="ehr-lab-info">
-            <div class="ehr-tag">{{ goodCalc.name }} · 弧弹性 |Ed| ≈ {{ goodCalc.arcEd }}</div>
-            <p>
-              调价前：<code>P0 = {{ goodCalc.p0 }}</code>，<code>Q0 = {{ goodCalc.q0 }}</code> → 总收入
-              <strong>{{ goodCalc.tr0 }} {{ goodCalc.unitTR }}</strong><br />
-              调价后：<code>P1 = {{ goodCalc.p1 }}</code>，<code>Q1 = {{ goodCalc.q1 }}</code> → 总收入
-              <strong :class="goodCalc.tr1 > goodCalc.tr0 ? 'ehr-text-ok' : goodCalc.tr1 < goodCalc.tr0 ? 'ehr-text-bad' : ''">
-                {{ goodCalc.tr1 }} {{ goodCalc.unitTR }}
-                <template v-if="goodCalc.tr1 > goodCalc.tr0">（增收 +{{ (goodCalc.tr1 - goodCalc.tr0).toFixed(0) }}）</template>
-                <template v-else-if="goodCalc.tr1 < goodCalc.tr0">（减收 {{ (goodCalc.tr1 - goodCalc.tr0).toFixed(0) }}）</template>
-                <template v-else>（未调价）</template>
-              </strong>
-            </p>
-            <p class="ehr-lab-tip">{{ goodCalc.rule }}</p>
-            <SourceBadge text="2026版《经济基础知识》第2章第4节（弧弹性中点公式与总销售收入）" kind="syllabus" />
+            <div class="ehr-lab-info">
+              <div class="ehr-tag">
+                {{ goodCalc.name }} · {{ goodCalc.arcEd !== null ? `弧弹性 |Ed| ≈ ${goodCalc.arcEd}` : '未调价，无法计算弧弹性' }}
+              </div>
+              <p>
+                调价前：<code>P0 = {{ goodCalc.p0 }}</code>，<code>Q0 = {{ goodCalc.q0 }}</code> → 总收入
+                <strong>{{ goodCalc.tr0 }} {{ goodCalc.unitTR }}</strong><br />
+                调价后：<code>P1 = {{ goodCalc.p1 }}</code>，<code>Q1 = {{ goodCalc.q1 }}</code> → 总收入
+                <strong :class="goodCalc.tr1 > goodCalc.tr0 ? 'ehr-text-ok' : goodCalc.tr1 < goodCalc.tr0 ? 'ehr-text-bad' : ''">
+                  {{ goodCalc.tr1 }} {{ goodCalc.unitTR }}
+                  <template v-if="goodCalc.tr1 > goodCalc.tr0">（增收 +{{ (goodCalc.tr1 - goodCalc.tr0).toFixed(0) }}）</template>
+                  <template v-else-if="goodCalc.tr1 < goodCalc.tr0">（减收 {{ (goodCalc.tr1 - goodCalc.tr0).toFixed(0) }}）</template>
+                  <template v-else>（未调价，两期总收入相等）</template>
+                </strong>
+              </p>
+              <p class="ehr-lab-tip">{{ goodCalc.rule }}</p>
+              <SourceBadge text="2026版《经济基础知识》第2章第4节（弧弹性中点公式与总销售收入）" kind="syllabus" />
+            </div>
           </div>
         </div>
       </div>

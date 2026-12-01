@@ -1,12 +1,51 @@
+<script setup lang="ts">
+import { withBase } from 'vitepress'
+</script>
+
 # 速查总览
 
-考前需要反复翻看的浓缩资料：
+考前需要反复翻看的跨章节浓缩资料：
 
-| 页面 | 内容 |
-| --- | --- |
-| [公式速查](./formulas.md) | 经济学、财政金融、统计、会计，以及人力实务中的薪酬、甄选、劳动经济计算公式 |
-| [易混对比表](./comparison-tables.md) | 两科高频易混概念、理论、制度的对比 |
-| [法条数字速记](./legal-numbers.md) | 劳动合同、社会保险、劳动争议、公司法等法条中的数字、期限和比例 |
-| [教材版本变更记录](./edition-changes.md) | 每年新教材的变化，以及 2025 版与 2026 版的章号对照 |
+<div class="ehr-hub-grid" role="list" aria-label="速查专题入口">
+  <article class="ehr-hub-card" role="listitem">
+    <span class="ehr-tag small">计算汇总</span>
+    <p class="ehr-hub-title">
+      <a :href="withBase('/04-cheat-sheets/formulas')" class="ehr-hub-link">公式速查</a>
+    </p>
+    <p class="ehr-hub-desc">
+      经济学、财政金融、统计、会计，以及人力实务中的薪酬、甄选、劳动经济计算公式。
+    </p>
+  </article>
 
-> 每章讲义末尾的“速记卡”是本章的浓缩版；这里是跨章节汇总。
+  <article class="ehr-hub-card" role="listitem">
+    <span class="ehr-tag small">概念辨析</span>
+    <p class="ehr-hub-title">
+      <a :href="withBase('/04-cheat-sheets/comparison-tables')" class="ehr-hub-link">易混对比表</a>
+    </p>
+    <p class="ehr-hub-desc">
+      两科高频易混概念、激励与领导理论、税制与法律制度的横向对比。
+    </p>
+  </article>
+
+  <article class="ehr-hub-card" role="listitem">
+    <span class="ehr-tag small warn">高频硬指标</span>
+    <p class="ehr-hub-title">
+      <a :href="withBase('/04-cheat-sheets/legal-numbers')" class="ehr-hub-link">法条数字速记</a>
+    </p>
+    <p class="ehr-hub-desc">
+      劳动合同、社会保险、工伤认定、劳动争议、新《公司法》与财税中的期限、倍数和比例。
+    </p>
+  </article>
+
+  <article class="ehr-hub-card" role="listitem">
+    <span class="ehr-tag small">2026 新教材</span>
+    <p class="ehr-hub-title">
+      <a :href="withBase('/04-cheat-sheets/edition-changes')" class="ehr-hub-link">教材版本变更记录</a>
+    </p>
+    <p class="ehr-hub-desc">
+      2026 版官方教材新增、修订重点，以及与旧版教材的章号与考点对照。
+    </p>
+  </article>
+</div>
+
+> 每章讲义末尾的「速记卡」是本章可勾选复盘清单；这里是跨章节横向汇总。

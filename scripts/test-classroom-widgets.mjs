@@ -1,0 +1,311 @@
+// 回归测试：Quiz / QuickCheck / GuidedBlock / SyllabusBox / EconSupplyDemandLab 依据渲染、活动面板隔离、键盘无障碍与语义令牌
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { TestNode, Vue, loadVueModule, mountTestComponent, setupDomGlobals } from './vue-harness.mjs'
+
+const { h } = Vue
+
+const rootDir = fileURLToPath(new URL('../', import.meta.url))
+setupDomGlobals()
+
+const storeMod = loadVueModule(`${rootDir}/.vitepress/theme/store.ts`)
+const quizCore = loadVueModule(`${rootDir}/.vitepress/theme/quiz-core.ts`)
+const Quiz = loadVueModule(`${rootDir}/.vitepress/theme/components/Quiz.vue`).default
+const QuickCheck = loadVueModule(`${rootDir}/.vitepress/theme/components/QuickCheck.vue`).default
+const GuidedBlock = loadVueModule(`${rootDir}/.vitepress/theme/components/GuidedBlock.vue`).default
+const SyllabusBox = loadVueModule(`${rootDir}/.vitepress/theme/components/SyllabusBox.vue`).default
+const EconSupplyDemandLab = loadVueModule(`${rootDir}/.vitepress/theme/components/EconSupplyDemandLab.vue`).default
+
+function isVisibleNode(node) {
+  let cur = node
+  while (cur) {
+    if (cur.props?.hidden) return false
+    cur = cur.parent
+  }
+  return true
+}
+
+const sampleQuizFile = {
+  id: 'hr-01',
+  questions: [
+    {
+      id: 'hr-01-s1',
+      type: 'single',
+      stem: '口头变更劳动合同实际履行超过多久有效？',
+      options: ['15日', '1个月', '3个月', '6个月'],
+      answer: [1],
+      explain: '实际履行口头变更超过1个月且合法有效。',
+      origin: 'past-exam-adapted',
+      basis: '《最高人民法院关于审理劳动争议案件适用法律问题的解释（一）》第43条'
+    },
+    {
+      id: 'hr-01-c1',
+      type: 'case',
+      material: '某科技公司与员工解除劳动合同引发争议。'.repeat(4),
+      origin: 'past-exam-adapted',
+      basis: '《劳动合同法》第47条（案例父级依据）',
+      items: [
+        {
+          id: 'hr-01-c1-1',
+          stem: '高薪劳动者经济补偿年限上限为？',
+          options: ['6年', '10年', '12年', '15年'],
+          answer: [2],
+          explain: '高薪双封顶年限最高不超过12年。'
+        },
+        {
+          id: 'hr-01-c1-2',
+          stem: '违法解除赔偿金标准为经济补偿标准的几倍？',
+          options: ['1倍', '1.5倍', '2倍', '3倍'],
+          answer: [2],
+          explain: '违法解除按2倍支付赔偿金。',
+          basis: '《劳动合同法》第87条（小题覆盖依据）'
+        }
+      ]
+    }
+  ]
+}
+
+test('Quiz 在可见活动面板内分别精确渲染逐题闯关、整卷总览（含案例继承与覆盖）及错题重做的来源与依据', async () => {
+  setupDomGlobals()
+  storeMod.loadState()
+  storeMod.resetState()
+  storeMod.setQuizMode('instant')
+
+  const units = quizCore.flatten(sampleQuizFile)
+  const mounted = mountTestComponent(Quiz, { units, mode: 'chapter', id: 'hr-01' })
+  await mounted.nextTick()
+
+  // 逐题闯关活动面板（排除 hidden 的整卷面板）
+  const checkBtn = mounted.root.find((n) => n.tag === 'button' && isVisibleNode(n) && n.textContent().includes('检查答案'))
+  assert.ok(checkBtn, '逐题闯关可见面板应存在检查答案按钮')
+  checkBtn.click()
+  await mounted.nextTick()
+
+  const visibleStepExplains = mounted.root.findAll(
+    (n) => (n.props.class ?? '').includes('ehr-explain') && !(n.props.class ?? '').includes('ehr-explain-') && isVisibleNode(n)
+  )
+  assert.equal(visibleStepExplains.length, 1, '逐题闯关仅当前已判题目可见 1 处解析面板')
+  assert.match(visibleStepExplains[0].textContent(), /历年真题考法·2026新规核验/)
+  assert.match(visibleStepExplains[0].textContent(), /依据：《最高人民法院关于审理劳动争议案件适用法律问题的解释（一）》第43条/)
+
+  // 切换到整卷总览并交卷：仅统计可见的整卷面板内各题解析
+  const paperTab = mounted.root.find((n) => n.props.role === 'tab' && n.textContent().includes('整卷总览'))
+  paperTab.click()
+  await mounted.nextTick()
+
+  const submitBtn = mounted.root.find((n) => n.tag === 'button' && isVisibleNode(n) && n.textContent().includes('提交整卷并查看解析'))
+  submitBtn.click()
+  await mounted.nextTick()
+
+  const visiblePaperExplains = mounted.root.findAll(
+    (n) => (n.props.class ?? '').includes('ehr-explain') && !(n.props.class ?? '').includes('ehr-explain-') && isVisibleNode(n)
+  )
+  assert.equal(visiblePaperExplains.length, 3, '整卷交卷后可见面板内 3 道题均应各自展示解析')
+  assert.match(visiblePaperExplains[0].textContent(), /依据：《最高人民法院关于审理劳动争议案件适用法律问题的解释（一）》第43条/)
+  assert.match(visiblePaperExplains[1].textContent(), /依据：《劳动合同法》第47条（案例父级依据）/)
+  assert.match(visiblePaperExplains[2].textContent(), /依据：《劳动合同法》第87条（小题覆盖依据）/)
+  mounted.unmount()
+
+  // 错题重做模式同样在可见面板内展示依据
+  storeMod.setQuizMode('instant')
+  const mistakesMount = mountTestComponent(Quiz, { units: [units[0]], mode: 'mistakes' })
+  await mistakesMount.nextTick()
+  const mCheck = mistakesMount.root.find((n) => n.tag === 'button' && isVisibleNode(n) && n.textContent().includes('检查答案'))
+  mCheck.click()
+  await mistakesMount.nextTick()
+  const mistakeExplain = mistakesMount.root.find(
+    (n) => (n.props.class ?? '').includes('ehr-explain') && !(n.props.class ?? '').includes('ehr-explain-') && isVisibleNode(n)
+  )
+  assert.match(mistakeExplain.textContent(), /依据：《最高人民法院关于审理劳动争议案件适用法律问题的解释（一）》第43条/)
+  mistakesMount.unmount()
+})
+
+test('QuickCheck 使用原生按钮支持直接改选、稳定可访问名称、状态播报、依据展示与重选回焦且不写错题本', async () => {
+  const { doc } = setupDomGlobals()
+  storeMod.loadState()
+  storeMod.resetState()
+  storeMod.setReadingMode('guided')
+
+  const mounted = mountTestComponent(QuickCheck, {
+    title: '点动与线动快断',
+    stem: '自身价格下降引起哪种变动？',
+    options: ['整条需求曲线右移', '沿原有需求曲线点动', '供给曲线左移', '均衡价格不变'],
+    answer: 1,
+    explain: '自身价格变动只引起沿曲线的点动。',
+    basis: '2026版考试大纲第2章第1节'
+  })
+  await mounted.nextTick()
+
+  const optButtons = mounted.root.findAll((n) => n.tag === 'button' && (n.props.class ?? '').includes('ehr-quick-opt'))
+  assert.equal(optButtons.length, 4)
+
+  // 首次误选 A
+  optButtons[0].click()
+  await mounted.nextTick()
+  assert.equal(optButtons[0].props['aria-pressed'], 'true')
+  assert.equal(optButtons[1].props['aria-pressed'], 'false')
+  assert.equal(optButtons[0].props.disabled, undefined)
+  const badges = mounted.root.findAll((n) => (n.props.class ?? '').includes('ehr-quick-opt-verdict'))
+  assert.equal(badges.length, 2)
+  assert.ok(badges.every((b) => b.props['aria-hidden'] === 'true'))
+
+  const liveRegion = mounted.root.find((n) => n.props.role === 'status')
+  assert.match(liveRegion.textContent(), /已选 A，判断有误，正确选项是 B/)
+  assert.match(mounted.root.textContent(), /依据：2026版考试大纲第2章第1节/)
+  assert.equal(Object.keys(storeMod.state.mistakes).length, 0)
+
+  // 直接改选 B（无需先点重选）
+  optButtons[1].click()
+  await mounted.nextTick()
+  assert.equal(optButtons[1].props['aria-pressed'], 'true')
+  assert.equal(optButtons[0].props['aria-pressed'], 'false')
+  assert.match(liveRegion.textContent(), /已选 B，判断准确/)
+
+  // 激活「重选」清空后，焦点自动回到首个选项按钮且可继续再次作答
+  const resetBtn = mounted.root.find((n) => n.tag === 'button' && n.textContent().trim() === '重选')
+  assert.ok(resetBtn)
+  resetBtn.click()
+  await mounted.nextTick()
+  assert.equal(doc.activeElement, optButtons[0], '重选按钮卸载后焦点应回到首个选项按钮')
+  assert.equal(optButtons[1].props['aria-pressed'], 'false')
+  assert.equal(Object.keys(storeMod.state.mistakes).length, 0)
+  mounted.unmount()
+})
+
+test('GuidedBlock 与 SyllabusBox 在沉浸读书/备考冲刺双模式下均可双向折叠展开并同步 aria-expanded 与 inert', async () => {
+  setupDomGlobals()
+  storeMod.loadState()
+  storeMod.resetState()
+  storeMod.setReadingMode('guided')
+
+  const guided = mountTestComponent(
+    GuidedBlock,
+    { title: '第一幕：咖啡馆账本', tag: '主线案例' },
+    { default: () => h('p', '导学故事正文') }
+  )
+  const syllabus = mountTestComponent(SyllabusBox, { id: 'hr-01' })
+  await guided.nextTick()
+
+  // 沉浸读书模式：导学展开，考纲默认折叠
+  assert.equal(guided.root.find((n) => n.tag === 'button' && (n.props.class ?? '').includes('ehr-guided-head')), null)
+  const syllabusBtn = syllabus.root.find((n) => n.tag === 'button' && (n.props.class ?? '').includes('ehr-syllabus-toggle'))
+  assert.equal(syllabusBtn.props['aria-expanded'], 'false')
+
+  // 切换至备考冲刺模式：导学变为原生 button 并折叠；考纲自动展开，且手动点击收起按钮可正常折叠！
+  storeMod.setReadingMode('review')
+  await guided.nextTick()
+
+  const headBtn = guided.root.find((n) => n.tag === 'button' && (n.props.class ?? '').includes('ehr-guided-head'))
+  assert.ok(headBtn, '冲刺模式应渲染原生 button 摘要条')
+  assert.equal(headBtn.find((n) => n.tag === 'div'), null, 'button 内部不得嵌套块级 div')
+  assert.equal(headBtn.props['aria-expanded'], 'false')
+  assert.equal(syllabusBtn.props['aria-expanded'], 'true')
+
+  syllabusBtn.click()
+  await syllabus.nextTick()
+  assert.equal(syllabusBtn.props['aria-expanded'], 'false', '备考冲刺模式下点击收起考纲应更新 aria-expanded=false')
+  const syllabusBody = syllabus.root.find((n) => (n.props.class ?? '').includes('ehr-collapsible'))
+  assert.equal(syllabusBody.props.inert, true)
+
+  headBtn.click()
+  await guided.nextTick()
+  assert.equal(headBtn.props['aria-expanded'], 'true')
+
+  guided.unmount()
+  syllabus.unmount()
+})
+
+test('EconSupplyDemandLab 零硬编码色值、零 <12px 标签、双面板出处完整，且基准售价不显示无定义弧弹性数值', async () => {
+  const labSource = readFileSync(`${rootDir}/.vitepress/theme/components/EconSupplyDemandLab.vue`, 'utf8')
+  assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(labSource), false, 'EconSupplyDemandLab.vue 不得残留硬编码十六进制色值')
+  assert.equal(/font-size="1[01]/.test(labSource), false, 'EconSupplyDemandLab.vue SVG 标注字号不得小于 12px')
+
+  setupDomGlobals()
+  storeMod.loadState()
+  storeMod.resetState()
+  storeMod.setReadingMode('guided')
+
+  const mounted = mountTestComponent(EconSupplyDemandLab)
+  await mounted.nextTick()
+
+  const svg1 = mounted.root.find((n) => n.tag === 'svg')
+  assert.equal(svg1.props.role, 'img')
+  assert.match(mounted.root.textContent(), /2026版《经济基础知识》第2章第1至3节/)
+
+  const chips = mounted.root.findAll((n) => n.tag === 'button' && (n.props.class ?? '').includes('ehr-chip'))
+  assert.equal(chips[0].props['aria-pressed'], 'true')
+  assert.equal(chips[1].props['aria-pressed'], 'false')
+
+  // 切换到面板 2：验证滑块标签关联，并验证调回基准价（P1=60 与 P1=6）时提示未调价而非假弹性数值
+  const tabBtns = mounted.root.findAll((n) => n.tag === 'button' && (n.props.class ?? '').includes('ehr-seg-btn'))
+  tabBtns[1].click()
+  await mounted.nextTick()
+
+  const svg2 = mounted.root.find((n) => n.tag === 'svg')
+  assert.equal(svg2.props.role, 'img')
+  const label = mounted.root.find((n) => n.tag === 'label')
+  let range = mounted.root.find((n) => n.tag === 'input' && n.props.type === 'range')
+  assert.ok(label?.props.for && label.props.for === range?.props.id)
+  assert.match(mounted.root.textContent(), /弧弹性 \|Ed\| ≈ 2\.20/)
+
+  range.value = '60'
+  range.dispatchEvent({ type: 'input', target: range })
+  await mounted.nextTick()
+  assert.match(mounted.root.textContent(), /未调价，无法计算弧弹性/)
+  assert.match(mounted.root.textContent(), /未调价，两期总收入相等/)
+
+  // 切换缺乏弹性分支并调至基准价 6
+  const goodBtns = mounted.root.findAll((n) => n.tag === 'button' && (n.props.class ?? '').includes('ehr-chip'))
+  goodBtns[1].click()
+  await mounted.nextTick()
+  range = mounted.root.find((n) => n.tag === 'input' && n.props.type === 'range')
+  range.value = '6'
+  range.dispatchEvent({ type: 'input', target: range })
+  await mounted.nextTick()
+  assert.match(mounted.root.textContent(), /未调价，无法计算弧弹性/)
+  assert.match(mounted.root.textContent(), /2026版《经济基础知识》第2章第4节/)
+  mounted.unmount()
+})
+
+test('Quiz 逐题闯关跳题：案例题将焦点与滚动同步落于材料起点，普通题落于题干 legend', async () => {
+  const { doc } = setupDomGlobals()
+  storeMod.loadState()
+  storeMod.resetState()
+  storeMod.setQuizMode('instant')
+
+  const units = quizCore.flatten(sampleQuizFile)
+  const mounted = mountTestComponent(Quiz, { units, mode: 'chapter', id: 'hr-01' })
+  await mounted.nextTick()
+
+  const segPills = mounted.root.findAll((n) => n.tag === 'button' && (n.props.class ?? '').includes('ehr-seg-pill'))
+  assert.equal(segPills.length, 3)
+
+  // 跳到第 2 题（案例题）：焦点与滚动均落于 .ehr-material 起点
+  segPills[1].click()
+  await mounted.nextTick()
+  await mounted.nextTick()
+
+  const stepMaterial = mounted.root.find(
+    (n) => (n.props.class ?? '').includes('ehr-material') && isVisibleNode(n)
+  )
+  assert.ok(stepMaterial, '逐题闯关案例题应渲染可见案例材料容器')
+  assert.equal(stepMaterial.props.tabindex, '-1')
+  assert.equal(doc.activeElement, stepMaterial, '案例题跳题焦点应落于材料容器')
+  assert.equal(TestNode.lastScrollCall?.node, stepMaterial, '案例题跳题滚动目标应与焦点一致落于材料容器')
+
+  // 跳回第 1 题（普通单选题）：焦点与滚动均落于题干 legend
+  segPills[0].click()
+  await mounted.nextTick()
+  await mounted.nextTick()
+
+  const stepLegend = mounted.root.find(
+    (n) => n.tag === 'legend' && (n.props.class ?? '').includes('ehr-q-legend') && isVisibleNode(n)
+  )
+  assert.ok(stepLegend)
+  assert.equal(doc.activeElement, stepLegend, '普通题跳题焦点应落于题干 legend')
+  assert.equal(TestNode.lastScrollCall?.node, stepLegend, '普通题跳题滚动目标应与焦点一致落于题干 legend')
+
+  mounted.unmount()
+})

@@ -1,10 +1,27 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { exportState, importState, loadState, resetState } from '../store'
+import { computed, onMounted, ref, useId } from 'vue'
+import { cancelPendingDialogClose, closeModalDialog, openModalDialog, restoreOpenerFocus } from '../dialog'
+import { exportState, importState, loadState, resetState, state } from '../store'
 
+const confirmTitleId = useId()
 const msg = ref('')
 const isError = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
+const confirmDialogEl = ref<HTMLDialogElement | null>(null)
+const openerEl = ref<HTMLElement | null>(null)
+let confirmArmed = false
+
+const studiedCount = computed(
+  () => Object.values(state.progress).filter((rec) => rec.status !== 'todo').length
+)
+const reviewedCount = computed(() =>
+  Object.values(state.progress).reduce(
+    (sum, rec) => sum + (Array.isArray(rec.reviews) ? rec.reviews.filter(Boolean).length : 0),
+    0
+  )
+)
+const quizCount = computed(() => Object.keys(state.quiz).length)
+const mistakeCount = computed(() => Object.keys(state.mistakes).length)
 
 onMounted(loadState)
 
@@ -39,12 +56,38 @@ async function doImport(e: Event) {
   }
 }
 
-function doReset() {
-  if (confirm('确定清空全部学习进度、错题和自测记录吗？此操作不可恢复。')) {
-    resetState()
-    isError.value = false
-    msg.value = '已清空本地学习进度与错题记录。'
-  }
+function openResetConfirm(e: Event) {
+  const el = confirmDialogEl.value
+  if (!el) return
+  openerEl.value =
+    (e.currentTarget as HTMLElement | null) ??
+    (typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null)
+  confirmArmed = true
+  openModalDialog(el)
+}
+
+function onCancelReset() {
+  confirmArmed = false
+  closeModalDialog(confirmDialogEl.value, 'cancel')
+}
+
+function onConfirmReset() {
+  const el = confirmDialogEl.value
+  if (!confirmArmed || !el || !el.open || el.hasAttribute('data-closing')) return
+  confirmArmed = false
+  cancelPendingDialogClose(el)
+  resetState()
+  isError.value = false
+  msg.value = '已清空本地学习进度与错题记录。'
+  el.close('confirm')
+}
+
+function handleConfirmClose() {
+  const el = confirmDialogEl.value
+  if (!el || el.open) return
+  confirmArmed = false
+  el.returnValue = ''
+  restoreOpenerFocus(openerEl.value)
 }
 </script>
 
@@ -71,7 +114,7 @@ function doReset() {
         aria-hidden="true"
         @change="doImport"
       />
-      <button type="button" class="ehr-btn danger ehr-btn-compact" @click="doReset">
+      <button type="button" class="ehr-btn danger ehr-btn-compact" @click="openResetConfirm">
         清空本地数据
       </button>
     </div>
@@ -79,6 +122,55 @@ function doReset() {
     <p v-if="msg" class="ehr-io-msg" :class="{ error: isError }" role="status" aria-live="polite">
       {{ msg }}
     </p>
+
+    <dialog
+      ref="confirmDialogEl"
+      class="ehr-dialog compact"
+      closedby="closerequest"
+      :aria-labelledby="confirmTitleId"
+      @close="handleConfirmClose"
+    >
+      <div class="ehr-dialog-inner">
+        <div class="ehr-dialog-head">
+          <h1 :id="confirmTitleId">确认清空本地学习数据？</h1>
+          <button type="button" class="ehr-dialog-close" aria-label="关闭确认弹窗" @click="onCancelReset">
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>
+
+        <p class="ehr-dialog-desc">
+          此操作不可恢复，将清除当前浏览器保存的全部本地学习状态：
+        </p>
+
+        <ul class="ehr-confirm-list">
+          <li>章节学习进度（已标记 <span class="ehr-num">{{ studiedCount }}</span> 章）</li>
+          <li>复习打卡记录（已完成 <span class="ehr-num">{{ reviewedCount }}</span> 次打卡）</li>
+          <li>自测成绩记录（已保存 <span class="ehr-num">{{ quizCount }}</span> 章）</li>
+          <li>错题本记录（当前共 <span class="ehr-num">{{ mistakeCount }}</span> 题）</li>
+          <li>自定义考试日期设置</li>
+          <li>阅读模式与做题模式偏好</li>
+        </ul>
+
+        <div class="ehr-confirm-actions">
+          <button type="button" class="ehr-text-action" @click="doExport">
+            先导出 JSON 备份
+          </button>
+          <div class="ehr-confirm-actions-end">
+            <button
+              type="button"
+              autofocus
+              class="ehr-btn-outline ehr-btn-compact"
+              @click="onCancelReset"
+            >
+              取消
+            </button>
+            <button type="button" class="ehr-btn danger ehr-btn-compact" @click="onConfirmReset">
+              确认清空
+            </button>
+          </div>
+        </div>
+      </div>
+    </dialog>
   </section>
 </template>
 
@@ -110,5 +202,62 @@ function doReset() {
 
 .ehr-io-msg.error {
   color: var(--ehr-bad);
+}
+
+.ehr-dialog-close {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 36px;
+  min-block-size: 36px;
+  border-radius: var(--ehr-r-sm);
+  border: 1px solid var(--ehr-border-strong);
+  background-color: var(--ehr-surface);
+  color: var(--ehr-ink-2);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.ehr-dialog-close:hover {
+  border-color: var(--ehr-brand);
+  color: var(--ehr-brand);
+  background-color: var(--ehr-brand-soft);
+}
+
+.ehr-dialog-desc {
+  margin: 0 0 var(--ehr-s-3);
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--ehr-ink-2);
+}
+
+.ehr-confirm-list {
+  margin: 0 0 var(--ehr-s-5);
+  padding-left: var(--ehr-s-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ehr-s-1);
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--ehr-ink);
+}
+
+.ehr-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ehr-s-3);
+  padding-top: var(--ehr-s-3);
+  border-top: 1px solid var(--ehr-border);
+}
+
+.ehr-confirm-actions-end {
+  display: flex;
+  align-items: center;
+  gap: var(--ehr-s-2);
+  margin-left: auto;
 }
 </style>

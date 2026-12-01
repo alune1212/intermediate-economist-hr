@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { withBase } from 'vitepress'
 import Quiz from './Quiz.vue'
 import { loadQuiz, quizIds, type Unit } from '../quiz'
@@ -14,15 +14,52 @@ const sessionSeed = ref(0)
 const sessionNote = ref<HTMLElement | null>(null)
 const retryButton = ref<HTMLButtonElement | null>(null)
 const overview = ref<HTMLElement | null>(null)
+const tableWrapEl = ref<HTMLElement | null>(null)
+const tableOverflows = ref(false)
+let tableResizeObserver: ResizeObserver | null = null
 const { mistakes, loading, failed, retryFailed } = useMistakeQuizzes(
   () => ready.value ? state.mistakes : undefined,
   quizIds,
   loadQuiz
 )
 
+function syncTableOverflow() {
+  const el = tableWrapEl.value
+  if (!el) {
+    tableOverflows.value = false
+    return
+  }
+  tableOverflows.value = el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1
+}
+
+function observeMistakeTable() {
+  tableResizeObserver?.disconnect()
+  tableResizeObserver = null
+  const el = tableWrapEl.value
+  if (!el) {
+    tableOverflows.value = false
+    return
+  }
+  syncTableOverflow()
+  if (typeof ResizeObserver !== 'undefined') {
+    tableResizeObserver = new ResizeObserver(syncTableOverflow)
+    tableResizeObserver.observe(el)
+    if (el.firstElementChild) {
+      tableResizeObserver.observe(el.firstElementChild)
+    }
+  }
+}
+
 onMounted(() => {
   loadState()
   ready.value = true
+  window.addEventListener('resize', syncTableOverflow)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', syncTableOverflow)
+  tableResizeObserver?.disconnect()
+  tableResizeObserver = null
 })
 
 const groups = computed(() => {
@@ -45,6 +82,14 @@ watch(groups, (availableGroups) => {
     filter.value = 'all'
   }
 })
+
+watch(
+  [tableWrapEl, groups],
+  () => {
+    observeMistakeTable()
+  },
+  { flush: 'post' }
+)
 
 const nextUnits = computed(() => {
   if (loading.value || failed.value) return []
@@ -95,9 +140,12 @@ function start() {
 
       <div
         v-if="groups.length"
+        ref="tableWrapEl"
         class="ehr-table-wrap"
         role="region"
         aria-label="各章节错题分布表"
+        data-ehr-self-managed="true"
+        :tabindex="tableOverflows ? 0 : undefined"
       >
         <table>
           <thead>

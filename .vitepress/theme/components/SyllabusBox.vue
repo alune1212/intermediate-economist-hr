@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, useId, watch } from 'vue'
 import { withBase } from 'vitepress'
 import { chapters, partOf, subjects } from '../../data/chapters'
 import { loadState, state } from '../store'
 
 const props = defineProps<{ id: string }>()
+const bodyId = useId()
 const mounted = ref(false)
 const manualOpen = ref(false)
 
@@ -21,8 +22,7 @@ watch(
   }
 )
 
-const isReview = computed(() => mounted.value && state.readingMode === 'review')
-const expanded = computed(() => isReview.value || manualOpen.value)
+const expanded = computed(() => (mounted.value ? manualOpen.value : false))
 
 const c = computed(() => chapters.find((x) => x.id === props.id))
 const part = computed(() => (c.value ? partOf(c.value) : null))
@@ -47,6 +47,7 @@ function toggleBox() {
       <a :href="partHref" class="ehr-tag ehr-syllabus-part">{{ part.name }}</a>
       <span
         class="ehr-stars"
+        role="img"
         :title="`考频重要度 ${c.stars}/5`"
         :aria-label="`考频重要度 ${c.stars} 星，满分 5 星`"
       >
@@ -59,32 +60,42 @@ function toggleBox() {
         type="button"
         class="ehr-syllabus-toggle"
         :aria-expanded="expanded"
+        :aria-controls="bodyId"
         @click="toggleBox"
       >
-        {{ expanded ? '收起考纲与考情 ▲' : '查看考纲与 2026 变动 ▼' }}
+        <span>{{ expanded ? '收起考纲与考情' : '查看考纲与 2026 变动' }}</span>
+        <span class="ehr-chevron" :class="{ open: expanded }" aria-hidden="true" />
       </button>
     </div>
 
-    <dl v-show="expanded" class="ehr-syllabus-dl">
-      <div class="ehr-syllabus-item">
-        <dt>大纲要求</dt>
-        <dd>{{ c.syllabus }}</dd>
-      </div>
-      <div v-if="c.changes2026" class="ehr-syllabus-item">
-        <dt>2026 版说明</dt>
-        <dd>{{ c.changes2026 }}</dd>
-      </div>
-      <div class="ehr-syllabus-item">
-        <dt>本章各节</dt>
-        <dd>
-          <ol class="ehr-section-pills">
-            <li v-for="(sec, idx) in c.sections" :key="sec" class="ehr-num">
-              {{ idx + 1 }}. {{ sec }}
-            </li>
-          </ol>
-        </dd>
-      </div>
-    </dl>
+    <div
+      :id="bodyId"
+      class="ehr-collapsible"
+      :class="{ 'is-collapsed': !expanded }"
+      :inert="!expanded || undefined"
+      :aria-hidden="!expanded ? 'true' : undefined"
+    >
+      <dl class="ehr-syllabus-dl">
+        <div class="ehr-syllabus-item">
+          <dt>大纲要求</dt>
+          <dd>{{ c.syllabus }}</dd>
+        </div>
+        <div v-if="c.changes2026" class="ehr-syllabus-item">
+          <dt>2026 版说明</dt>
+          <dd>{{ c.changes2026 }}</dd>
+        </div>
+        <div class="ehr-syllabus-item">
+          <dt>本章各节</dt>
+          <dd>
+            <ol class="ehr-section-pills">
+              <li v-for="(sec, idx) in c.sections" :key="sec" class="ehr-num">
+                {{ idx + 1 }}. {{ sec }}
+              </li>
+            </ol>
+          </dd>
+        </div>
+      </dl>
+    </div>
   </aside>
 </template>
 
@@ -116,13 +127,18 @@ function toggleBox() {
 }
 
 .ehr-syllabus-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ehr-s-1);
+  min-block-size: 32px;
   margin-left: auto;
-  padding: 2px var(--ehr-s-2);
+  padding: var(--ehr-s-1) var(--ehr-s-2);
   border: none;
   background: transparent;
   color: var(--ehr-brand);
   font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   border-radius: var(--ehr-r-sm);
 }
@@ -168,7 +184,7 @@ function toggleBox() {
 }
 
 .ehr-section-pills li {
-  padding: 2px var(--ehr-s-2);
+  padding: var(--ehr-s-1) var(--ehr-s-2);
   border-radius: var(--ehr-r-sm);
   background-color: var(--ehr-surface);
   border: 1px solid var(--ehr-border);

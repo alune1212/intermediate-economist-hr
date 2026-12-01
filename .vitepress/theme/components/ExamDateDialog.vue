@@ -6,13 +6,16 @@ import {
   attachLightDismissFallback,
   closeModalDialog,
   examDateDialogBus,
+  openModalDialog,
   restoreOpenerFocus
 } from '../dialog'
 
+const defaultExamDate = DEFAULT_EXAM_DATE
 const dialogEl = ref<HTMLDialogElement | null>(null)
 const draftDate = ref(DEFAULT_EXAM_DATE)
 const errorText = ref('')
 let detachFallback: (() => void) | null = null
+let dialogArmed = false
 
 function isValidIsoDate(val: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) return false
@@ -26,43 +29,44 @@ function openDialog() {
   if (!el) return
   draftDate.value = state.examDate || DEFAULT_EXAM_DATE
   errorText.value = ''
-  if (!el.open) {
-    el.showModal()
-  }
+  dialogArmed = true
+  openModalDialog(el)
 }
 
 function onCancel() {
+  dialogArmed = false
   closeModalDialog(dialogEl.value, 'cancel')
 }
 
 function onSave() {
+  const el = dialogEl.value
+  if (!dialogArmed || !el || !el.open || el.hasAttribute('data-closing')) return
   if (!isValidIsoDate(draftDate.value)) {
     errorText.value = '请选择有效的目标考试日期。'
     return
   }
+  dialogArmed = false
   errorText.value = ''
-  closeModalDialog(dialogEl.value, 'save')
+  state.examDate = draftDate.value === DEFAULT_EXAM_DATE ? undefined : draftDate.value
+  closeModalDialog(el, 'save')
 }
 
 function onResetDefault() {
+  const el = dialogEl.value
+  if (!dialogArmed || !el || !el.open || el.hasAttribute('data-closing')) return
+  dialogArmed = false
   draftDate.value = DEFAULT_EXAM_DATE
   errorText.value = ''
-  closeModalDialog(dialogEl.value, 'reset')
+  state.examDate = undefined
+  closeModalDialog(el, 'reset')
 }
 
 function handleNativeClose() {
   const el = dialogEl.value
-  if (!el) return
-  const result = el.returnValue
-  // 按现代 <dialog> 最佳实践：读取 returnValue 后立即清空，避免下次关闭复用旧值
+  if (!el || el.open) return
+  dialogArmed = false
+  // 按现代 <dialog> 最佳实践：读取或关闭后立即清空 returnValue，且若弹窗已被同步重开则忽略旧关闭事件
   el.returnValue = ''
-
-  if (result === 'save' && isValidIsoDate(draftDate.value)) {
-    state.examDate = draftDate.value === DEFAULT_EXAM_DATE ? undefined : draftDate.value
-  } else if (result === 'reset') {
-    state.examDate = undefined
-  }
-  // 任何非保存关闭后都同步草稿为持久化值
   draftDate.value = state.examDate || DEFAULT_EXAM_DATE
   errorText.value = ''
   restoreOpenerFocus(examDateDialogBus.opener)
@@ -105,7 +109,7 @@ onBeforeUnmount(() => {
 
       <p class="ehr-dialog-desc">
         保存后会同步更新顶栏、首页倒计时和目标日期文案，并保存在当前浏览器本地。默认暂估日期为
-        <span class="ehr-num">{{ DEFAULT_EXAM_DATE }}</span>。
+        <span class="ehr-num">{{ defaultExamDate }}</span>。
       </p>
 
       <form class="ehr-date-form" @submit.prevent="onSave">
@@ -145,8 +149,8 @@ onBeforeUnmount(() => {
 .ehr-dialog-close {
   display: inline-grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  min-inline-size: 36px;
+  min-block-size: 36px;
   border-radius: var(--ehr-r-sm);
   border: 1px solid var(--ehr-border-strong);
   background-color: var(--ehr-surface);
