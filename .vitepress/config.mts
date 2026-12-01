@@ -159,7 +159,12 @@ export default defineConfig({
       })
     }
   },
-  vite: { plugins: [localSearchAssets()] },
+  vite: {
+    plugins: [localSearchAssets()],
+    build: {
+      assetsInlineLimit: (file) => /\/data\/quizzes\/[^/]+\.json$/.test(file) ? false : undefined
+    }
+  },
   themeConfig: {
     siteTitle: '中级经济师 人力资源',
     nav: [

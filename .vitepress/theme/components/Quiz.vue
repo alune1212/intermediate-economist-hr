@@ -646,16 +646,19 @@ function onModeTablistFocusout(e: FocusEvent) {
           <span class="ehr-tag bad">错误 {{ statusCounts.wrong }} 题</span>
         </div>
 
-        <div class="ehr-summary-actions">
+        <div v-if="mode === 'chapter'" class="ehr-summary-actions">
           <button type="button" class="ehr-btn-primary ehr-btn-compact" @click="onRestart">
             重新作答本轮
           </button>
-          <a v-if="mode === 'chapter'" href="#正文精讲" class="ehr-btn-outline ehr-btn-compact">
+          <a href="#正文精讲" class="ehr-btn-outline ehr-btn-compact">
             返回本章正文
           </a>
-          <a v-if="mode === 'chapter'" :href="catalogHref" class="ehr-btn-outline ehr-btn-compact">
+          <a :href="catalogHref" class="ehr-btn-outline ehr-btn-compact">
             返回{{ subjectShort }}目录
           </a>
+        </div>
+        <div v-else-if="$slots['summary-actions']" class="ehr-summary-actions">
+          <slot name="summary-actions" />
         </div>
       </section>
     </template>

@@ -1,4 +1,4 @@
-// 构建产物烟雾验证：核心页面完整性、56 章静态 HTML、本地搜索双资产与内部目录防泄露
+// 构建产物烟雾验证：核心页面、分章讲义和题库、搜索双资产及内部目录排除
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -63,7 +63,14 @@ if (jsonFiles.length !== 1 || binFiles.length !== 1) {
   }
 }
 
-// 4. 确认 srcExclude 内部规划/模板目录未泄露进产物
+// 4. 题库按章独立输出，避免小题库被内联到公共脚本。
+for (const chapter of chapters) {
+  const quizAssets = assets.filter((file) => file.startsWith(`${chapter.id}.`) && file.endsWith('.json'))
+  if (quizAssets.length !== 1) errors.push(`章节 ${chapter.id} 的独立题库产物应为 1 份，实际 ${quizAssets.length} 份`)
+  else ensureNonEmpty(join('assets', quizAssets[0]))
+}
+
+// 5. 确认 srcExclude 内部规划/模板目录未泄露进产物
 for (const forbidden of ['openspec', 'templates', 'design-demos', 'refs']) {
   if (existsSync(join(dist, forbidden))) {
     errors.push(`不应发布到站点的内部目录泄露至 dist：${forbidden}/`)
@@ -75,4 +82,4 @@ if (errors.length) {
   console.error(`\n构建产物验证失败：${errors.length} 个错误`)
   process.exit(1)
 }
-console.log(`✔ 构建产物验证通过（核心页 ${corePages.length} 个 + 章节页 ${chapters.length} 个 + 搜索索引双资产完整）`)
+console.log(`✔ 构建产物验证通过（核心页 ${corePages.length} 个、${chapters.length} 章讲义与独立题库、搜索索引双资产）`)

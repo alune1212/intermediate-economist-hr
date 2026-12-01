@@ -15,12 +15,19 @@ export {
 } from './quiz-core'
 import type { QuizFile } from './quiz-core'
 
-const loaders = import.meta.glob<QuizFile>('../../data/quizzes/*.json', { import: 'default' })
+const urls = import.meta.glob<string>('../../data/quizzes/*.json', {
+  query: '?url',
+  import: 'default',
+  eager: true
+})
 
-export const quizIds = Object.keys(loaders).map((k) => k.replace(/^.*\/(.+)\.json$/, '$1'))
+export const quizIds = Object.keys(urls).map((key) => key.replace(/^.*\/(.+)\.json$/, '$1'))
 
-export async function loadQuiz(id: string): Promise<QuizFile | null> {
-  const key = Object.keys(loaders).find((k) => k.endsWith(`/${id}.json`))
-  if (!key) return null
-  return await loaders[key]()
+export async function loadQuiz(id: string, cache: RequestCache = 'default'): Promise<QuizFile | null> {
+  const url = urls[`../../data/quizzes/${id}.json`]
+  if (!url) return null
+  // 用 Fetch 读取数据，使浏览器无需刷新页面即可重试失败的请求。
+  const response = await fetch(url, { cache })
+  if (!response.ok) throw new Error(`题库加载失败（${response.status}）`)
+  return await response.json()
 }

@@ -1,5 +1,5 @@
 // 浏览器本地存储的学习状态（进度、复习打卡、错题、自测成绩、考试日期、阅读与做题模式）
-import { reactive, ref, watch } from 'vue'
+import { effectScope, reactive, ref, watch } from 'vue'
 
 export type Status = 'todo' | 'learning' | 'done' | 'solid'
 export type ReadingMode = 'guided' | 'review'
@@ -91,7 +91,10 @@ export function loadState() {
   if (loaded || typeof window === 'undefined') return
   loaded = true
   apply(localStorage.getItem(KEY))
-  watch(state, () => localStorage.setItem(KEY, JSON.stringify(state)), { deep: true })
+  // 首次读取可能来自章节组件，持久化监听需要在站内换页后继续运行。
+  effectScope(true).run(() => {
+    watch(state, () => localStorage.setItem(KEY, JSON.stringify(state)), { deep: true })
+  })
   window.addEventListener('storage', (e) => {
     if (e.key === KEY) apply(e.newValue)
   })

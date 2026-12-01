@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { effectScope, nextTick } from 'vue'
 import { collectDueReviews } from '../.vitepress/theme/study.ts'
+import { loadState, setStatus } from '../.vitepress/theme/store.ts'
 
 test('跨日追加新到期节点，保留本次打卡可供撤销，重新进入时只显示待办', () => {
   const reviews = {
@@ -26,4 +28,27 @@ test('跨日追加新到期节点，保留本次打卡可供撤销，重新进�
   assert.deepEqual(collectDueReviews('2026-11-30', getProgress, checkedHere).map(({ key }) => key), [
     'hr-07::0', 'hr-08::0'
   ])
+})
+
+test('离开首次读取进度的组件后仍能保存学习状态', async (t) => {
+  const saved = new Map()
+  const localStorageDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: new EventTarget() })
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: { getItem: saved.get.bind(saved), setItem: saved.set.bind(saved) }
+  })
+  t.after(() => {
+    delete globalThis.window
+    if (localStorageDescriptor) Object.defineProperty(globalThis, 'localStorage', localStorageDescriptor)
+    else delete globalThis.localStorage
+  })
+
+  const chapterScope = effectScope()
+  chapterScope.run(loadState)
+  chapterScope.stop()
+
+  setStatus('hr-01', 'learning')
+  await nextTick()
+  assert.equal(JSON.parse(saved.get('ehr:v1')).progress['hr-01'].status, 'learning')
 })
