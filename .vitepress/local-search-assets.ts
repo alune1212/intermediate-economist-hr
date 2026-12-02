@@ -27,13 +27,22 @@ export function localSearchAssets(): Plugin {
       const gzip = this.emitFile({ type: 'asset', name: 'search-index.bin', source: gzipSync(index, { level: 9 }) })
 
       return `export default async function load() {
-        const compressed = typeof DecompressionStream === 'function'
-        const response = await fetch(compressed ? import.meta.ROLLUP_FILE_URL_${gzip} : import.meta.ROLLUP_FILE_URL_${json})
-        if (!response.ok) throw new Error('Could not load the search index: ' + response.status)
-        const data = compressed
-          ? new Response(response.body.pipeThrough(new DecompressionStream('gzip')))
-          : response
-        return { default: await data.text() }
+        async function readIndex(url, compressed) {
+          const response = await fetch(url)
+          if (!response.ok) throw new Error('Could not load the search index: ' + response.status)
+          const data = compressed
+            ? new Response(response.body.pipeThrough(new DecompressionStream('gzip')))
+            : response
+          return { default: await data.text() }
+        }
+        if (typeof DecompressionStream === 'function') {
+          try {
+            return await readIndex(import.meta.ROLLUP_FILE_URL_${gzip}, true)
+          } catch {
+            // 压缩资源失败时使用内容等价的普通索引。
+          }
+        }
+        return readIndex(import.meta.ROLLUP_FILE_URL_${json}, false)
       }`
     }
   }
