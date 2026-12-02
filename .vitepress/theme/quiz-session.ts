@@ -20,10 +20,7 @@ export interface QuizRoundState {
   chapterId?: string
   picked: Record<string, number[]>
   graded: Record<string, GradedResult>
-  recordedKeys: Set<string>
-  roundSaved: boolean
   roundCompleted: boolean
-  quizSaveCount: number
 }
 
 export function createQuizRound(
@@ -37,10 +34,7 @@ export function createQuizRound(
     chapterId,
     picked: {},
     graded: {},
-    recordedKeys: new Set<string>(),
-    roundSaved: false,
-    roundCompleted: false,
-    quizSaveCount: 0
+    roundCompleted: false
   }
 }
 
@@ -75,16 +69,13 @@ function classifyGrade(score: number, full: number): GradeStatus {
   return 'wrong'
 }
 
-function recordMistakeOnce(
+function recordMistake(
   round: QuizRoundState,
   unit: Unit,
   isFull: boolean,
   store: QuizPersistenceTarget,
   dateStr: string
 ): boolean {
-  if (round.recordedKeys.has(unit.key)) return false
-  round.recordedKeys.add(unit.key)
-
   const key = mistakeKey(unit)
   const existing = store.mistakes[key]
   if (!isFull) {
@@ -114,12 +105,9 @@ function maybeFinalizeRound(
   store: QuizPersistenceTarget,
   dateStr: string
 ) {
-  const allGraded =
-    round.units.length > 0 && round.units.every((u) => Boolean(round.graded[u.key]))
-  if (!allGraded) return
+  if (round.roundCompleted || !round.units.length || !round.units.every((u) => round.graded[u.key])) return
 
-  round.roundCompleted = true
-  if (round.mode === 'chapter' && round.chapterId && !round.roundSaved) {
+  if (round.mode === 'chapter' && round.chapterId) {
     const earned = getRoundEarnedScore(round)
     const total = getRoundTotalScore(round)
     store.quiz[round.chapterId] = keepBestQuizScore({
@@ -129,9 +117,8 @@ function maybeFinalizeRound(
       last: earned,
       at: dateStr
     }, store.quiz[round.chapterId])
-    round.roundSaved = true
-    round.quizSaveCount++
   }
+  round.roundCompleted = true
 }
 
 function gradeUnansweredUnit(
@@ -143,7 +130,7 @@ function gradeUnansweredUnit(
   const picked = round.picked[unit.key] ?? []
   const score = scoreUnit(unit, picked)
   const full = fullScore(unit)
-  const removed = recordMistakeOnce(round, unit, score === full, store, dateStr)
+  const removed = recordMistake(round, unit, score === full, store, dateStr)
 
   const result: GradedResult = {
     score,

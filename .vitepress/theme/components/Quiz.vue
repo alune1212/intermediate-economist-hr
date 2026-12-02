@@ -56,16 +56,7 @@ const modeTabs = [stepTab, paperTab]
 const round = reactive<QuizRoundState>(createQuizRound([], props.mode, props.id))
 
 function resetRoundWith(units: Unit[]) {
-  const fresh = createQuizRound(units, props.mode, props.id)
-  round.units = fresh.units
-  round.mode = fresh.mode
-  round.chapterId = fresh.chapterId
-  round.picked = fresh.picked
-  round.graded = fresh.graded
-  round.recordedKeys = fresh.recordedKeys
-  round.roundSaved = fresh.roundSaved
-  round.roundCompleted = fresh.roundCompleted
-  round.quizSaveCount = fresh.quizSaveCount
+  Object.assign(round, createQuizRound(units, props.mode, props.id))
   currentIndex.value = 0
   liveMessage.value = ''
 }

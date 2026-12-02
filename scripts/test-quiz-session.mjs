@@ -94,8 +94,10 @@ test('三类题型计分、少选0.5分、空答0分与重复检查幂等', () =
   assert.equal(store.mistakes[multiKey].streak, 0)
 
   // 重复检查同一题 -> 不得重复累加 wrong
+  const recordedMistake = store.mistakes[multiKey]
   const r2Again = gradeSingleUnit(round, 'hr-01-m1', store, '2026-11-30')
-  assert.equal(r2Again.score, 1)
+  assert.equal(r2Again, r2)
+  assert.equal(store.mistakes[multiKey], recordedMistake)
   assert.equal(store.mistakes[multiKey].wrong, 1)
 
   // 案例题空答 -> 0分（wrong），计入错题并触发整轮仅保存一次成绩
@@ -105,13 +107,13 @@ test('三类题型计分、少选0.5分、空答0分与重复检查幂等', () =
   assert.equal(store.mistakes[caseKey].wrong, 1)
 
   assert.equal(round.roundCompleted, true)
-  assert.equal(round.quizSaveCount, 1)
-  assert.deepEqual(store.quiz['hr-01'], { best: 2, bestTotal: 5, total: 5, last: 2, at: '2026-11-30' })
+  const saved = store.quiz['hr-01']
+  assert.deepEqual(saved, { best: 2, bestTotal: 5, total: 5, last: 2, at: '2026-11-30' })
 
   // 再次提交整卷也绝不会二次保存或重复记错
-  const sub = submitPaperRound(round, store, '2026-11-30')
+  const sub = submitPaperRound(round, store, '2026-12-01')
   assert.equal(sub.newlyGradedCount, 0)
-  assert.equal(round.quizSaveCount, 1)
+  assert.equal(store.quiz['hr-01'], saved)
   assert.equal(store.mistakes[multiKey].wrong, 1)
   assert.equal(store.mistakes[caseKey].wrong, 1)
 })
@@ -147,8 +149,10 @@ test('逐题检查部分题后切整卷交卷：仅判剩余题且成绩仅保�
   assert.equal(store.mistakes[multiKey], undefined)
   assert.equal(store.mistakes[caseKey].wrong, 1)
   // 章节成绩仅写一次，best 保持较高值 4，last 更新为 2.5
-  assert.equal(round.quizSaveCount, 1)
-  assert.deepEqual(store.quiz['hr-01'], { best: 4, bestTotal: 5, total: 5, last: 2.5, at: '2026-11-30' })
+  const saved = store.quiz['hr-01']
+  assert.deepEqual(saved, { best: 4, bestTotal: 5, total: 5, last: 2.5, at: '2026-11-30' })
+  submitPaperRound(round, store, '2026-12-01')
+  assert.equal(store.quiz['hr-01'], saved)
 })
 
 test('离开未完成的章节自测：保留已检查错题，原章节成绩不变，重进开新一轮', () => {
@@ -193,16 +197,41 @@ test('整卷提交按线性次数访问题单，只结算一次', () => {
   const units = Array.from({ length: 200 }, (_, i) => ({ ...SAMPLE_UNITS[0], key: `q-${i}` }))
   const round = createQuizRound(units, 'chapter', 'hr-01')
   let reads = 0
+  let writes = 0
   round.units = new Proxy(round.units, {
     get(target, key, receiver) {
       if (typeof key === 'string' && /^\d+$/.test(key)) reads++
       return Reflect.get(target, key, receiver)
     }
   })
-  const result = submitPaperRound(round, { mistakes: {}, quiz: {} }, '2026-12-01')
+  const quiz = new Proxy({}, {
+    set(target, key, record) {
+      writes++
+      return Reflect.set(target, key, record)
+    }
+  })
+  const store = { mistakes: {}, quiz }
+  const result = submitPaperRound(round, store, '2026-12-01')
   assert.equal(result.newlyGradedCount, units.length)
-  assert.equal(round.quizSaveCount, 1)
+  assert.equal(writes, 1)
   assert.ok(reads <= 8 * units.length, `题单读取 ${reads} 次`)
+  submitPaperRound(round, store, '2026-12-02')
+  assert.equal(writes, 1)
+})
+
+test('结算写入失败后允许重试，保留已判结果且不重复记录错题', () => {
+  const round = createQuizRound([SAMPLE_UNITS[0]], 'chapter', 'hr-01')
+  const store = { mistakes: {}, quiz: Object.freeze({}) }
+  assert.throws(() => submitPaperRound(round, store, '2026-11-30'), TypeError)
+  const savedMistake = store.mistakes[singleKey]
+  assert.equal(savedMistake.wrong, 1)
+  assert.equal(round.roundCompleted, false)
+
+  store.quiz = {}
+  assert.deepEqual(submitPaperRound(round, store, '2026-11-30'), { newlyGradedCount: 0, earned: 0, total: 1 })
+  assert.equal(round.roundCompleted, true)
+  assert.equal(store.mistakes[singleKey], savedMistake)
+  assert.equal(store.quiz['hr-01'].last, 0)
 })
 
 test('错题重做连续两轮满分后移出错题本，且本轮快照内解析仍完整保留', () => {
