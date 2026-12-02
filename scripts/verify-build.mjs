@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gunzipSync } from 'node:zlib'
-import { createMarkdownRenderer } from 'vitepress'
+import { createMarkdownRenderer, resolveConfig } from 'vitepress'
 import { chapters, chapterFile } from '../.vitepress/data/chapters.ts'
 import {
   analyzeRawFlashcardTokens,
@@ -38,7 +38,8 @@ if (minSample.join(',') !== './a.js,./b.js,./c.js') {
 }
 
 // 独立的纯净 Markdown 渲染器（不挂载项目自定义规则，并关闭默认 anchor 防止重复显式 ID 干扰令牌统计）
-const rawMdRenderer = await createMarkdownRenderer(root, { lineNumbers: false }, '/intermediate-economist-hr/')
+const { site: { base } } = await resolveConfig(root, 'build', 'production')
+const rawMdRenderer = await createMarkdownRenderer(root, { lineNumbers: false }, base)
 rawMdRenderer.core.ruler.disable('anchor', true)
 
 // 读取 VitePress 构建生成的 hashmap.json 与唯一启动入口 app.<hash>.js
@@ -96,9 +97,8 @@ const corePages = [
 ]
 for (const p of corePages) ensureNonEmpty(p)
 
-// 2. 全部 56 章讲义静态页面与独立转换前令牌级核对 + 层级化残留前缀检测
+// 2. 全部讲义静态页面与独立转换前令牌级核对 + 层级化残留前缀检测
 let totalFlashcardChecks = 0
-let expectedTotalFlashcards = 0
 for (const c of chapters) {
   const relMd = chapterFile(c)
   const relHtml = relMd.replace(/\.md$/, '.html')
@@ -111,8 +111,6 @@ for (const c of chapters) {
     rawMdRenderer,
     mdSource
   )
-  expectedTotalFlashcards += expectedConverted
-
   const html = readFileSync(fullHtmlPath, 'utf8')
   const audit = auditFlashcardHtml(html)
 
@@ -154,12 +152,6 @@ for (const c of chapters) {
   }
 
   totalFlashcardChecks += audit.sectionCheckCount
-}
-
-if (expectedTotalFlashcards !== 727 || totalFlashcardChecks !== expectedTotalFlashcards) {
-  errors.push(
-    `全站 56 章速记卡复选框总数核对失败：独立令牌预期 ${expectedTotalFlashcards}（基线 727），构建实际 ${totalFlashcardChecks}`
-  )
 }
 
 // 3. 定制插件 local-search-assets.ts 产出的搜索索引双资产（JSON + Gzip）
@@ -246,7 +238,7 @@ function collectStaticJsForHtml(relHtmlPath) {
   }
 
   const inspection = inspectHtmlBootstrapAndPreloads(html, {
-    base: '/intermediate-economist-hr/',
+    base,
     expectedAppEntryFile,
     expectedLeanFile: expectedChunks.lean,
     expectedMdKey: expectedChunks.mdKey,

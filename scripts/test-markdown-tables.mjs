@@ -250,11 +250,13 @@ test('构建静态审计工具：识别自定义容器内伪标题不截断、�
 })
 
 test('VitePress 2 元数据模块须先于唯一主入口执行，路由哈希须来自该模块', () => {
-  const asset = '/intermediate-economist-hr/assets/'
+  const base = '/fixture/'
+  const asset = `${base}assets/`
   const script = (file) => `<script type="module" src="${asset}${file}"></script>`
   const file = 'chunks/metadata.1234abcd.js'
   const code = 'window.__VP_HASH_MAP__=JSON.parse(\'{"index.md":"abcdefgh"}\')'
   const options = {
+    base,
     expectedAppEntryFile: 'app.main.js',
     expectedMdKey: 'index.md',
     expectedHash: 'abcdefgh',
@@ -263,6 +265,7 @@ test('VitePress 2 元数据模块须先于唯一主入口执行，路由哈希�
   const html = script(file) + script(options.expectedAppEntryFile)
   const inspect = (html, overrides = {}) => inspectHtmlBootstrapAndPreloads(html, { ...options, ...overrides })
   assert.equal(inspect(html).hasValidAppBootstrap, true)
+  assert.equal(inspect(html, { base: '/' }).hasValidAppBootstrap, false)
   assert.equal(inspect(html).hasMatchingHash, true)
   assert.equal(inspect(script(options.expectedAppEntryFile) + script(file)).hasValidAppBootstrap, false)
   assert.equal(inspect(html + script(file)).hasValidAppBootstrap, false)
