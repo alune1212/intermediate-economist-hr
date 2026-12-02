@@ -61,5 +61,6 @@ intermediate-economist-hr/
 
 - 章节清单统一在 `.vitepress/data/chapters.ts` 中维护。
 - 每年新教材发布后的更新流程见 [docs/methodology.md](./docs/methodology.md)。
+- 模块边界、状态所有权与治理记录见[架构地图](./docs/architecture/README.md)。
 
 > 讲义与自测题为原创整理，依据 2026 版官方教材与考试大纲；法条与数字请以正版教材为准。
