@@ -5,6 +5,8 @@ import {
   chapters,
   chapterLink,
   orderedParts,
+  partAnchorId,
+  subjectLink,
   subjects,
   type Chapter,
   type HrOrderMode,
@@ -46,7 +48,7 @@ const activeFilter = computed<CatalogFilter>(() => {
 
 const otherSubject = computed<Subject>(() => (props.subject === 'hr' ? 'econ' : 'hr'))
 const otherSubjectHref = computed(() =>
-  buildCatalogHref(withBase(`/${subjects[otherSubject.value].dir}/`), activeFilter.value)
+  buildCatalogHref(withBase(subjectLink(otherSubject.value)), activeFilter.value)
 )
 
 function statusOf(c: Chapter): Status {
@@ -209,7 +211,7 @@ function setHrOrder(mode: HrOrderMode) {
     <section
       v-for="group in groups"
       :key="group.part.key"
-      :id="`part-${group.part.key}`"
+      :id="partAnchorId(group.part)"
       class="ehr-catalog-group"
       :aria-labelledby="`part-heading-${group.part.key}`"
     >

@@ -197,10 +197,27 @@ export function mergedRecommendedChapters(): Chapter[] {
 
 /** 站内链接（不含 base），如 /02-hr-management/01-policy/ch01-labor-contract */
 export function chapterLink(c: Chapter): string {
-  return `/${subjects[c.subject].dir}/${partOf(c).dir}/${c.slug}`
+  return `${subjectLink(c.subject)}${partOf(c).dir}/${c.slug}`
 }
 
 /** 仓库内相对文件路径 */
 export function chapterFile(c: Chapter): string {
-  return `${subjects[c.subject].dir}/${partOf(c).dir}/${c.slug}.md`
+  return `${chapterLink(c).slice(1)}.md`
+}
+
+/** 科目总览链接保留尾斜杠，以便直接访问目录入口。 */
+export function subjectLink(subject: Subject): string {
+  return `/${subjects[subject].dir}/`
+}
+
+export function subjectFile(subject: Subject): string {
+  return `${subjectLink(subject).slice(1)}index.md`
+}
+
+export function partAnchorId(part: Part): string {
+  return `part-${part.key}`
+}
+
+export function partLink(part: Part): string {
+  return `${subjectLink(part.subject)}#${partAnchorId(part)}`
 }

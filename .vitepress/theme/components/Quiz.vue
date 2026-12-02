@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from 'vue'
 import { withBase } from 'vitepress'
-import { chapters, partOf, subjects } from '../../data/chapters'
+import { chapters, partLink, partOf, subjects } from '../../data/chapters'
 import { loadQuiz } from '../quiz'
 import { flatten, ORIGIN_LABEL, type Unit } from '../quiz-core'
 import {
@@ -99,12 +99,7 @@ const chapterMeta = computed(() =>
   props.mode === 'chapter' && props.id ? chapters.find((c) => c.id === props.id) ?? null : null
 )
 
-const catalogHref = computed(() => {
-  if (!chapterMeta.value) return withBase('/')
-  const s = subjects[chapterMeta.value.subject]
-  const p = partOf(chapterMeta.value)
-  return withBase(`/${s.dir}/#part-${p.key}`)
-})
+const catalogHref = computed(() => withBase(chapterMeta.value ? partLink(partOf(chapterMeta.value)) : '/'))
 
 const subjectShort = computed(() =>
   chapterMeta.value ? subjects[chapterMeta.value.subject].short : '科目'

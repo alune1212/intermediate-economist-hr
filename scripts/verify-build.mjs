@@ -4,7 +4,7 @@ import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gunzipSync } from 'node:zlib'
 import { createMarkdownRenderer, resolveConfig } from 'vitepress'
-import { chapters, chapterFile } from '../.vitepress/data/chapters.ts'
+import { chapters, chapterFile, orderedParts, partAnchorId, subjectFile, subjects } from '../.vitepress/data/chapters.ts'
 import {
   analyzeRawFlashcardTokens,
   auditFlashcardHtml,
@@ -12,7 +12,8 @@ import {
   extractStaticRelativeImports,
   hasAstIdentifier,
   inspectHtmlBootstrapAndPreloads,
-  isValidVitePressAppEntry
+  isValidVitePressAppEntry,
+  tokenizeActiveHtml
 } from './build-audit-utils.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -82,11 +83,14 @@ if (appEntryFiles.length !== 1) {
 }
 
 // 1. 核心入口与功能页面
+const catalogPages = Object.keys(subjects).map((subject) => ({
+  subject,
+  host: subjectFile(subject).replace(/\.md$/, '.html')
+}))
 const corePages = [
   'index.html',
   '404.html',
-  '01-economics-basics/index.html',
-  '02-hr-management/index.html',
+  ...catalogPages.map(({ host }) => host),
   '03-practice/index.html',
   '03-practice/mistakes/index.html',
   '04-cheat-sheets/index.html',
@@ -96,6 +100,21 @@ const corePages = [
   'docs/methodology.html'
 ]
 for (const p of corePages) ensureNonEmpty(p)
+
+// 目录分组锚点在初始 HTML 中即应可用，深链接无需等待水合。
+for (const { subject, host } of catalogPages) {
+  const path = join(dist, host)
+  if (!existsSync(path)) continue
+  const ids = tokenizeActiveHtml(readFileSync(path, 'utf8'))
+    .filter((token) => token.type === 'open')
+    .map((token) => token.attrs.get('id'))
+  for (const part of orderedParts(subject, 'book')) {
+    const id = partAnchorId(part)
+    if (ids.filter((value) => value === id).length !== 1) {
+      errors.push(`科目目录 ${host} 的初始 HTML 应存在唯一分组锚点 #${id}`)
+    }
+  }
+}
 
 // 2. 全部讲义静态页面与独立转换前令牌级核对 + 层级化残留前缀检测
 let totalFlashcardChecks = 0
@@ -315,8 +334,7 @@ for (const c of chapters) {
 
 const expectedHostMappings = [
   { host: 'index.html', allowed: ['HomeWorkbench', 'ProgressIO'] },
-  { host: '01-economics-basics/index.html', allowed: ['ChapterList'] },
-  { host: '02-hr-management/index.html', allowed: ['ChapterList'] },
+  ...catalogPages.map(({ host }) => ({ host, allowed: ['ChapterList'] })),
   { host: '03-practice/mistakes/index.html', allowed: ['MistakeBook', 'ProgressIO'] },
   { host: 'docs/study-plan.html', allowed: ['StudyPlan'] }
 ]

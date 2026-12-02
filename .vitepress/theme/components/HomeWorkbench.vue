@@ -5,7 +5,9 @@ import {
   chapters,
   chapterLink,
   orderedParts,
+  partLink,
   partOf,
+  subjectLink,
   subjects,
   type Chapter,
   type Subject
@@ -142,7 +144,6 @@ function chapterStatus(c: Chapter) {
 function buildSubjectStages(subject: Subject) {
   const partList = orderedParts(subject, subject === 'hr' ? 'recommended' : 'book')
   const guideMap = subject === 'hr' ? HR_PART_GUIDE : ECON_PART_GUIDE
-  const dir = subjects[subject].dir
   return partList.map((p, idx) => {
     const list = chapters.filter((c) => c.part === p.key)
     const done = list.filter((c) => {
@@ -159,7 +160,7 @@ function buildSubjectStages(subject: Subject) {
       done,
       total: list.length,
       isCurrent: mounted.value && missionChapter.value?.part === p.key,
-      catalogHref: withBase(`/${dir}/#part-${p.key}`),
+      catalogHref: withBase(partLink(p)),
       items: list.map((c) => ({
         chapter: c,
         status: chapterStatus(c),
@@ -181,10 +182,10 @@ const activeStar5Count = computed(
   () => chapters.filter((c) => c.subject === activePathSubject.value && c.stars === 5).length
 )
 const activeChangedHref = computed(() =>
-  buildCatalogHref(withBase(`/${activeSubjectInfo.value.dir}/`), 'changed')
+  buildCatalogHref(withBase(subjectLink(activePathSubject.value)), 'changed')
 )
 const activeStar5Href = computed(() =>
-  buildCatalogHref(withBase(`/${activeSubjectInfo.value.dir}/`), 'star5')
+  buildCatalogHref(withBase(subjectLink(activePathSubject.value)), 'star5')
 )
 
 // 五阶段备考路线状态

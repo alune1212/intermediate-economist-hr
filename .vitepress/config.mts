@@ -1,21 +1,19 @@
 import { defineConfig, type DefaultTheme } from 'vitepress'
-import { chapters, parts, subjects, chapterLink, type Subject } from './data/chapters.ts'
+import { chapters, orderedParts, subjects, chapterLink, subjectLink, type Subject } from './data/chapters.ts'
 import { localSearchAssets } from './local-search-assets.ts'
 import { configureStudyMarkdown } from './study-markdown.ts'
 
 function subjectSidebar(subject: Subject): DefaultTheme.SidebarItem[] {
   const s = subjects[subject]
   return [
-    { text: `${s.short}总览`, link: `/${s.dir}/` },
-    ...parts
-      .filter((p) => p.subject === subject)
-      .map((p) => ({
-        text: p.name,
-        collapsed: false,
-        items: chapters
-          .filter((c) => c.part === p.key)
-          .map((c) => ({ text: `第 ${c.no} 章 ${c.title}`, link: chapterLink(c) }))
-      }))
+    { text: `${s.short}总览`, link: subjectLink(subject) },
+    ...orderedParts(subject, 'book').map((p) => ({
+      text: p.name,
+      collapsed: false,
+      items: chapters
+        .filter((c) => c.part === p.key)
+        .map((c) => ({ text: `第 ${c.no} 章 ${c.title}`, link: chapterLink(c) }))
+    }))
   ]
 }
 
@@ -123,8 +121,8 @@ export default defineConfig({
       { text: '学习计划', link: '/docs/study-plan' }
     ],
     sidebar: {
-      '/01-economics-basics/': subjectSidebar('econ'),
-      '/02-hr-management/': subjectSidebar('hr'),
+      [subjectLink('econ')]: subjectSidebar('econ'),
+      [subjectLink('hr')]: subjectSidebar('hr'),
       '/04-cheat-sheets/': toolsSidebar,
       '/03-practice/': toolsSidebar,
       '/docs/': toolsSidebar,

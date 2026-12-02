@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { withBase } from 'vitepress'
-import { chapters, partOf, subjects } from '../../data/chapters'
+import { chapters, partLink, partOf, subjects } from '../../data/chapters'
 import { REVIEW_DAYS } from '../../data/plan'
 import { addDays, today } from '../calendar'
 import { getProgress, loadState, setReadingMode, setStatus, state, toggleReview } from '../store'
@@ -18,12 +18,7 @@ onMounted(() => {
 })
 
 const chapter = computed(() => chapters.find((x) => x.id === props.id))
-const catalogHref = computed(() => {
-  if (!chapter.value) return withBase('/')
-  const s = subjects[chapter.value.subject]
-  const p = partOf(chapter.value)
-  return withBase(`/${s.dir}/#part-${p.key}`)
-})
+const catalogHref = computed(() => withBase(chapter.value ? partLink(partOf(chapter.value)) : '/'))
 const subjectShort = computed(() => (chapter.value ? subjects[chapter.value.subject].short : '课程'))
 
 const rec = computed(() => mounted.value ? getProgress(props.id) : emptyProgress())

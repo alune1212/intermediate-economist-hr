@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useId, watch } from 'vue'
 import { withBase } from 'vitepress'
-import { chapters, partOf, subjects } from '../../data/chapters'
+import { chapters, partLink, partOf } from '../../data/chapters'
 import { loadState, state } from '../store'
 
 const props = defineProps<{ id: string }>()
@@ -26,10 +26,7 @@ const expanded = computed(() => (mounted.value ? manualOpen.value : false))
 
 const c = computed(() => chapters.find((x) => x.id === props.id))
 const part = computed(() => (c.value ? partOf(c.value) : null))
-const partHref = computed(() => {
-  if (!c.value || !part.value) return withBase('/')
-  return withBase(`/${subjects[c.value.subject].dir}/#part-${part.value.key}`)
-})
+const partHref = computed(() => withBase(part.value ? partLink(part.value) : '/'))
 
 function toggleBox() {
   manualOpen.value = !manualOpen.value

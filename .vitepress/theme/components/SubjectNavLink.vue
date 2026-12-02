@@ -2,7 +2,7 @@
 import { useData, withBase } from 'vitepress'
 import { navInjectionKey } from 'vitepress/dist/client/theme-default/composables/nav.js'
 import { computed, inject, onMounted, ref } from 'vue'
-import { subjects, type Subject } from '../../data/chapters'
+import { subjectFile, subjectLink, subjects, type Subject } from '../../data/chapters'
 import { buildCatalogHref, parseCatalogFilter, routeSearch } from '../navigation'
 
 const props = defineProps<{ subject: Subject; screenMenu?: boolean }>()
@@ -12,12 +12,13 @@ const mounted = ref(false)
 onMounted(() => (mounted.value = true))
 
 const subject = computed(() => subjects[props.subject])
-const current = computed(() => page.value.relativePath === `${subject.value.dir}/index.md`)
-const active = computed(() => page.value.relativePath.startsWith(`${subject.value.dir}/`))
+const link = computed(() => subjectLink(props.subject))
+const current = computed(() => page.value.relativePath === subjectFile(props.subject))
+const active = computed(() => page.value.relativePath.startsWith(link.value.slice(1)))
 const href = computed(() => {
-  const catalog = Object.values(subjects).some(({ dir }) => page.value.relativePath === `${dir}/index.md`)
+  const catalog = (Object.keys(subjects) as Subject[]).some((key) => page.value.relativePath === subjectFile(key))
   const filter = mounted.value && catalog ? parseCatalogFilter(routeSearch.value) : 'all'
-  return buildCatalogHref(withBase(`/${subject.value.dir}/`), filter)
+  return buildCatalogHref(withBase(link.value), filter)
 })
 </script>
 
