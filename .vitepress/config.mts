@@ -89,6 +89,7 @@ export default defineConfig({
   ],
   head: [
     ['meta', { name: 'color-scheme', content: 'light dark' }],
+    ['meta', { name: 'text-scale', content: 'scale' }],
     ['meta', {
       name: 'theme-color',
       content: lightThemeColor,

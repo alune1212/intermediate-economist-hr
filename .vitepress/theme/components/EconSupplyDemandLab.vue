@@ -465,8 +465,11 @@ const eY = (p: number, maxP: number) => 186 - (p / maxP) * 156
             </svg>
 
             <div class="ehr-lab-info">
-              <div class="ehr-tag">
-                {{ goodCalc.name }} · {{ goodCalc.arcEd !== null ? `弧弹性 |Ed| ≈ ${goodCalc.arcEd}` : '未调价，无法计算弧弹性' }}
+              <div class="ehr-lab-info-badges">
+                <span class="ehr-tag">{{ goodCalc.name }}</span>
+                <span class="ehr-tag ghost ehr-num">
+                  {{ goodCalc.arcEd !== null ? `弧弹性 |Ed| ≈ ${goodCalc.arcEd}` : '未调价，无法计算弧弹性' }}
+                </span>
               </div>
               <p>
                 调价前：<code>P0 = {{ goodCalc.p0 }}</code>，<code>Q0 = {{ goodCalc.q0 }}</code> → 总收入

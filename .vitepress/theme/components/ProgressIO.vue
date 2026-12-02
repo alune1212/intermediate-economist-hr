@@ -90,7 +90,7 @@ function handleConfirmClose() {
 </script>
 
 <template>
-  <section class="ehr-card ehr-io" aria-label="本地学习进度备份与恢复">
+  <section class="ehr-io" aria-label="本地学习进度备份与恢复">
     <div class="ehr-io-head">
       <strong>本地进度备份与恢复</strong>
       <span class="ehr-muted">学习记录保存在当前浏览器。新版会自动迁移旧进度，请刷新其他已打开的学习页后继续。换设备或清理缓存前可导出 JSON 备份。</span>
@@ -130,9 +130,11 @@ function handleConfirmClose() {
     >
       <div class="ehr-dialog-inner">
         <div class="ehr-dialog-head">
-          <h1 :id="confirmTitleId">确认清空本地学习数据？</h1>
+          <p :id="confirmTitleId" role="heading" aria-level="2" class="ehr-dialog-title">确认清空本地学习数据？</p>
           <button type="button" class="ehr-dialog-close" aria-label="关闭确认弹窗" @click="onCancelReset">
-            <span aria-hidden="true">×</span>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
           </button>
         </div>
 
@@ -177,6 +179,9 @@ function handleConfirmClose() {
   display: flex;
   flex-direction: column;
   gap: var(--ehr-s-3);
+  padding: var(--ehr-s-5) 0 0;
+  margin-top: var(--ehr-s-2);
+  border-top: 1px solid var(--ehr-border);
 }
 
 .ehr-io-head {
@@ -187,13 +192,13 @@ function handleConfirmClose() {
 }
 
 .ehr-io-head strong {
-  font-size: 16px;
+  font-size: var(--ehr-fs-base);
   color: var(--ehr-ink);
 }
 
 .ehr-io-msg {
   margin: 0 !important;
-  font-size: 13.5px;
+  font-size: var(--ehr-fs-caption);
   font-weight: 600;
   color: var(--ehr-ok);
 }
@@ -202,31 +207,9 @@ function handleConfirmClose() {
   color: var(--ehr-bad);
 }
 
-.ehr-dialog-close {
-  display: inline-grid;
-  place-items: center;
-  min-inline-size: 36px;
-  min-block-size: 36px;
-  border-radius: var(--ehr-r-sm);
-  border: 1px solid var(--ehr-border-strong);
-  background-color: var(--ehr-surface);
-  color: var(--ehr-ink-2);
-  font-size: 20px;
-  line-height: 1;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
-}
-
-.ehr-dialog-close:hover {
-  border-color: var(--ehr-brand);
-  color: var(--ehr-brand);
-  background-color: var(--ehr-brand-soft);
-}
-
 .ehr-dialog-desc {
   margin: 0 0 var(--ehr-s-3);
-  font-size: 14px;
+  font-size: var(--ehr-fs-sm);
   line-height: 1.65;
   color: var(--ehr-ink-2);
 }
@@ -237,7 +220,7 @@ function handleConfirmClose() {
   display: flex;
   flex-direction: column;
   gap: var(--ehr-s-1);
-  font-size: 13.5px;
+  font-size: var(--ehr-fs-sub);
   line-height: 1.65;
   color: var(--ehr-ink);
 }

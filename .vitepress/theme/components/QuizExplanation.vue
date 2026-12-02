@@ -20,8 +20,7 @@ defineExpose({
       <span v-if="unit.point" class="ehr-explain-point">考点：{{ unit.point }}</span>
       <span
         v-if="unit.origin"
-        class="ehr-tag small"
-        :class="unit.origin === 'past-exam-adapted' ? 'exam-origin' : 'ghost'"
+        class="ehr-tag small ehr-explain-origin"
       >
         {{ ORIGIN_LABEL[unit.origin] }}
       </span>
@@ -61,25 +60,31 @@ defineExpose({
   align-items: center;
   gap: var(--ehr-s-3);
   margin-bottom: var(--ehr-s-2);
-  font-size: 14px;
+  font-size: var(--ehr-fs-sm);
   color: var(--ehr-ink);
 }
 
 .ehr-explain-point {
   color: var(--ehr-ink-2);
-  font-size: 13.5px;
+  font-size: var(--ehr-fs-sub);
+}
+
+.ehr-explain-origin {
+  background-color: var(--ehr-surface);
+  border: 1px solid var(--ehr-border);
+  color: var(--ehr-ink-2);
 }
 
 .ehr-explain-removed {
   margin: 0 0 var(--ehr-s-2) !important;
-  font-size: 13.5px;
+  font-size: var(--ehr-fs-sub);
   font-weight: 700;
   color: var(--ehr-ok);
 }
 
 .ehr-explain-body {
   margin: 0 !important;
-  font-size: 14.5px;
+  font-size: var(--ehr-fs-body-sm);
   line-height: 1.75;
   color: var(--ehr-ink);
 }

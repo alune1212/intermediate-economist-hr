@@ -132,7 +132,7 @@ function toggleBox() {
   border: none;
   background: transparent;
   color: var(--ehr-brand);
-  font-size: 13px;
+  font-size: var(--ehr-fs-caption);
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
@@ -158,14 +158,14 @@ function toggleBox() {
 }
 
 .ehr-syllabus-item dt {
-  font-size: 13.5px;
+  font-size: var(--ehr-fs-sub);
   font-weight: 700;
   color: var(--ehr-ink);
 }
 
 .ehr-syllabus-item dd {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--ehr-fs-sm);
   line-height: 1.72;
   color: var(--ehr-ink-2);
 }
@@ -184,7 +184,7 @@ function toggleBox() {
   border-radius: var(--ehr-r-sm);
   background-color: var(--ehr-surface);
   border: 1px solid var(--ehr-border);
-  font-size: 13px;
+  font-size: var(--ehr-fs-caption);
   color: var(--ehr-ink);
 }
 

@@ -115,7 +115,6 @@ const totalSolidCount = computed(() => {
   return n
 })
 
-const totalDonePct = computed(() => Math.round((totalDoneCount.value / chapters.length) * 100))
 const mistakeCount = computed(() => (mounted.value ? Object.keys(state.mistakes).length : 0))
 
 const sessionDueItems = computed(() =>
@@ -247,9 +246,12 @@ function onOpenLegalQuick(e: Event) {
             </p>
 
             <div class="ehr-mission-progress">
-              <div class="ehr-progress-track" aria-hidden="true">
-                <span class="ehr-progress-fill" :style="{ width: `${totalDonePct}%` }" />
-              </div>
+              <progress
+                class="ehr-progress-native ehr-mission-progress-bar"
+                :value="totalDoneCount"
+                :max="chapters.length"
+                :aria-label="`两科一轮学习总进度，已完成 ${totalDoneCount} / ${chapters.length} 章`"
+              />
               <span class="ehr-num">一轮完成 {{ totalDoneCount }} / {{ chapters.length }} 章</span>
               <span v-if="missionQuiz" class="ehr-mission-best ehr-num">
                 本章最佳 {{ missionQuiz.best }}/{{ bestScoreTotal(missionQuiz) }}
@@ -277,9 +279,12 @@ function onOpenLegalQuick(e: Event) {
             </p>
 
             <div class="ehr-mission-progress">
-              <div class="ehr-progress-track" aria-hidden="true">
-                <span class="ehr-progress-fill complete" style="width: 100%" />
-              </div>
+              <progress
+                class="ehr-progress-native ehr-mission-progress-bar complete"
+                :value="chapters.length"
+                :max="chapters.length"
+                :aria-label="`两科一轮学习总进度，已完成 ${chapters.length} / ${chapters.length} 章`"
+              />
               <span class="ehr-num">56 / 56 章已完成</span>
             </div>
 
@@ -301,14 +306,28 @@ function onOpenLegalQuick(e: Event) {
         </div>
 
         <div class="ehr-mission-art" aria-hidden="true">
-          <img
-            :src="withBase('/images/hero-equilibrium.jpg')"
-            alt=""
-            width="1200"
-            height="896"
-            fetchpriority="high"
-            decoding="async"
-          />
+          <picture class="ehr-hero-pic ehr-hero-pic-light">
+            <source :srcset="withBase('/images/hero-equilibrium.webp')" type="image/webp" />
+            <img
+              :src="withBase('/images/hero-equilibrium.jpg')"
+              alt=""
+              width="1200"
+              height="896"
+              fetchpriority="high"
+              decoding="async"
+            />
+          </picture>
+          <picture class="ehr-hero-pic ehr-hero-pic-dark">
+            <source :srcset="withBase('/images/hero-equilibrium-dark.webp')" type="image/webp" />
+            <img
+              :src="withBase('/images/hero-equilibrium-dark.jpg')"
+              alt=""
+              width="1200"
+              height="896"
+              fetchpriority="high"
+              decoding="async"
+            />
+          </picture>
         </div>
       </article>
 
@@ -361,8 +380,12 @@ function onOpenLegalQuick(e: Event) {
               <span class="ehr-due-sub ehr-num">
                 {{ item.subjectShort }}
                 <template v-if="isItemReviewed(item)">　本次已打卡，再次勾选可撤销</template>
-                <template v-else-if="item.overdueDays > 0">　已逾期 {{ item.overdueDays }} 天（{{ item.dueDate }}）</template>
-                <template v-else>　今日到期（{{ item.dueDate }}）</template>
+                <template v-else-if="item.overdueDays > 0">
+                  　<span class="ehr-due-date">已逾期 {{ item.overdueDays }} 天</span><span class="ehr-due-date">（{{ item.dueDate }}）</span>
+                </template>
+                <template v-else>
+                  　<span class="ehr-due-date">今日到期</span><span class="ehr-due-date">（{{ item.dueDate }}）</span>
+                </template>
               </span>
             </div>
             <span class="ehr-due-cycle ehr-num">
@@ -372,9 +395,10 @@ function onOpenLegalQuick(e: Event) {
         </ul>
 
         <div class="ehr-review-foot">
+          <span class="ehr-review-rhythm ehr-num">间隔复习 {{ REVIEW_LABELS.join(' / ') }}</span>
           <button
             type="button"
-            class="ehr-foot-action ehr-num"
+            class="ehr-foot-action ehr-foot-exam-trigger ehr-num"
             @click="onOpenExamDate"
           >
             目标日 {{ examDate }}（距考 {{ daysLeft !== null ? daysLeft : '—' }} 天）
@@ -408,7 +432,8 @@ function onOpenLegalQuick(e: Event) {
         :id="tab.panelId"
         role="tabpanel"
         :aria-labelledby="tab.id"
-        :hidden="activePathSubject !== tab.key"
+        :hidden="activePathSubject !== tab.key ? ('until-found' as unknown as boolean) : undefined"
+        @beforematch="activePathSubject = tab.key"
       >
         <div class="ehr-stage-track">
           <article
@@ -573,6 +598,8 @@ function onOpenLegalQuick(e: Event) {
   max-width: 1180px;
   margin: 0 auto;
   padding: var(--ehr-s-7) var(--ehr-s-6) var(--ehr-s-12);
+  container-type: inline-size;
+  container-name: home-stage;
 }
 
 .ehr-hero-grid {
@@ -616,7 +643,7 @@ function onOpenLegalQuick(e: Event) {
 .ehr-mission-title {
   margin: 0 0 var(--ehr-s-3);
   font-family: var(--ehr-font-display);
-  font-size: clamp(24px, 2.2vw, 30px);
+  font-size: clamp(1.5rem, 1.05rem + 1.1vw, 1.875rem);
   font-weight: 700;
   line-height: 1.3;
   color: var(--ehr-ink);
@@ -634,7 +661,7 @@ function onOpenLegalQuick(e: Event) {
 
 .ehr-mission-lede {
   margin: 0 0 var(--ehr-s-5);
-  font-size: 15px;
+  font-size: var(--ehr-fs-base);
   line-height: 1.7;
   color: var(--ehr-ink-2);
   max-width: 44ch;
@@ -647,29 +674,14 @@ function onOpenLegalQuick(e: Event) {
   align-items: center;
   gap: var(--ehr-s-3);
   margin-bottom: var(--ehr-s-6);
-  font-size: 13.5px;
+  font-size: var(--ehr-fs-sm);
   font-weight: 600;
   color: var(--ehr-ink-2);
 }
 
-.ehr-progress-track {
+.ehr-mission-progress-bar {
   flex: 1 1 120px;
-  max-width: 176px;
-  height: 8px;
-  border-radius: 4px;
-  background-color: var(--ehr-brand-track);
-  overflow: hidden;
-}
-
-.ehr-progress-fill {
-  display: block;
-  height: 100%;
-  border-radius: 4px;
-  background-color: var(--ehr-brand);
-}
-
-.ehr-progress-fill.complete {
-  background-color: var(--ehr-ok);
+  max-inline-size: 176px;
 }
 
 .ehr-mission-best {
@@ -703,17 +715,26 @@ function onOpenLegalQuick(e: Event) {
   z-index: 1;
 }
 
+.ehr-mission-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--ehr-hero-vignette);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.ehr-hero-pic {
+  width: 100%;
+  height: 100%;
+}
+
 .ehr-mission-art img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: 62% center;
   display: block;
-}
-
-:global(.dark) .ehr-mission-art img {
-  opacity: 0.82;
-  filter: brightness(0.78) contrast(1.08);
 }
 
 /* 右侧：今日到期复习卡（纯白面 + 1px 细边 + 轻影） */
@@ -731,6 +752,7 @@ function onOpenLegalQuick(e: Event) {
 
 .ehr-review-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--ehr-s-2);
@@ -740,7 +762,7 @@ function onOpenLegalQuick(e: Event) {
 .ehr-review-head h2 {
   margin: 0;
   font-family: var(--ehr-font-display);
-  font-size: 18px;
+  font-size: var(--ehr-fs-lg);
   font-weight: 700;
   color: var(--ehr-ink);
   text-wrap: balance;
@@ -749,7 +771,7 @@ function onOpenLegalQuick(e: Event) {
 .ehr-review-chip {
   padding: var(--ehr-s-1) var(--ehr-s-3);
   border-radius: var(--ehr-r-pill);
-  font-size: 12.5px;
+  font-size: var(--ehr-fs-note);
   font-weight: 700;
   background-color: var(--ehr-warn-soft);
   color: var(--ehr-warn);
@@ -768,13 +790,13 @@ function onOpenLegalQuick(e: Event) {
   justify-content: center;
   padding: var(--ehr-s-5) var(--ehr-s-2);
   color: var(--ehr-ink-2);
-  font-size: 14px;
+  font-size: var(--ehr-fs-sm);
   line-height: 1.7;
 }
 
 .ehr-review-empty-title {
   margin: 0 0 var(--ehr-s-2);
-  font-size: 15px;
+  font-size: var(--ehr-fs-base);
   font-weight: 700;
   color: var(--ehr-ink);
 }
@@ -789,7 +811,7 @@ function onOpenLegalQuick(e: Event) {
   margin: 0;
   padding: 0;
   flex: 1;
-  max-height: 296px;
+  max-block-size: 19rem;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -816,7 +838,8 @@ function onOpenLegalQuick(e: Event) {
 .ehr-due-check-cell {
   display: inline-grid;
   place-items: center;
-  padding-top: 2px;
+  min-inline-size: 24px;
+  min-block-size: 24px;
   cursor: pointer;
 }
 
@@ -835,7 +858,9 @@ function onOpenLegalQuick(e: Event) {
 
 .ehr-due-link {
   display: block;
-  font-size: 14.5px;
+  min-block-size: 24px;
+  padding-block: 1px;
+  font-size: var(--ehr-fs-body-sm);
   font-weight: 600;
   color: var(--ehr-ink);
   line-height: 1.45;
@@ -857,13 +882,17 @@ function onOpenLegalQuick(e: Event) {
 .ehr-due-sub {
   display: block;
   margin-top: 2px;
-  font-size: 12.5px;
+  font-size: var(--ehr-fs-note);
   color: var(--ehr-ink-3);
   line-height: 1.45;
 }
 
+.ehr-due-date {
+  white-space: nowrap;
+}
+
 .ehr-due-cycle {
-  font-size: 12.5px;
+  font-size: var(--ehr-fs-note);
   font-weight: 700;
   color: var(--ehr-warn);
   white-space: nowrap;
@@ -885,6 +914,13 @@ function onOpenLegalQuick(e: Event) {
   gap: var(--ehr-s-2);
 }
 
+.ehr-review-rhythm {
+  display: none;
+  font-size: var(--ehr-fs-caption);
+  color: var(--ehr-ink-3);
+  white-space: nowrap;
+}
+
 .ehr-foot-action,
 .ehr-foot-link {
   background: transparent;
@@ -892,14 +928,26 @@ function onOpenLegalQuick(e: Event) {
   padding: var(--ehr-s-1) var(--ehr-s-2);
   min-block-size: 36px;
   border-radius: var(--ehr-r-sm);
-  font-size: 13px;
+  font-size: var(--ehr-fs-caption);
   font-weight: 600;
   color: var(--ehr-brand);
+  white-space: nowrap;
   cursor: pointer;
   text-decoration: none;
   display: inline-flex;
   align-items: center;
   transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+@media (min-width: 1200px) {
+  .ehr-review-rhythm {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .ehr-foot-exam-trigger {
+    display: none;
+  }
 }
 
 .ehr-foot-action:hover,
@@ -925,14 +973,14 @@ function onOpenLegalQuick(e: Event) {
 .ehr-section-top h2 {
   margin: 0 0 var(--ehr-s-1);
   font-family: var(--ehr-font-display);
-  font-size: 22px;
+  font-size: var(--ehr-fs-xl);
   font-weight: 700;
   color: var(--ehr-ink);
 }
 
 .ehr-section-top p {
   margin: 0;
-  font-size: 14.5px;
+  font-size: var(--ehr-fs-body-sm);
   color: var(--ehr-ink-2);
 }
 
@@ -972,7 +1020,7 @@ function onOpenLegalQuick(e: Event) {
 }
 
 .ehr-stage-order {
-  font-size: 12.5px;
+  font-size: var(--ehr-fs-note);
   font-weight: 700;
   color: var(--ehr-brand);
   background-color: var(--ehr-brand-soft);
@@ -981,7 +1029,7 @@ function onOpenLegalQuick(e: Event) {
 }
 
 .ehr-stage-count {
-  font-size: 13px;
+  font-size: var(--ehr-fs-caption);
   font-weight: 600;
   color: var(--ehr-ink-2);
 }
@@ -989,7 +1037,7 @@ function onOpenLegalQuick(e: Event) {
 .ehr-stage-card h3 {
   margin: 0;
   font-family: var(--ehr-font-display);
-  font-size: 17px;
+  font-size: var(--ehr-fs-title-sm);
   font-weight: 700;
   line-height: 1.35;
   color: var(--ehr-ink);
@@ -997,7 +1045,7 @@ function onOpenLegalQuick(e: Event) {
 
 .ehr-stage-guide {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--ehr-fs-sm);
   color: var(--ehr-ink-2);
   line-height: 1.65;
 }
@@ -1015,7 +1063,7 @@ function onOpenLegalQuick(e: Event) {
   min-block-size: 28px;
   padding: 0 var(--ehr-s-1);
   border-radius: var(--ehr-r-sm);
-  font-size: 12px;
+  font-size: var(--ehr-fs-xs);
   font-weight: 700;
   display: inline-grid;
   place-items: center;
@@ -1061,7 +1109,7 @@ function onOpenLegalQuick(e: Event) {
 }
 
 .ehr-stage-range {
-  font-size: 13px;
+  font-size: var(--ehr-fs-caption);
   color: var(--ehr-ink-3);
 }
 
@@ -1077,30 +1125,32 @@ function onOpenLegalQuick(e: Event) {
   position: relative;
   background-color: var(--ehr-surface-subtle);
   color: var(--ehr-ink);
+  border: 1px solid transparent;
   border-radius: var(--ehr-r-md);
   padding: var(--ehr-s-5);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--ehr-s-2);
-  transition: background-color 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .ehr-tool-card:hover {
   background-color: var(--ehr-surface-hover);
+  border-color: var(--ehr-border);
 }
 
 .ehr-tool-card h3 {
   margin: 0;
   font-family: var(--ehr-font-display);
-  font-size: 16px;
+  font-size: var(--ehr-fs-md);
   font-weight: 700;
   color: var(--ehr-ink);
 }
 
 .ehr-tool-card p {
   margin: 0;
-  font-size: 13.5px;
+  font-size: var(--ehr-fs-sub);
   color: var(--ehr-ink-2);
   line-height: 1.6;
 }
@@ -1118,7 +1168,7 @@ function onOpenLegalQuick(e: Event) {
   border-radius: var(--ehr-r-sm);
   border: 1px solid var(--ehr-border-strong);
   background-color: var(--ehr-surface);
-  font-size: 13px;
+  font-size: var(--ehr-fs-caption);
   font-weight: 600;
   color: var(--ehr-brand);
   white-space: nowrap;
@@ -1175,7 +1225,7 @@ function onOpenLegalQuick(e: Event) {
 .ehr-phase-title-row h2 {
   margin: 0;
   font-family: var(--ehr-font-display);
-  font-size: 18px;
+  font-size: var(--ehr-fs-lg);
   font-weight: 700;
   color: var(--ehr-ink);
 }
@@ -1185,7 +1235,7 @@ function onOpenLegalQuick(e: Event) {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ehr-s-2);
-  font-size: 13.5px;
+  font-size: var(--ehr-fs-sub);
   color: var(--ehr-ink-2);
 }
 
@@ -1219,7 +1269,7 @@ function onOpenLegalQuick(e: Event) {
   align-items: center;
   justify-content: space-between;
   gap: var(--ehr-s-2);
-  font-size: 12px;
+  font-size: var(--ehr-fs-xs);
   font-weight: 700;
 }
 
@@ -1241,18 +1291,18 @@ function onOpenLegalQuick(e: Event) {
 }
 
 .ehr-phase-name {
-  font-size: 14px;
+  font-size: var(--ehr-fs-sm);
   font-weight: 700;
   color: var(--ehr-ink);
   line-height: 1.4;
 }
 
 .ehr-phase-dates {
-  font-size: 12px;
+  font-size: var(--ehr-fs-xs);
   color: var(--ehr-ink-3);
 }
 
-@media (max-width: 1024px) {
+@container home-stage (width < 64rem) {
   .ehr-stage-track {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1266,13 +1316,85 @@ function onOpenLegalQuick(e: Event) {
   }
 }
 
-@media (max-width: 960px) {
+@container home-stage (width < 60rem) {
   .ehr-hero-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@media (max-width: 680px) {
+@container home-stage (width < 45rem) {
+  .ehr-mission-card {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .ehr-mission-body {
+    padding: var(--ehr-s-6) var(--ehr-s-5);
+  }
+
+  .ehr-mission-art {
+    min-height: 180px;
+    max-height: 240px;
+  }
+
+  .ehr-mission-art::before {
+    background: var(--ehr-hero-fade-mobile);
+  }
+
+  .ehr-mission-art img {
+    object-position: center 42%;
+  }
+
+  .ehr-review-panel {
+    padding: var(--ehr-s-5);
+    min-height: 0;
+  }
+
+  .ehr-stage-track,
+  .ehr-tools-grid,
+  .ehr-phase-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container home-stage (width >= 30rem) and (width < 45rem) {
+  .ehr-mission-art {
+    min-height: 240px;
+    max-height: 300px;
+  }
+
+  .ehr-mission-art img {
+    width: auto;
+    max-width: 100%;
+    height: 100%;
+    margin-inline: auto;
+    object-fit: contain;
+    object-position: center;
+    mask-image: radial-gradient(ellipse 90% 90% at 50% 50%, var(--ehr-ink) 64%, transparent 100%);
+  }
+}
+
+@media (max-width: 64em) {
+  .ehr-stage-track {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ehr-tools-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ehr-phase-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 60em) {
+  .ehr-hero-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 45em) {
   .ehr-home {
     padding: var(--ehr-s-5) var(--ehr-s-4) var(--ehr-s-10);
   }
@@ -1313,14 +1435,14 @@ function onOpenLegalQuick(e: Event) {
 
 @media (pointer: coarse) {
   .ehr-ch-node {
-    min-inline-size: 36px;
-    min-block-size: 36px;
-    font-size: 13px;
+    min-inline-size: 40px;
+    min-block-size: 40px;
+    font-size: var(--ehr-fs-caption);
   }
 
   .ehr-due-check-cell {
-    min-inline-size: 36px;
-    min-block-size: 36px;
+    min-inline-size: 44px;
+    min-block-size: 44px;
     padding-top: 0;
   }
 }

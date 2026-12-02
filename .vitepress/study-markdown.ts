@@ -268,6 +268,12 @@ function registerTableWrap(md: MarkdownRenderer) {
         wrapOpen.attrSet('aria-label', ariaLabel)
         out.push(wrapOpen)
         out.push(tok)
+        const captionOpen = new state.Token('ehr_table_caption_open', 'caption', 1)
+        captionOpen.attrSet('class', 'ehr-sr-only')
+        const captionText = new state.Token('text', '', 0)
+        captionText.content = ariaLabel
+        const captionClose = new state.Token('ehr_table_caption_close', 'caption', -1)
+        out.push(captionOpen, captionText, captionClose)
         continue
       }
 

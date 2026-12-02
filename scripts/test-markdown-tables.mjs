@@ -61,6 +61,7 @@ test('具名滚动区内的 Markdown 表格保留属性与表头语义，内表�
   assert.match(tableTags[0], /id="example"/)
   assert.match(tableTags[0], /class="sample-table"/)
   assert.match(html, /class="ehr-table-wrap" role="region" aria-label="表格示例数据表"/)
+  assert.match(html, /<caption class="ehr-sr-only">表格示例数据表<\/caption>/)
   assert.match(html, /<th scope="col">项目<\/th>/)
 })
 

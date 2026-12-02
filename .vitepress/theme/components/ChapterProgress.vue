@@ -4,6 +4,7 @@ import { withBase } from 'vitepress'
 import { chapters, partLink, partOf, subjects } from '../../data/chapters'
 import { REVIEW_DAYS } from '../../data/plan'
 import { addDays, today } from '../calendar'
+import { focusReading, toggleFocusReading } from '../reading-focus'
 import { getProgress, setReadingMode, setStatus, state, toggleReview } from '../store'
 import { DEFAULT_READING_MODE, STATUS_LABEL, STATUSES, bestScoreTotal, emptyProgress, type Status } from '../study-state'
 
@@ -39,6 +40,11 @@ function onToggleReview(index: number, day: number) {
   const checked = getProgress(props.id).reviews[index]
   liveStatus.value = checked ? `已完成 D+${day} 间隔复习打卡。` : `已撤销 D+${day} 间隔复习打卡。`
 }
+
+function onToggleFocusReading() {
+  const next = toggleFocusReading()
+  liveStatus.value = next ? '已进入专注精读视图，侧栏与大纲已收起。' : '已退出专注精读视图，恢复完整导航。'
+}
 </script>
 
 <template>
@@ -50,6 +56,15 @@ function onToggleReview(index: number, day: number) {
         返回{{ subjectShort }}目录
       </a>
       <div class="ehr-chapter-nav-jumps">
+        <button
+          type="button"
+          class="ehr-chapter-nav-link ehr-focus-toggle"
+          :class="{ active: mounted && focusReading }"
+          :aria-pressed="mounted && focusReading"
+          @click="onToggleFocusReading"
+        >
+          {{ mounted && focusReading ? '退出专注精读' : '专注精读' }}
+        </button>
         <a :href="coreJumpHref" class="ehr-chapter-nav-link">进入正文</a>
         <a href="#自测题" class="ehr-chapter-nav-link accent">去做本章自测</a>
       </div>
@@ -57,7 +72,7 @@ function onToggleReview(index: number, day: number) {
 
     <div class="ehr-progress-row">
       <span class="ehr-label">学习状态</span>
-      <div class="ehr-seg" role="group" aria-label="切换本章学习状态">
+      <div class="ehr-seg ehr-status-seg" role="group" aria-label="切换本章学习状态">
         <button
           v-for="s in STATUSES"
           :key="s"
@@ -161,22 +176,51 @@ function onToggleReview(index: number, day: number) {
   min-block-size: 34px;
   padding: var(--ehr-s-1) var(--ehr-s-3);
   border-radius: var(--ehr-r-sm);
-  font-size: 13.5px;
+  border: 1px solid var(--ehr-border-strong);
+  font-size: var(--ehr-fs-caption);
   font-weight: 600;
   color: var(--ehr-ink-2) !important;
   text-decoration: none !important;
-  background-color: var(--ehr-surface-subtle);
-  transition: background-color 0.15s ease, color 0.15s ease;
+  background-color: transparent;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .ehr-chapter-nav-link:hover {
+  border-color: var(--ehr-brand);
   background-color: var(--ehr-brand-soft);
   color: var(--ehr-brand) !important;
 }
 
 .ehr-chapter-nav-link.accent {
+  border-color: var(--ehr-border-mission);
   background-color: var(--ehr-brand-soft);
   color: var(--ehr-brand) !important;
+}
+
+.ehr-focus-toggle {
+  display: none;
+  cursor: pointer;
+}
+
+@media (min-width: 1280px) {
+  .ehr-focus-toggle {
+    display: inline-flex;
+  }
+}
+
+.ehr-focus-toggle.active {
+  border-color: var(--ehr-brand);
+  background-color: var(--ehr-brand-soft);
+  color: var(--ehr-brand) !important;
+}
+
+@media (max-width: 520px) {
+  .ehr-status-seg {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
 }
 
 .ehr-review-row {
@@ -201,7 +245,7 @@ function onToggleReview(index: number, day: number) {
   align-items: center;
   gap: var(--ehr-s-3);
   margin-left: auto;
-  font-size: 13px;
+  font-size: var(--ehr-fs-caption);
 }
 
 .ehr-progress-best {

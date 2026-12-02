@@ -22,13 +22,24 @@ function optionClass(index: number) {
   const right = props.unit.answer.includes(index)
   return { selected, locked: true, right, wrong: selected && !right, missed: !selected && right }
 }
+
+function optionVerdict(index: number): string {
+  if (!props.graded) return ''
+  const selected = isPicked(index)
+  const right = props.unit.answer.includes(index)
+  if (selected && right) return '正确'
+  if (selected && !right) return '误选'
+  if (!selected && right) return props.unit.kind === 'single' ? '正确答案' : '漏选'
+  return ''
+}
 </script>
 
 <template>
   <div class="ehr-opt-list">
-    <div
+    <label
       v-for="(option, index) in unit.options"
       :key="index"
+      :for="`ehr-opt-${idPrefix}-${index}`"
       class="ehr-opt-item"
       :class="optionClass(index)"
     >
@@ -41,11 +52,15 @@ function optionClass(index: number) {
         :disabled="graded"
         @change="emit('select', index)"
       />
-      <label :for="`ehr-opt-${idPrefix}-${index}`" class="ehr-opt-label">
+      <span class="ehr-opt-label">
         <span class="ehr-opt-letter">{{ OPTION_LETTERS[index] }}</span>
         <span class="ehr-opt-text">{{ option }}</span>
-      </label>
-    </div>
+        <template v-if="optionVerdict(index)">
+          <span class="ehr-sr-only">，</span>
+          <span class="ehr-opt-verdict">{{ optionVerdict(index) }}</span>
+        </template>
+      </span>
+    </label>
   </div>
 </template>
 
@@ -61,10 +76,20 @@ function optionClass(index: number) {
   align-items: flex-start;
   gap: var(--ehr-s-3);
   padding: var(--ehr-s-3) var(--ehr-s-4);
-  border: 1.5px solid var(--ehr-border);
+  border: 1.5px solid var(--ehr-border-strong);
   border-radius: var(--ehr-r-md);
   background-color: var(--ehr-surface);
+  cursor: pointer;
   transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.ehr-opt-item:has(.ehr-opt-input:focus-visible) {
+  outline: 2.5px solid var(--ehr-brand);
+  outline-offset: 2px;
+}
+
+.ehr-opt-item.locked {
+  cursor: default;
 }
 
 .ehr-opt-item:not(.locked):hover {
@@ -99,6 +124,11 @@ function optionClass(index: number) {
   margin-top: var(--ehr-s-1);
   flex-shrink: 0;
   cursor: pointer;
+  accent-color: var(--ehr-brand);
+}
+
+.ehr-opt-input:focus-visible {
+  outline: none !important;
 }
 
 .ehr-opt-input:disabled {
@@ -107,13 +137,44 @@ function optionClass(index: number) {
 
 .ehr-opt-label {
   flex: 1;
+  min-width: 0;
   display: flex;
   align-items: baseline;
   gap: var(--ehr-s-2);
-  font-size: 15px;
+  font-size: var(--ehr-fs-base);
   line-height: 1.6;
   color: var(--ehr-ink);
-  cursor: pointer;
+}
+
+.ehr-opt-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.ehr-opt-verdict {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 0 var(--ehr-s-2);
+  border-radius: var(--ehr-r-pill);
+  font-size: var(--ehr-fs-xs);
+  font-weight: 700;
+  white-space: nowrap;
+  background-color: var(--ehr-surface);
+}
+
+.ehr-opt-item.right .ehr-opt-verdict {
+  color: var(--ehr-ok);
+  border: 1px solid var(--ehr-ok-border);
+}
+
+.ehr-opt-item.wrong .ehr-opt-verdict {
+  color: var(--ehr-bad);
+  border: 1px solid var(--ehr-bad-border);
+}
+
+.ehr-opt-item.missed .ehr-opt-verdict {
+  color: var(--ehr-ok);
+  border: 1px dashed var(--ehr-ok);
 }
 
 .ehr-opt-item.locked .ehr-opt-label {

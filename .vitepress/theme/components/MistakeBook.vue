@@ -113,6 +113,7 @@ function start() {
         data-ehr-self-managed="true"
       >
         <table>
+          <caption class="ehr-sr-only">各章节错题分布</caption>
           <thead>
             <tr>
               <th scope="col">章节</th>
@@ -144,13 +145,15 @@ function start() {
       <p v-else-if="!unmatched.length" class="ehr-mistake-empty">
         错题本目前是空的。前往任意章节讲义完成随堂自测后，未满分的题目会自动汇总到这里。
       </p>
-      <details v-if="unmatched.length">
+      <details v-if="unmatched.length" class="ehr-unmatched-box">
         <summary>待核对的历史错题（{{ unmatched.length }} 条）</summary>
-        <p>这些记录暂时无法与当前题库中的题目对应，可随备份保留，也可逐条移除。</p>
-        <ul>
-          <li v-for="[key, record] in unmatched" :key="key">
-            {{ record.chapter }} · {{ key }} · 错 {{ record.wrong }} 次
-            <button type="button" class="ehr-text-action" :aria-label="`移除历史错题 ${key}`" @click="removeMistake(key)">移除</button>
+        <p class="ehr-muted">这些记录暂时无法与当前题库中的题目对应，可随备份保留，也可逐条移除。</p>
+        <ul class="ehr-unmatched-list">
+          <li v-for="[key, record] in unmatched" :key="key" class="ehr-unmatched-row">
+            <span class="ehr-tag small ghost">{{ record.chapter }}</span>
+            <code class="ehr-unmatched-key">{{ key }}</code>
+            <span class="ehr-unmatched-count ehr-num">错 {{ record.wrong }} 次</span>
+            <button type="button" class="ehr-text-action ehr-unmatched-remove" :aria-label="`移除历史错题 ${key}`" @click="removeMistake(key)">移除</button>
           </li>
         </ul>
       </details>
@@ -183,25 +186,74 @@ function start() {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ehr-s-2);
-  font-size: 18px;
+  font-size: var(--ehr-fs-lg);
 }
 
 .ehr-filter-label {
-  font-size: 14px;
+  font-size: var(--ehr-fs-sm);
   font-weight: 600;
   color: var(--ehr-ink);
 }
 
 .ehr-mistake-empty {
   margin: var(--ehr-s-3) 0 0 !important;
-  font-size: 14.5px;
+  font-size: var(--ehr-fs-body-sm);
   color: var(--ehr-ink-2);
 }
 
 .ehr-session-note {
   margin: 0 0 var(--ehr-s-2) !important;
-  font-size: 13.5px;
+  font-size: var(--ehr-fs-sm);
   font-weight: 600;
   color: var(--ehr-ink-2);
+}
+
+.ehr-unmatched-box {
+  margin-top: var(--ehr-s-4);
+  padding-top: var(--ehr-s-3);
+  border-top: 1px solid var(--ehr-border);
+}
+
+.ehr-unmatched-box summary {
+  cursor: pointer;
+  min-block-size: 32px;
+  padding-block: var(--ehr-s-1);
+  font-size: var(--ehr-fs-sm);
+  font-weight: 600;
+  color: var(--ehr-ink-2);
+}
+
+.ehr-unmatched-list {
+  list-style: none;
+  margin: var(--ehr-s-3) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ehr-s-2);
+}
+
+.ehr-unmatched-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ehr-s-2) var(--ehr-s-3);
+  padding: var(--ehr-s-2) var(--ehr-s-3);
+  border: 1px solid var(--ehr-border);
+  border-radius: var(--ehr-r-sm);
+  background-color: var(--ehr-surface-subtle);
+}
+
+.ehr-unmatched-key {
+  font-size: var(--ehr-fs-caption);
+  color: var(--ehr-ink);
+}
+
+.ehr-unmatched-count {
+  font-size: var(--ehr-fs-caption);
+  color: var(--ehr-ink-2);
+}
+
+.ehr-unmatched-remove {
+  margin-left: auto;
 }
 </style>
