@@ -64,6 +64,8 @@ function cjkTokenize(text: string): string[] {
   return out
 }
 
+const lightThemeColor = '#1E4EC7'
+
 export default defineConfig({
   lang: 'zh-CN',
   title: '中级经济师·人力资源',
@@ -87,7 +89,12 @@ export default defineConfig({
   ],
   head: [
     ['meta', { name: 'color-scheme', content: 'light dark' }],
-    ['meta', { name: 'theme-color', content: '#1E4EC7', 'data-ehr-theme-color': 'true' }],
+    ['meta', {
+      name: 'theme-color',
+      content: lightThemeColor,
+      'data-ehr-theme-light': lightThemeColor,
+      'data-ehr-theme-dark': '#0E1522'
+    }],
     ['link', { rel: 'preconnect', href: 'https://fonts.googleapis.com' }],
     ['link', { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' }],
     [

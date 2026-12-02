@@ -16,9 +16,6 @@ const { isDark } = useData()
 const route = useRoute()
 const { closeScreen, isScreenOpen } = useNav()
 
-const LIGHT_THEME_COLOR = '#1E4EC7'
-const DARK_THEME_COLOR = '#0E1522'
-
 const mounted = ref(false)
 const examDate = computed(() => (mounted.value && state.examDate ? state.examDate : DEFAULT_EXAM_DATE))
 let stopClock: (() => void) | undefined
@@ -49,15 +46,12 @@ function observeDocTables() {
   stopObservingTables = wraps.length ? observeScrollableTables(wraps).disconnect : undefined
 }
 
-function syncDocumentTheme(dark: boolean) {
+function syncBrowserThemeColor(dark: boolean) {
   if (typeof document === 'undefined') return
-  document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
-  const meta =
-    document.querySelector<HTMLMetaElement>('meta[name="theme-color"][data-ehr-theme-color]') ??
-    document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
-  if (meta) {
-    meta.setAttribute('content', dark ? DARK_THEME_COLOR : LIGHT_THEME_COLOR)
-  }
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"][data-ehr-theme-light]')
+  if (!meta) return
+  const color = dark ? meta.dataset.ehrThemeDark : meta.dataset.ehrThemeLight
+  if (color) meta.content = color
 }
 
 function onOpenExamDate(e: Event) {
@@ -82,7 +76,7 @@ onMounted(() => {
   observeLocalNav()
   window.addEventListener('resize', onResize)
   mounted.value = true
-  syncDocumentTheme(isDark.value)
+  syncBrowserThemeColor(isDark.value)
   nextTick(() => {
     observeLocalNav()
     observeDocTables()
@@ -98,9 +92,10 @@ onBeforeUnmount(() => {
   stopObservingTables?.()
 })
 
-watch(isDark, (dark) => {
-  syncDocumentTheme(dark)
-})
+// VitePress 会在站内换页时重建页头，待更新后重新应用当前主题色。
+watch([isDark, () => route.data], ([dark]) => {
+  syncBrowserThemeColor(dark)
+}, { flush: 'post' })
 
 watch(
   () => route.path,
