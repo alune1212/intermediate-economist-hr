@@ -10,10 +10,10 @@
 
 ## 本地运行
 
-需要 Node.js 22.18+（推荐 24+，校验脚本直接加载 `.ts` 章节清单）。
+本地开发与 CI 使用 [.node-version](./.node-version) 指定的 Node.js 版本。校验脚本直接加载 TypeScript，最低支持版本由 [package.json](./package.json) 的 `engines.node` 声明。
 
 ```bash
-npm install
+npm ci
 npm run dev       # 本地开发预览 http://localhost:5173/intermediate-economist-hr/
 npm run typecheck # TypeScript 与 Vue 组件静态类型检查
 npm test          # 运行回归单元测试
@@ -23,7 +23,7 @@ npm run preview   # 预览构建结果
 
 ## 部署到 GitHub Pages
 
-1. 推送到 `main` 分支（Pull Request 也会自动触发完整的 5 道验证门禁）。
+1. 推送到 `main` 分支。拉取请求也会运行同一套 `npm run check` 门禁。
 2. 在仓库 **Settings → Pages** 中，把 **Source** 设为 **GitHub Actions**。
 3. `.github/workflows/ci.yml` 会在验证与构建通过后自动发布到 `https://<用户名>.github.io/intermediate-economist-hr/`。
 
