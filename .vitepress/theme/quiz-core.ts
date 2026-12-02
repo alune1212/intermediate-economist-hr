@@ -185,12 +185,13 @@ export function fullScore(u: Unit): number {
   return u.kind === 'single' ? 1 : 2
 }
 
+export const PARTIAL_OPTION_SCORE = 0.5
+
 /** 按考试规则计分：多选/案例错选不得分，少选每个正确选项得 0.5 分 */
 export function scoreUnit(u: Unit, picked: number[]): number {
   if (!picked.length) return 0
   const ans = new Set(u.answer)
   if (picked.some((p) => !ans.has(p))) return 0
-  if (u.kind === 'single') return 1
-  if (picked.length === ans.size) return 2
-  return 0.5 * picked.length
+  if (u.kind === 'single' || picked.length === ans.size) return fullScore(u)
+  return PARTIAL_OPTION_SCORE * picked.length
 }

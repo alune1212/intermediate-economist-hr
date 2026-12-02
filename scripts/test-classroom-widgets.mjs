@@ -292,6 +292,71 @@ test('Quiz 在可见活动面板内分别精确渲染逐题闯关、整卷总览
   mistakesMount.unmount()
 })
 
+test('Quiz 两模式共享选择与解析，保留独立控件关联和逐题解析焦点', async (t) => {
+  const { doc } = setupDomGlobals()
+  storeMod.loadState()
+  await storeMod.resetState()
+  const units = quizCore.flatten(sampleQuizFile)
+  units[1].answer = [0, 2]
+  const mounted = mountTestComponent(Quiz, { units, mode: 'mistakes' })
+  t.after(mounted.unmount)
+  await mounted.nextTick()
+
+  const tabs = mounted.root.findAll((n) => n.props.role === 'tab')
+  const [step, paper] = mounted.root.findAll((n) => n.props.role === 'tabpanel')
+  const radios = mounted.root.findAll((n) => n.tag === 'input' && n.props.type === 'radio')
+  assert.equal(new Set(radios.map((n) => n.props.name)).size, 2)
+  assert.equal(new Set(radios.map((n) => n.props.id)).size, 8)
+  for (const radio of radios) {
+    assert.ok(mounted.root.find((n) => n.tag === 'label' && n.props.for === radio.props.id))
+  }
+
+  const segments = mounted.root.findAll((n) => n.props.class?.includes('ehr-seg-pill'))
+  segments[1].click()
+  await mounted.nextTick()
+  const inputs = (panel) => panel.findAll((n) => n.tag === 'input' && n.props.name?.endsWith(units[1].key))
+  const stepInputs = inputs(step)
+  const paperInputs = inputs(paper)
+  assert.equal(stepInputs.length, 4)
+  assert.equal(paperInputs.length, 4)
+  assert.ok([...stepInputs, ...paperInputs].every((n) => n.props.type === 'checkbox'))
+  assert.equal(paper.findAll((n) => n.props.class === 'ehr-material').length, 1)
+
+  function pick(input) {
+    input.dispatchEvent({ type: 'change', target: input })
+  }
+
+  pick(stepInputs[0])
+  await mounted.nextTick()
+  assert.equal(paperInputs[0].props.checked, true)
+  tabs[1].click()
+  await mounted.nextTick()
+  pick(paperInputs[1])
+  await mounted.nextTick()
+  assert.equal(stepInputs[1].props.checked, true)
+  pick(paperInputs[1])
+  tabs[0].click()
+  await mounted.nextTick()
+  assert.equal(stepInputs[1].props.checked, undefined)
+
+  step.find((n) => n.tag === 'button' && n.textContent().includes('检查答案')).click()
+  await mounted.nextTick()
+  assert.ok([...stepInputs, ...paperInputs].every((n) => n.props.disabled))
+  assert.match(stepInputs[2].parent.props.class, /\bmissed\b/)
+  assert.match(paperInputs[2].parent.props.class, /\bmissed\b/)
+  const explanation = (panel) => panel.find((n) => (n.props.class ?? '').split(' ').includes('ehr-explain'))
+  const stepExplanation = explanation(step)
+  const paperExplanation = explanation(paper)
+  assert.equal(doc.activeElement, stepExplanation)
+  assert.equal(stepExplanation.props.role, 'region')
+  assert.equal(stepExplanation.props['aria-label'], '第 2 题判分与解析')
+  assert.equal(stepExplanation.props.tabindex, '-1')
+  assert.equal(paperExplanation.props.role, undefined)
+  assert.equal(paperExplanation.props.tabindex, undefined)
+  assert.equal(stepExplanation.textContent(), paperExplanation.textContent())
+  assert.match(stepExplanation.textContent(), /少选，得 0.5 分（满分 2 分）/)
+})
+
 test('QuickCheck 使用原生按钮支持直接改选、稳定可访问名称、状态播报、依据展示与重选回焦且不写错题本', async () => {
   const { doc } = setupDomGlobals()
   storeMod.loadState()
