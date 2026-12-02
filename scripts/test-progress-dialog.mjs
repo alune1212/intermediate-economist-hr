@@ -235,8 +235,10 @@ test('ProgressIO 导入缺失 reviews 数组的旧版备份时自动规范化且
   mounted.unmount()
 })
 
-test('LegalQuickDialog 在宽屏矮窗仅纵向溢出时同样设置 tabindex="0" 以支持键盘滚动', async () => {
+test('LegalQuickDialog 开窗重测纵向溢出，窗口缩放后更新停靠点，卸载时清理监听', async (t) => {
   setupDomGlobals()
+  const add = t.mock.method(window, 'addEventListener')
+  const remove = t.mock.method(window, 'removeEventListener')
   const mounted = mountTestComponent(LegalQuickDialog)
   await mounted.nextTick()
 
@@ -255,6 +257,13 @@ test('LegalQuickDialog 在宽屏矮窗仅纵向溢出时同样设置 tabindex="0
   mounted.vm.open()
   await mounted.nextTick()
   await mounted.nextTick()
-  assert.equal(wrap.props.tabindex, 0, '仅纵向溢出时也必须设置 tabindex=0 供键盘上下滚动')
+  assert.equal(wrap.getAttribute('tabindex'), '0', '仅纵向溢出时也必须设置 tabindex=0 供键盘上下滚动')
+
+  const listener = add.mock.calls.find(({ arguments: args }) => args[0] === 'resize')?.arguments[1]
+  assert.equal(typeof listener, 'function')
+  wrap.clientHeight = 640
+  listener()
+  assert.equal(wrap.getAttribute('tabindex'), null)
   mounted.unmount()
+  assert.deepEqual(remove.mock.calls.map(({ arguments: args }) => args), [['resize', listener]])
 })

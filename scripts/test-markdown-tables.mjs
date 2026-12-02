@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createMarkdownRenderer, resolveConfig } from 'vitepress'
+import { observeScrollableTables } from '../.vitepress/theme/scrollable-tables.ts'
 import {
   analyzeRawFlashcardTokens,
   auditFlashcardHtml,
@@ -9,6 +10,39 @@ import {
   inspectHtmlBootstrapAndPreloads,
   isValidVitePressAppEntry
 } from './build-audit-utils.mjs'
+import { TestNode } from './vue-harness.mjs'
+
+test('滚动区观察包裹层和内表，任一轴溢出才进入 Tab 顺序', (t) => {
+  const table = new TestNode('table')
+  const region = Object.assign(new TestNode('div'), {
+    firstElementChild: table,
+    clientWidth: 200,
+    scrollWidth: 300,
+    clientHeight: 100,
+    scrollHeight: 101
+  })
+  const observed = []
+  let onResize
+  let disconnected = false
+  globalThis.ResizeObserver = class {
+    constructor(callback) { onResize = callback }
+    observe(target) { observed.push(target) }
+    disconnect() { disconnected = true }
+  }
+  t.after(() => { delete globalThis.ResizeObserver })
+
+  const { disconnect } = observeScrollableTables([region])
+  assert.deepEqual(observed, [region, table])
+  assert.equal(region.getAttribute('tabindex'), '0')
+  region.scrollWidth = 201
+  onResize([{ target: table }])
+  assert.equal(region.getAttribute('tabindex'), null)
+  region.scrollHeight = 102
+  onResize([{ target: region }])
+  assert.equal(region.getAttribute('tabindex'), '0')
+  disconnect()
+  assert.equal(disconnected, true)
+})
 
 test('具名滚动区内的 Markdown 表格保留属性与表头语义，内表不再占默认 Tab 停靠点', async () => {
   const root = fileURLToPath(new URL('../', import.meta.url))

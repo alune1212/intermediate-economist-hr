@@ -8,6 +8,7 @@ import { loadState, retryStorage, state, storageError } from './store'
 import { daysToExam as daysLeft, startStudyClock } from './study-clock'
 import { openExamDateDialog } from './dialog'
 import { syncLocalNavVisibility, syncRouteSearch } from './navigation'
+import { observeScrollableTables } from './scrollable-tables'
 import ExamDateDialog from './components/ExamDateDialog.vue'
 
 const { Layout } = DefaultTheme
@@ -21,7 +22,7 @@ const DARK_THEME_COLOR = '#0E1522'
 const mounted = ref(false)
 const examDate = computed(() => (mounted.value && state.examDate ? state.examDate : DEFAULT_EXAM_DATE))
 let stopClock: (() => void) | undefined
-let tableResizeObserver: ResizeObserver | null = null
+let stopObservingTables: (() => void) | undefined
 let localNavObserver: ResizeObserver | null = null
 
 function observeLocalNav() {
@@ -41,41 +42,11 @@ onContentUpdated(() => {
   observeDocTables()
 })
 
-function updateWrapFocusable(el: HTMLElement) {
-  if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) {
-    el.setAttribute('tabindex', '0')
-  } else {
-    el.removeAttribute('tabindex')
-  }
-}
-
 function observeDocTables() {
-  if (typeof document === 'undefined') return
-  tableResizeObserver?.disconnect()
-  tableResizeObserver = null
-
+  if (!mounted.value) return
+  stopObservingTables?.()
   const wraps = Array.from(document.querySelectorAll<HTMLElement>('.vp-doc .ehr-table-wrap:not([data-ehr-self-managed])'))
-  if (!wraps.length) return
-
-  for (const w of wraps) {
-    updateWrapFocusable(w)
-  }
-
-  if (typeof ResizeObserver !== 'undefined') {
-    tableResizeObserver = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        const el = entry.target as HTMLElement
-        const wrap = el.classList.contains('ehr-table-wrap') ? el : el.closest<HTMLElement>('.ehr-table-wrap')
-        if (wrap) updateWrapFocusable(wrap)
-      }
-    })
-    for (const w of wraps) {
-      tableResizeObserver.observe(w)
-      if (w.firstElementChild) {
-        tableResizeObserver.observe(w.firstElementChild)
-      }
-    }
-  }
+  stopObservingTables = wraps.length ? observeScrollableTables(wraps).disconnect : undefined
 }
 
 function syncDocumentTheme(dark: boolean) {
@@ -119,12 +90,12 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  mounted.value = false
   stopClock?.()
   window.removeEventListener('resize', onResize)
   localNavObserver?.disconnect()
   localNavObserver = null
-  tableResizeObserver?.disconnect()
-  tableResizeObserver = null
+  stopObservingTables?.()
 })
 
 watch(isDark, (dark) => {
