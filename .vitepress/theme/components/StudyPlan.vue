@@ -89,9 +89,13 @@ function onOpenExamDate(e: Event) {
         <span class="ehr-muted ehr-num">{{ p.start }} 至 {{ p.end }}</span>
       </div>
 
-      <div v-if="p.state === 'current'" class="ehr-bar thin" aria-hidden="true">
-        <div :style="{ width: `${p.pct}%` }" />
-      </div>
+      <progress
+        v-if="p.state === 'current'"
+        class="ehr-progress-native thin ehr-phase-progress"
+        :value="p.pct"
+        max="100"
+        :aria-label="`阶段 ${p.index} ${p.name} 时间进度 ${p.pct}%`"
+      />
 
       <p class="ehr-phase-goal">{{ p.goal }}</p>
       <ul class="ehr-phase-tasks">
@@ -157,6 +161,10 @@ function onOpenExamDate(e: Event) {
   gap: var(--ehr-s-2);
 }
 
+.ehr-phase-progress {
+  margin: var(--ehr-s-1) 0 var(--ehr-s-2);
+}
+
 .ehr-phase-goal {
   margin: var(--ehr-s-2) 0 var(--ehr-s-3) !important;
   color: var(--ehr-ink);
@@ -168,7 +176,7 @@ function onOpenExamDate(e: Event) {
 
 .ehr-phase-milestone {
   margin: 0 !important;
-  font-size: 14px;
+  font-size: var(--ehr-fs-sm);
   color: var(--ehr-ink-2);
 }
 </style>

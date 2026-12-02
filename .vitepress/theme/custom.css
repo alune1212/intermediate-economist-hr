@@ -10,6 +10,68 @@
   border-bottom: 1px solid var(--ehr-border);
 }
 
+/* 滚动感知顶栏阴影（modern-web-guidance: state-aware-sticky-headers，贴顶轻盈、滚动显影） */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .VPNavBar {
+      animation: ehr-nav-elevate linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 24px;
+    }
+  }
+}
+
+@keyframes ehr-nav-elevate {
+  from {
+    box-shadow: none;
+  }
+  to {
+    box-shadow: var(--ehr-shadow-nav);
+  }
+}
+
+/* 纯 CSS 滚动阅读进度条（modern-web-guidance: scroll-progress-indicator，桌面三栏下避让左侧目录栏） */
+.ehr-reading-progress {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .ehr-reading-progress {
+      display: block;
+      position: fixed;
+      inset-block-start: var(--vp-nav-height, 64px);
+      inset-inline-start: 0;
+      inset-inline-end: 0;
+      block-size: 2px;
+      background-color: var(--ehr-brand);
+      transform-origin: 0 50%;
+      z-index: 29;
+      pointer-events: none;
+      animation: ehr-grow-progress auto linear;
+      animation-timeline: scroll(root block);
+    }
+
+    @media (min-width: 960px) {
+      html:not(.ehr-focus-reading) .Layout:has(.VPSidebar) .ehr-reading-progress {
+        inset-inline-start: max(
+          var(--vp-sidebar-width, 272px),
+          calc((100% - var(--vp-layout-max-width, 1440px)) / 2 + var(--vp-sidebar-width, 272px))
+        );
+      }
+    }
+  }
+}
+
+@keyframes ehr-grow-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
 .VPNavBar .content-body {
   background-color: transparent !important;
 }
@@ -22,37 +84,186 @@
   white-space: nowrap;
 }
 
-.VPNavBarMenuLink {
-  display: inline-flex;
+.VPNavBarMenu .list {
   align-items: center;
-  font-weight: 600 !important;
-  white-space: nowrap;
+  gap: var(--ehr-s-1);
+}
+
+.VPNavBarMenu .list > li {
+  display: flex;
+  align-items: center;
+}
+
+.VPNavBarMenu .VPNavBarMenuLink {
+  display: inline-flex !important;
+  align-items: center;
+  min-height: 36px !important;
+  min-block-size: 36px !important;
+  height: auto !important;
+  padding: var(--ehr-s-1) var(--ehr-s-3) !important;
+  margin: 0 !important;
   border-radius: var(--ehr-r-sm);
-  padding: 0 var(--ehr-s-3) !important;
+  font-size: var(--ehr-fs-sm) !important;
+  font-weight: 600 !important;
   line-height: 1.4 !important;
-  min-block-size: 36px;
-  margin: auto 4px;
+  white-space: nowrap;
   transition: color 0.16s ease, background-color 0.16s ease;
 }
 
-.VPNavBarMenuLink:hover {
+.VPNavBarMenu .VPNavBarMenuLink:hover {
   background-color: var(--ehr-surface-subtle);
   color: var(--ehr-ink);
 }
 
-.VPNavBarMenuLink.active {
+.VPNavBarMenu .VPNavBarMenuLink.active {
   color: var(--ehr-brand) !important;
   background-color: var(--ehr-brand-soft);
 }
 
-.VPLocalSearchBox,
-.VPNavBarSearch .DocSearch-Button {
-  border-radius: var(--ehr-r-sm);
+/* 首页双模式 3D 主视觉零闪烁切换（由 VitePress 首绘前注入的 html.dark 类直接驱动） */
+.ehr-hero-pic-light {
+  display: block;
+}
+
+.ehr-hero-pic-dark {
+  display: none;
+}
+
+html.dark .ehr-hero-pic-light {
+  display: none;
+}
+
+html.dark .ehr-hero-pic-dark {
+  display: block;
+}
+
+/* 顶栏与移动端抽屉主题切换按钮实体高度统一升至 24px（WCAG 2.5.8 原生盒模型达标），并辅以扩展热区 */
+.VPSwitchAppearance {
+  position: relative;
+  height: 24px !important;
+  border-color: var(--ehr-border-strong) !important;
+}
+
+.VPSwitchAppearance .check {
+  top: 2px !important;
+}
+
+.VPSwitchAppearance::after {
+  content: "";
+  position: absolute;
+  inset: -6px -4px;
+}
+
+/* 桌面搜索条使用轻量边框胶囊；移动端保持透明居中图标钮，绝不撑满 64px 顶栏高度 */
+@media (min-width: 768px) {
+  .VPNavBarSearch .VPNavBarSearchButton,
+  .VPNavBarSearch .DocSearch-Button {
+    border-radius: var(--ehr-r-sm);
+    border: 1px solid var(--ehr-border);
+    background-color: var(--ehr-surface-subtle);
+    transition: border-color 0.16s ease, background-color 0.16s ease;
+  }
+
+  .VPNavBarSearch .VPNavBarSearchButton:hover,
+  .VPNavBarSearch .DocSearch-Button:hover {
+    border-color: var(--ehr-brand);
+    background-color: var(--ehr-surface);
+  }
+}
+
+@media (max-width: 767px) {
+  .VPNavBarSearch .VPNavBarSearchButton,
+  .VPNavBarSearch .DocSearch-Button {
+    inline-size: 40px !important;
+    block-size: 40px !important;
+    padding: 0 !important;
+    margin-block: auto;
+    justify-content: center;
+    border: none !important;
+    border-radius: var(--ehr-r-sm);
+    background-color: transparent !important;
+    transition: background-color 0.16s ease;
+  }
+
+  .VPNavBarSearch .VPNavBarSearchButton:hover,
+  .VPNavBarSearch .DocSearch-Button:hover {
+    background-color: var(--ehr-surface-subtle) !important;
+  }
+}
+
+.VPLocalSearchBox .shell {
+  border-radius: var(--ehr-r-lg) !important;
+  border: none !important;
+  background-color: var(--ehr-surface) !important;
+  box-shadow: var(--ehr-shadow-modal);
+}
+
+.VPLocalSearchBox .search-bar {
+  border-radius: var(--ehr-r-md) !important;
+  border-color: var(--ehr-border-strong) !important;
+  background-color: var(--ehr-surface-subtle);
+}
+
+.VPLocalSearchBox .search-bar:focus-within {
+  border-color: var(--ehr-brand) !important;
+  background-color: var(--ehr-surface);
+}
+
+.VPLocalSearchBox .result.selected {
+  border-color: var(--ehr-brand) !important;
+  background-color: var(--ehr-brand-soft) !important;
+}
+
+/* 克制本地搜索命中高亮，避免中文二元分词产生满屏高饱和蓝块干扰扫读 */
+.VPLocalSearchBox mark {
+  background-color: var(--ehr-brand-soft) !important;
+  color: var(--ehr-brand) !important;
+  font-weight: 700;
+  padding-inline: 2px;
+  border-radius: 3px;
+}
+
+.VPLocalSearchBox .result.selected mark {
+  background-color: var(--ehr-surface) !important;
+  color: var(--ehr-brand) !important;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* 移动端全屏导航抽屉统一样式 */
+.VPNavScreen {
+  background-color: var(--ehr-surface) !important;
+}
+
+.VPNavScreen .VPNavScreenMenuLink {
+  min-block-size: 44px;
+  display: flex;
+  align-items: center;
+  font-size: var(--ehr-fs-base);
+  font-weight: 600;
+  color: var(--ehr-ink);
+  border-bottom-color: var(--ehr-border);
+}
+
+.VPNavScreen .VPNavScreenMenuLink.active {
+  color: var(--ehr-brand);
 }
 
 .VPSidebar {
   background-color: var(--ehr-surface) !important;
   border-right: 1px solid var(--ehr-border);
+}
+
+.VPSidebarItem.is-active > .item .link {
+  background-color: var(--ehr-brand-soft);
+  border-radius: var(--ehr-r-sm);
+  padding-inline: var(--ehr-s-2);
+  margin-inline: calc(var(--ehr-s-2) * -1);
+}
+
+.VPSidebarItem.is-active > .item .link > .text {
+  color: var(--ehr-brand) !important;
+  font-weight: 700;
 }
 
 .VPFooter {
@@ -65,7 +276,116 @@
   padding-bottom: 0;
 }
 
-/* 文档正文阅读页：使用纯净白底主卡片质感承托长文，避免冷硬技术手册感 */
+/* 桌面端专注精读视图（收起左右侧栏，居中呈现沉浸阅读纸面） */
+.ehr-focus-exit {
+  display: none;
+}
+
+@media (min-width: 1280px) {
+  .ehr-focus-exit {
+    position: fixed;
+    inset-block-start: calc(var(--vp-nav-height, 64px) + var(--ehr-s-4));
+    inset-inline-end: var(--ehr-s-6);
+    z-index: 28;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 36px;
+    padding: var(--ehr-s-1) var(--ehr-s-3);
+    border-radius: var(--ehr-r-sm);
+    border: 1.5px solid var(--ehr-border-strong);
+    background-color: var(--ehr-surface);
+    color: var(--ehr-brand);
+    font-size: var(--ehr-fs-caption);
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: var(--ehr-shadow-card);
+    transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+  }
+
+  .ehr-focus-exit:hover {
+    border-color: var(--ehr-brand);
+    background-color: var(--ehr-brand-soft);
+  }
+
+  html.ehr-focus-reading .VPSidebar,
+  html.ehr-focus-reading .VPDoc .aside {
+    display: none !important;
+  }
+
+  html.ehr-focus-reading .VPContent.has-sidebar {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+
+  html.ehr-focus-reading .VPNavBar.has-sidebar .wrapper {
+    padding-left: var(--ehr-s-8) !important;
+    padding-right: var(--ehr-s-8) !important;
+  }
+
+  html.ehr-focus-reading .VPNavBar.has-sidebar .title {
+    position: static;
+    width: auto;
+    height: var(--vp-nav-height, 64px);
+    display: flex;
+    align-items: center;
+    padding: 0;
+    border-bottom: none;
+    background: transparent;
+  }
+
+  html.ehr-focus-reading .VPNavBar.has-sidebar .content {
+    padding-left: var(--ehr-s-6) !important;
+    padding-right: 0 !important;
+  }
+
+  html.ehr-focus-reading .VPNavBar.has-sidebar .divider {
+    padding-left: 0 !important;
+  }
+
+  html.ehr-focus-reading,
+  html.ehr-focus-reading body,
+  html.ehr-focus-reading .VPContent,
+  html.ehr-focus-reading .VPFooter {
+    background-color: var(--ehr-surface) !important;
+    color: var(--ehr-ink);
+  }
+
+  html.ehr-focus-reading .VPDoc {
+    padding-top: var(--ehr-s-7) !important;
+  }
+
+  html.ehr-focus-reading .VPDoc .container {
+    max-width: 820px !important;
+    margin-inline: auto !important;
+  }
+
+  html.ehr-focus-reading .VPDoc .content {
+    padding: 0 var(--ehr-s-4) var(--ehr-s-12) !important;
+  }
+
+  html.ehr-focus-reading .VPDoc .content-container {
+    max-width: 780px !important;
+    margin-inline: auto !important;
+    background: transparent;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  /* 专注阅读纸面下，内嵌学习工具卡改用薄雾微降底色，保持清晰单层层次且零卡片套娃 */
+  html.ehr-focus-reading :is(.ehr-card, .ehr-q-stage, .ehr-paper-item, .ehr-quick-check, .ehr-table-wrap, .ehr-flashcard-item) {
+    background-color: var(--ehr-canvas);
+    color: var(--ehr-ink);
+  }
+
+  /* 专注阅读数据表的左右滚动遮罩同步切换为 --ehr-canvas 渐变，彻底消除边缘偏白色差 */
+  html.ehr-focus-reading .ehr-table-wrap {
+    --ehr-surface-mask-start: var(--ehr-canvas-mask-start);
+    --ehr-surface-mask-end: var(--ehr-canvas-mask-end);
+  }
+}
+
+/* 文档正文阅读页：清晰的标题邻近节奏与温和阅读排印 */
 .VPDoc .content-container {
   max-width: 780px;
 }
@@ -80,14 +400,48 @@
   overflow-wrap: break-word;
 }
 
+.vp-doc h1 {
+  font-size: clamp(1.5rem, 1.25rem + 0.8vw, 1.875rem);
+  line-height: 1.32;
+}
+
+.vp-doc h2 {
+  margin-top: var(--ehr-s-10);
+  margin-bottom: var(--ehr-s-4);
+  font-size: var(--ehr-fs-xl);
+  line-height: 1.36;
+}
+
+.vp-doc h3 {
+  margin-top: var(--ehr-s-7);
+  margin-bottom: var(--ehr-s-2);
+  font-size: var(--ehr-fs-lg);
+  line-height: 1.4;
+}
+
 .vp-doc p {
+  font-size: var(--ehr-fs-md);
   line-height: 1.85;
   color: var(--ehr-ink);
   text-wrap: pretty;
 }
 
 .vp-doc li {
+  font-size: var(--ehr-fs-md);
   line-height: 1.82;
+}
+
+.vp-doc blockquote {
+  border: 1px solid var(--ehr-border);
+  background-color: var(--ehr-surface-subtle);
+  border-radius: var(--ehr-r-sm);
+  padding: var(--ehr-s-3) var(--ehr-s-4);
+  color: var(--ehr-ink-2);
+}
+
+.vp-doc blockquote > p {
+  font-size: var(--ehr-fs-base);
+  color: var(--ehr-ink-2);
 }
 
 .vp-doc a {
@@ -121,7 +475,7 @@
   min-block-size: 44px;
   padding: var(--ehr-s-2) var(--ehr-s-5);
   border-radius: var(--ehr-r-md);
-  font-size: 15px;
+  font-size: var(--ehr-fs-base);
   font-weight: 600;
   line-height: 1.25;
   white-space: nowrap;
@@ -160,6 +514,11 @@
   background-color: var(--ehr-brand-soft);
 }
 
+.ehr-btn-outline:active:not(:disabled):not([aria-disabled="true"]),
+.ehr-btn:active:not(:disabled):not([aria-disabled="true"]) {
+  transform: translateY(1px);
+}
+
 .ehr-btn.primary {
   background-color: var(--ehr-brand);
   color: var(--ehr-ink-on-accent) !important;
@@ -194,7 +553,7 @@
   min-block-size: 36px;
   padding: var(--ehr-s-1) var(--ehr-s-3);
   border-radius: var(--ehr-r-sm);
-  font-size: 13.5px;
+  font-size: var(--ehr-fs-sub);
 }
 
 /* 文本操作按钮 / 链接 */
@@ -205,7 +564,7 @@
   min-block-size: 36px;
   padding: var(--ehr-s-1) var(--ehr-s-2);
   border-radius: var(--ehr-r-sm);
-  font-size: 14px;
+  font-size: var(--ehr-fs-sm);
   font-weight: 600;
   color: var(--ehr-brand) !important;
   white-space: nowrap;
@@ -218,11 +577,25 @@
   color: var(--ehr-brand-deep) !important;
 }
 
-/* 标准无障碍 Tablist（形状下划线 + 颜色双重指示，不改变尺寸） */
+/* 标准无障碍 Tablist（形状下划线 + 颜色双重指示，支持横向滚停与溢出渐隐提示） */
+@property --ehr-tab-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --ehr-tab-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 .ehr-tablist {
   display: inline-flex;
   flex-wrap: nowrap;
   overflow-x: auto;
+  scroll-snap-type: inline proximity;
+  scroll-padding-inline: var(--ehr-s-4);
   max-width: 100%;
   padding: var(--ehr-s-1);
   gap: var(--ehr-s-1);
@@ -231,13 +604,41 @@
   border-radius: var(--ehr-r-md);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll(self inline)) {
+    .ehr-tablist {
+      --ehr-tab-fade-size: 2rem;
+      mask:
+        linear-gradient(var(--ehr-ink), var(--ehr-ink)) no-clip subtract,
+        linear-gradient(to right, var(--ehr-ink), transparent) 0 0 / var(--ehr-tab-fade-start) 100% no-repeat no-clip,
+        linear-gradient(to right, transparent, var(--ehr-ink)) 100% 0 / var(--ehr-tab-fade-end) 100% no-repeat no-clip;
+      animation: ehr-tab-reveal-start linear both, ehr-tab-hide-end linear both;
+      animation-timeline: scroll(self inline);
+      animation-range: 0 var(--ehr-tab-fade-size), calc(100% - var(--ehr-tab-fade-size)) 100%;
+    }
+  }
+}
+
+@keyframes ehr-tab-reveal-start {
+  to {
+    --ehr-tab-fade-start: var(--ehr-tab-fade-size);
+  }
+}
+
+@keyframes ehr-tab-hide-end {
+  from {
+    --ehr-tab-fade-end: var(--ehr-tab-fade-size);
+  }
+}
+
 .ehr-tab {
   position: relative;
   flex: none;
+  scroll-snap-align: start;
   padding: var(--ehr-s-2) var(--ehr-s-4);
   min-block-size: 40px;
   border-radius: var(--ehr-r-sm);
-  font-size: 14px;
+  font-size: var(--ehr-fs-sm);
   font-weight: 600;
   color: var(--ehr-ink-2);
   white-space: nowrap;
@@ -277,7 +678,7 @@
 
 .ehr-muted {
   color: var(--ehr-ink-2);
-  font-size: 14px;
+  font-size: var(--ehr-fs-sm);
 }
 
 .ehr-label {
@@ -292,7 +693,7 @@
   align-items: center;
   padding: var(--ehr-s-1) var(--ehr-s-3);
   border-radius: var(--ehr-r-pill);
-  font-size: 12.5px;
+  font-size: var(--ehr-fs-note);
   font-weight: 700;
   background-color: var(--ehr-brand-soft);
   color: var(--ehr-brand);
@@ -306,7 +707,7 @@
 }
 
 .ehr-tag.small {
-  font-size: 12px;
+  font-size: var(--ehr-fs-xs);
   padding: var(--ehr-s-1) var(--ehr-s-2);
 }
 
@@ -337,7 +738,7 @@
   align-items: center;
   padding: var(--ehr-s-1) var(--ehr-s-3);
   border-radius: var(--ehr-r-pill);
-  font-size: 12.5px;
+  font-size: var(--ehr-fs-note);
   font-weight: 700;
   background-color: var(--ehr-surface-subtle);
   color: var(--ehr-ink-3);
@@ -445,11 +846,40 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
   margin-bottom: var(--ehr-s-4);
 }
 
-.ehr-dialog-head h1 {
+.ehr-dialog-head .ehr-dialog-title {
   margin: 0;
-  font-size: 20px;
+  font-family: var(--ehr-font-display);
+  font-size: var(--ehr-fs-h2);
+  font-weight: 700;
   line-height: 1.35;
   color: var(--ehr-ink);
+}
+
+.ehr-dialog-close {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 36px;
+  min-block-size: 36px;
+  border-radius: var(--ehr-r-sm);
+  border: 1px solid var(--ehr-border-strong);
+  background-color: var(--ehr-surface);
+  color: var(--ehr-ink-2);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.ehr-dialog-close:hover {
+  border-color: var(--ehr-brand);
+  color: var(--ehr-brand);
+  background-color: var(--ehr-brand-soft);
+}
+
+@media (pointer: coarse) {
+  .ehr-dialog-close {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
 }
 
 /* 文档底部上下章翻页按钮交互边框对比度满足 WCAG 非文本 3:1 要求 */
@@ -515,8 +945,14 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
   text-align: left;
   vertical-align: top;
   background-color: transparent;
-  font-size: 14.5px;
+  font-size: var(--ehr-fs-body-sm);
   line-height: 1.65;
+}
+
+/* 3 列及以上数据表保护首列最小宽度，避免出现 2 字一行的窄竖条 */
+.vp-doc .ehr-table-wrap tr:has(:nth-child(3)) > :first-child,
+.ehr-table-wrap tr:has(:nth-child(3)) > :first-child {
+  min-inline-size: 7.5rem;
 }
 
 .vp-doc .ehr-table-wrap thead th,
@@ -540,8 +976,13 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
   .ehr-table-wrap th,
   .ehr-table-wrap td {
     padding: var(--ehr-s-2) var(--ehr-s-3);
-    font-size: 13.5px;
+    font-size: var(--ehr-fs-sub);
     min-width: 96px;
+  }
+
+  .vp-doc .ehr-table-wrap tr:has(:nth-child(3)) > :first-child,
+  .ehr-table-wrap tr:has(:nth-child(3)) > :first-child {
+    min-inline-size: 6.5rem;
   }
 }
 
@@ -563,7 +1004,7 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
 .ehr-seg-btn {
   padding: var(--ehr-s-1) var(--ehr-s-3);
   min-block-size: 36px;
-  font-size: 13.5px;
+  font-size: var(--ehr-fs-sub);
   font-weight: 600;
   border-radius: var(--ehr-r-pill);
   border: 1.5px solid var(--ehr-border-strong);
@@ -589,25 +1030,90 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
   display: inline-flex;
   align-items: center;
   gap: var(--ehr-s-2);
-  font-size: 13.5px;
+  min-block-size: 28px;
+  font-size: var(--ehr-fs-sm);
   color: var(--ehr-ink-2);
   cursor: pointer;
 }
 
+.ehr-check input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex-shrink: 0;
+  cursor: pointer;
+  accent-color: var(--ehr-ok);
+}
+
 @media (pointer: coarse) {
   .ehr-check {
-    min-block-size: 36px;
+    min-block-size: 44px;
     padding-block: var(--ehr-s-1);
   }
 }
 
 .ehr-check small {
+  font-size: var(--ehr-fs-xs);
   color: var(--ehr-ink-3);
+  white-space: nowrap;
 }
 
 .ehr-check small.due {
   color: var(--ehr-warn);
   font-weight: 700;
+}
+
+/* 原生语义进度条（modern-web-guidance: progress，WebKit 与 Firefox 伪元素独立声明） */
+progress.ehr-progress-native {
+  appearance: none;
+  border: 0 solid;
+  overflow: clip;
+  display: block;
+  inline-size: 100%;
+  block-size: 8px;
+  border-radius: var(--ehr-r-pill);
+  background-color: var(--ehr-brand-track);
+  --ehr-progress-fill: var(--ehr-brand);
+}
+
+progress.ehr-progress-native.thin {
+  block-size: 6px;
+}
+
+progress.ehr-progress-native.complete {
+  --ehr-progress-fill: var(--ehr-ok);
+}
+
+progress.ehr-progress-native::-webkit-progress-bar {
+  background-color: transparent;
+}
+
+progress.ehr-progress-native::-webkit-progress-value {
+  background-color: var(--ehr-progress-fill);
+  border-radius: var(--ehr-r-pill);
+}
+
+progress.ehr-progress-native::-moz-progress-bar {
+  background-color: var(--ehr-progress-fill);
+  border-radius: var(--ehr-r-pill);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  progress.ehr-progress-native::-webkit-progress-value {
+    transition: inline-size 0.25s ease-out;
+  }
+
+  progress.ehr-progress-native::-moz-progress-bar {
+    transition: inline-size 0.25s ease-out;
+  }
+}
+
+@media (forced-colors: active) {
+  progress.ehr-progress-native {
+    border: 1px solid CanvasText;
+    background-color: Canvas;
+    --ehr-progress-fill: Highlight;
+  }
 }
 
 /* 错题本、学习计划与进度备份共享工具样式 */
@@ -622,7 +1128,7 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
 
 .ehr-bar {
   height: 8px;
-  border-radius: 4px;
+  border-radius: var(--ehr-s-1);
   background-color: var(--ehr-brand-track);
   overflow: hidden;
   margin: var(--ehr-s-2) 0 var(--ehr-s-3);
@@ -637,7 +1143,7 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
 .ehr-bar > div {
   height: 100%;
   background-color: var(--ehr-brand);
-  border-radius: 4px;
+  border-radius: var(--ehr-s-1);
 }
 
 .ehr-quiz-actions {
@@ -655,7 +1161,7 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
   padding: var(--ehr-s-2) var(--ehr-s-3);
   background-color: var(--ehr-surface);
   color: var(--ehr-ink);
-  font-size: 14.5px;
+  font-size: var(--ehr-fs-body-sm);
 }
 
 /* 受控折叠容器与统一几何折角指示器 */
@@ -723,13 +1229,13 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
 .ehr-guided-head.clickable { cursor: pointer; }
 .ehr-guided-head.clickable:hover { background: var(--vp-c-default-soft); }
 .ehr-guided-head:focus-visible { outline-offset: -3px; }
-.ehr-guided-title { display: inline-flex; align-items: center; gap: var(--ehr-s-2); flex-wrap: wrap; font-size: 14px; }
+.ehr-guided-title { display: inline-flex; align-items: center; gap: var(--ehr-s-2); flex-wrap: wrap; font-size: var(--ehr-fs-sm); }
 .ehr-guided-tag {
   display: inline-flex;
   align-items: center;
   padding: var(--ehr-s-1) var(--ehr-s-2);
   border-radius: var(--ehr-r-pill);
-  font-size: 12px;
+  font-size: var(--ehr-fs-xs);
   font-weight: 600;
   line-height: 1.2;
   background: var(--vp-c-brand-1);
@@ -740,12 +1246,12 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
   display: inline-flex;
   align-items: center;
   gap: var(--ehr-s-1);
-  font-size: 12.5px;
+  font-size: var(--ehr-fs-note);
   font-weight: 600;
   color: var(--vp-c-brand-1);
   white-space: nowrap;
 }
-.ehr-guided-body { padding: 0 var(--ehr-s-4) var(--ehr-s-3); font-size: 14.5px; line-height: 1.78; }
+.ehr-guided-body { padding: 0 var(--ehr-s-4) var(--ehr-s-3); font-size: var(--ehr-fs-body-sm); line-height: 1.78; }
 .ehr-guided-body p { margin: var(--ehr-s-2) 0; }
 
 .ehr-source-badge {
@@ -753,7 +1259,7 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
   align-items: center;
   padding: var(--ehr-s-1) var(--ehr-s-2);
   border-radius: var(--ehr-r-sm);
-  font-size: 12px;
+  font-size: var(--ehr-fs-xs);
   line-height: 1.4;
   background: var(--ehr-surface-subtle);
   color: var(--ehr-ink-2);
@@ -781,7 +1287,7 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
   align-items: center;
   flex-wrap: wrap;
   gap: var(--ehr-s-2);
-  font-size: 14px;
+  font-size: var(--ehr-fs-sm);
 }
 .ehr-quick-head-title {
   display: inline-flex;
@@ -789,7 +1295,7 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
   gap: var(--ehr-s-2);
   flex-wrap: wrap;
 }
-.ehr-quick-stem { margin: var(--ehr-s-2) 0 var(--ehr-s-3); font-size: 14.5px; line-height: 1.7; }
+.ehr-quick-stem { margin: var(--ehr-s-2) 0 var(--ehr-s-3); font-size: var(--ehr-fs-body-sm); line-height: 1.7; }
 .ehr-quick-opts {
   display: flex;
   flex-direction: column;
@@ -807,7 +1313,7 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
   border-radius: var(--ehr-r-sm);
   background: var(--ehr-surface);
   color: var(--ehr-ink);
-  font-size: 14.5px;
+  font-size: var(--ehr-fs-body-sm);
   line-height: 1.6;
   text-align: left;
   cursor: pointer;
@@ -824,7 +1330,7 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
   margin-left: auto;
   padding: 0 var(--ehr-s-2);
   border-radius: var(--ehr-r-pill);
-  font-size: 12px;
+  font-size: var(--ehr-fs-xs);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -840,7 +1346,7 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
 }
 .ehr-quick-check .ehr-explain {
   margin-top: var(--ehr-s-3);
-  font-size: 14px;
+  font-size: var(--ehr-fs-sm);
   line-height: 1.72;
   padding: var(--ehr-s-3) var(--ehr-s-4);
   border-radius: var(--ehr-r-sm);
@@ -857,7 +1363,7 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
   align-items: center;
   gap: var(--ehr-s-1);
   min-block-size: 32px;
-  font-size: 12.5px;
+  font-size: var(--ehr-fs-note);
   font-weight: 600;
   color: var(--vp-c-brand-1);
   white-space: nowrap;
@@ -887,13 +1393,36 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
   flex-wrap: wrap;
 }
 .ehr-lab.is-collapsed .ehr-lab-head { border-bottom-color: transparent; }
-.ehr-lab-title-group { display: flex; align-items: center; gap: var(--ehr-s-2); flex-wrap: wrap; font-size: 14.5px; }
+.ehr-lab-title-group { display: flex; align-items: center; gap: var(--ehr-s-2); flex-wrap: wrap; font-size: var(--ehr-fs-body-sm); }
 .ehr-lab-body { padding: var(--ehr-s-4); }
-.ehr-lab-tabs { margin-bottom: var(--ehr-s-3); flex-wrap: wrap; }
+.ehr-lab-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--ehr-s-1);
+  padding: var(--ehr-s-1);
+  margin-bottom: var(--ehr-s-4);
+  background-color: var(--ehr-canvas);
+  border: 1px solid var(--ehr-border);
+  border-radius: var(--ehr-r-sm);
+}
 .ehr-lab-tabs .ehr-seg-btn {
+  border-radius: var(--ehr-r-sm);
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: var(--ehr-ink-2);
   white-space: normal;
   text-align: left;
   line-height: 1.35;
+}
+.ehr-lab-tabs .ehr-seg-btn:hover {
+  background-color: var(--ehr-surface-subtle);
+  border-color: transparent;
+  color: var(--ehr-ink);
+}
+.ehr-lab-tabs .ehr-seg-btn.active {
+  background-color: var(--ehr-brand-soft);
+  border-color: var(--ehr-border-mission);
+  color: var(--ehr-brand);
 }
 .ehr-lab-btns { display: flex; flex-wrap: wrap; gap: var(--ehr-s-2); margin-bottom: var(--ehr-s-3); }
 .ehr-chip {
@@ -901,7 +1430,7 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
   align-items: center;
   min-block-size: 32px;
   padding: var(--ehr-s-1) var(--ehr-s-3);
-  font-size: 12.5px;
+  font-size: var(--ehr-fs-note);
   font-weight: 600;
   border-radius: var(--ehr-r-pill);
   border: 1px solid var(--ehr-border-strong);
@@ -925,15 +1454,22 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
   stroke-linecap: round;
 }
 .ehr-lab-info { min-width: 0; }
-.ehr-lab-info > .ehr-tag {
+.ehr-lab-info-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ehr-s-2);
+}
+.ehr-lab-info > .ehr-tag,
+.ehr-lab-info-badges > .ehr-tag {
   white-space: normal;
   max-width: 100%;
   line-height: 1.45;
   border-radius: var(--ehr-r-sm);
 }
-.ehr-lab-info p { margin: var(--ehr-s-2) 0; font-size: 14px; line-height: 1.72; }
-.ehr-lab-tip { padding: var(--ehr-s-2) var(--ehr-s-3); border-radius: var(--ehr-r-sm); background: var(--vp-c-bg); border: 1px dashed var(--vp-c-divider); }
-.ehr-lab-slider-row { display: flex; flex-direction: column; gap: var(--ehr-s-2); margin-bottom: var(--ehr-s-3); font-size: 13.5px; }
+.ehr-lab-info p { margin: var(--ehr-s-2) 0; font-size: var(--ehr-fs-sm); line-height: 1.72; }
+.ehr-lab-tip { padding: var(--ehr-s-2) var(--ehr-s-3); margin-bottom: var(--ehr-s-3) !important; border-radius: var(--ehr-r-sm); background: var(--vp-c-bg); border: 1px dashed var(--vp-c-divider); }
+.ehr-lab-slider-row { display: flex; flex-direction: column; gap: var(--ehr-s-2); margin-bottom: var(--ehr-s-3); font-size: var(--ehr-fs-sub); }
 .ehr-lab-slider-row input[type='range'] { width: 100%; max-width: 360px; accent-color: var(--vp-c-brand-1); }
 .ehr-text-ok { color: var(--ehr-ok); }
 .ehr-text-bad { color: var(--ehr-bad); }
@@ -944,7 +1480,7 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
   margin: var(--ehr-s-2) 0 0 !important;
   padding-top: var(--ehr-s-2);
   border-top: 1px dashed var(--ehr-border-strong);
-  font-size: 13px;
+  font-size: var(--ehr-fs-caption);
   line-height: 1.6;
   color: var(--ehr-ink-2);
 }
@@ -978,7 +1514,7 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
   border: 1px solid var(--ehr-border);
   background-color: var(--ehr-surface);
   color: var(--ehr-ink);
-  font-size: 14.5px;
+  font-size: var(--ehr-fs-body-sm);
   line-height: 1.68;
   cursor: pointer;
   transition: border-color 0.15s ease, background-color 0.15s ease;
@@ -997,7 +1533,7 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
 .ehr-flashcard-check {
   width: 18px;
   height: 18px;
-  margin-top: 4px;
+  margin-top: var(--ehr-s-1);
   flex-shrink: 0;
   cursor: pointer;
   accent-color: var(--ehr-ok);
@@ -1048,11 +1584,20 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
   background-color: var(--ehr-surface-hover);
 }
 
+.ehr-hub-head {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ehr-s-2);
+}
+
 .ehr-hub-title {
   margin: 0 !important;
   padding: 0 !important;
   border: none !important;
-  font-size: 17px;
+  font-size: var(--ehr-fs-title-sm);
   font-weight: 700;
   line-height: 1.4;
 }
@@ -1075,13 +1620,53 @@ dialog.ehr-dialog[open]:where(:not([data-closing]))::backdrop {
 
 .ehr-hub-desc {
   margin: 0 !important;
-  font-size: 14px;
+  font-size: var(--ehr-fs-sm);
   line-height: 1.65;
   color: var(--ehr-ink-2);
 }
 
-@media (max-width: 680px) {
+@media (max-width: 45em) {
   .ehr-hub-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ================= 打印与导出 PDF 讲义排印优化 ================= */
+@media print {
+  .VPNav,
+  .VPSidebar,
+  .VPLocalNav,
+  .VPDocAside,
+  .VPDocFooter,
+  .VPFooter,
+  .ehr-reading-progress,
+  .ehr-focus-exit,
+  .ehr-progress,
+  .ehr-quiz-header,
+  .ehr-quiz-segments,
+  dialog.ehr-dialog {
+    display: none !important;
+  }
+
+  .VPContent,
+  .VPContent.has-sidebar,
+  .VPDoc,
+  .VPDoc .container,
+  .VPDoc .content,
+  .VPDoc .content-container {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  .ehr-table-wrap,
+  .ehr-card,
+  .ehr-guided,
+  .ehr-quick-check,
+  .ehr-q-stage {
+    break-inside: avoid;
+    box-shadow: none !important;
   }
 }

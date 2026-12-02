@@ -188,6 +188,8 @@ test('ExamDateDialog 保存新日期后在旧 close 事件派发前立即重开�
   form.dispatchEvent({ type: 'submit', preventDefault() {} })
   await mounted.nextTick()
   assert.match(dialog.textContent(), /请选择有效的目标考试日期/)
+  assert.equal(dateInput.props['aria-invalid'], 'true', '校验失败时输入框应暴露 aria-invalid="true"')
+  assert.equal(dateInput.props['aria-describedby'], 'ehr-exam-date-error', '校验失败时输入框应通过 aria-describedby 关联错误提示')
   assert.equal(dialog.open, true)
   assert.equal(storeMod.state.examDate, undefined)
 

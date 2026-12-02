@@ -6,7 +6,7 @@ import { subjectFile, subjectLink, subjects, type Subject } from '../../data/cha
 import { buildCatalogHref, parseCatalogFilter } from '../catalog'
 import { routeSearch } from '../navigation'
 
-const props = defineProps<{ subject: Subject; screenMenu?: boolean }>()
+const props = defineProps<{ subject: Subject; screenMenu?: boolean; menu?: boolean }>()
 const { page } = useData()
 const nav = inject(navInjectionKey, null)
 const mounted = ref(false)
@@ -25,7 +25,14 @@ const href = computed(() => {
 
 <template>
   <a
-    :class="[screenMenu ? 'ehr-screen-subject-link' : 'VPNavBarMenuLink ehr-bar-subject-link', { active }]"
+    :class="[
+      screenMenu
+        ? 'ehr-screen-subject-link'
+        : menu
+          ? 'ehr-menu-subject-link'
+          : 'VPNavBarMenuLink ehr-bar-subject-link',
+      { active }
+    ]"
     :href="href"
     :aria-current="current ? 'page' : undefined"
     @click="screenMenu && nav?.closeScreen()"
@@ -34,17 +41,38 @@ const href = computed(() => {
 
 <style scoped>
 .ehr-bar-subject-link {
+  color: var(--vp-c-text-1);
+}
+
+.ehr-menu-subject-link {
   display: flex;
   align-items: center;
-  font-size: 14px;
+  min-block-size: 36px;
+  padding: var(--ehr-s-1) var(--ehr-s-3);
+  border-radius: var(--ehr-r-sm);
+  font-size: var(--ehr-fs-sm);
+  font-weight: 500;
   color: var(--vp-c-text-1);
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.ehr-menu-subject-link:hover {
+  background-color: var(--ehr-surface-subtle);
+  color: var(--vp-c-brand-1);
+}
+
+.ehr-menu-subject-link.active {
+  background-color: var(--ehr-brand-soft);
+  color: var(--vp-c-brand-1);
+  font-weight: 600;
 }
 
 .ehr-screen-subject-link {
   display: block;
   border-bottom: 1px solid var(--vp-c-divider);
   padding: var(--ehr-s-3) 0;
-  font-size: 14px;
+  font-size: var(--ehr-fs-sm);
   font-weight: 500;
   line-height: 24px;
   color: var(--vp-c-text-1);

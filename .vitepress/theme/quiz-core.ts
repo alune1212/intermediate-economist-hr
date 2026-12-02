@@ -1,8 +1,8 @@
 // 自测题纯类型与考试计分核心（无 Vite 专属 API，供前端组件与 Node 回归测试共用）
 
 export const ORIGIN_LABEL = {
-  'past-exam-adapted': '历年真题考法·2026新规核验',
-  'syllabus-original': '2026大纲原创'
+  'past-exam-adapted': '历年真题考法（2026 新规核验）',
+  'syllabus-original': '2026 大纲原创'
 } as const
 
 export type QuestionOrigin = keyof typeof ORIGIN_LABEL

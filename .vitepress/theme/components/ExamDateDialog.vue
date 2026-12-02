@@ -94,9 +94,11 @@ onBeforeUnmount(() => {
   >
     <div class="ehr-dialog-inner">
       <div class="ehr-dialog-head">
-        <h1 id="ehr-exam-date-title">调整目标考试日期</h1>
+        <p id="ehr-exam-date-title" role="heading" aria-level="2" class="ehr-dialog-title">调整目标考试日期</p>
         <button type="button" class="ehr-dialog-close" aria-label="关闭弹窗" @click="onCancel">
-          <span aria-hidden="true">×</span>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
         </button>
       </div>
 
@@ -114,9 +116,11 @@ onBeforeUnmount(() => {
             type="date"
             required
             autofocus
+            :aria-invalid="errorText ? 'true' : undefined"
+            :aria-describedby="errorText ? 'ehr-exam-date-error' : undefined"
             class="ehr-date-input ehr-num"
           />
-          <p v-if="errorText" class="ehr-field-error" role="alert">{{ errorText }}</p>
+          <p id="ehr-exam-date-error" class="ehr-field-error" role="alert">{{ errorText }}</p>
         </div>
 
         <div class="ehr-dialog-actions">
@@ -139,31 +143,9 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.ehr-dialog-close {
-  display: inline-grid;
-  place-items: center;
-  min-inline-size: 36px;
-  min-block-size: 36px;
-  border-radius: var(--ehr-r-sm);
-  border: 1px solid var(--ehr-border-strong);
-  background-color: var(--ehr-surface);
-  color: var(--ehr-ink-2);
-  font-size: 20px;
-  line-height: 1;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
-}
-
-.ehr-dialog-close:hover {
-  border-color: var(--ehr-brand);
-  color: var(--ehr-brand);
-  background-color: var(--ehr-brand-soft);
-}
-
 .ehr-dialog-desc {
   margin: 0 0 var(--ehr-s-5);
-  font-size: 14px;
+  font-size: var(--ehr-fs-sm);
   line-height: 1.65;
   color: var(--ehr-ink-2);
 }
@@ -171,7 +153,7 @@ onBeforeUnmount(() => {
 .ehr-date-form {
   display: flex;
   flex-direction: column;
-  gap: var(--ehr-s-5);
+  gap: var(--ehr-s-4);
 }
 
 .ehr-field {
@@ -181,7 +163,7 @@ onBeforeUnmount(() => {
 }
 
 .ehr-field label {
-  font-size: 14px;
+  font-size: var(--ehr-fs-sm);
   font-weight: 600;
   color: var(--ehr-ink);
 }
@@ -194,12 +176,17 @@ onBeforeUnmount(() => {
   border-radius: var(--ehr-r-sm);
   background-color: var(--ehr-surface);
   color: var(--ehr-ink);
-  font-size: 15px;
+  font-size: var(--ehr-fs-base);
+}
+
+.ehr-date-input[aria-invalid="true"] {
+  border-color: var(--ehr-bad);
 }
 
 .ehr-field-error {
   margin: 0;
-  font-size: 13px;
+  min-block-size: 1lh;
+  font-size: var(--ehr-fs-caption);
   font-weight: 600;
   color: var(--ehr-bad);
 }

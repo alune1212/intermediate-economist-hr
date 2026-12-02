@@ -1,5 +1,6 @@
-/* Hallmark · v2.0.0 · shape: Active Path Academy · genre: modern-minimal · scope: app · theme: Cobalt Mist (custom) · nav: sticky-single-bar · hero: split-mission-stage · signature: 3D equilibrium sculpture mission card + scientific study path · copy: domain-real */
-/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · tokenized light/dark surfaces and mapped VitePress theme variables so every page shares one coherent learning visual system */
+/* Hallmark · v2.0.0 · built: the project · redesign: polish · shape: Active Path Academy · genre: modern-minimal · scope: app · theme: Cobalt Mist (custom) · nav: sticky-single-bar · hero: split-mission-stage · signature: 3D equilibrium sculpture mission card (light/dark dual art) + scientific study path + focus reading mode · copy: domain-real */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · cut focus card-in-card nesting, duplicate exit button, mobile search brick, 27 captionless tables, dialog outline leak, middle-dot origin label, harsh search marks, weak 1.3:1 option borders and px-locked breakpoints; added dual light/dark WebP 3D hero, container-driven rem scaling, scroll-aware progress bar, subject mastery bar and print layout */
+/* Hallmark · finish-review: subagent · 5 findings · 5 resolved · gap: none */
 
 :root {
   color-scheme: light;
@@ -41,18 +42,26 @@
 
   --ehr-backdrop: rgba(17, 29, 48, 0.44);
   --ehr-backdrop-clear: rgba(17, 29, 48, 0);
+  --ehr-shadow-nav: 0 4px 16px rgba(17, 29, 48, 0.07);
   --ehr-shadow-card: 0 2px 8px rgba(17, 29, 48, 0.05);
   --ehr-shadow-modal: 0 16px 40px rgba(17, 29, 48, 0.22);
-  --ehr-hero-fade: linear-gradient(90deg, var(--ehr-surface-mission) 0%, rgba(234, 241, 251, 0) 26%);
-  --ehr-hero-fade-mobile: linear-gradient(180deg, var(--ehr-surface-mission) 0%, rgba(234, 241, 251, 0) 30%);
+  --ehr-hero-fade: linear-gradient(90deg, var(--ehr-surface-mission) 0%, rgba(234, 241, 251, 0) 28%);
+  --ehr-hero-fade-mobile: linear-gradient(180deg, var(--ehr-surface-mission) 0%, rgba(234, 241, 251, 0) 32%);
+  --ehr-hero-vignette: none;
   --ehr-selection-bg: #CFE0FC;
   --ehr-selection-ink: #111D30;
   --ehr-scroll-thumb: #6E85A5;
   --ehr-scroll-track: #E8EEF7;
-  --ehr-table-shadow-start: linear-gradient(90deg, rgba(17, 29, 48, 0.1), rgba(17, 29, 48, 0));
-  --ehr-table-shadow-end: linear-gradient(270deg, rgba(17, 29, 48, 0.1), rgba(17, 29, 48, 0));
+  --ehr-table-shadow-start: linear-gradient(90deg, rgba(17, 29, 48, 0.12), rgba(17, 29, 48, 0));
+  --ehr-table-shadow-end: linear-gradient(270deg, rgba(17, 29, 48, 0.12), rgba(17, 29, 48, 0));
+  --ehr-table-shadow-top: linear-gradient(180deg, rgba(17, 29, 48, 0.14), rgba(17, 29, 48, 0));
+  --ehr-table-shadow-bottom: linear-gradient(0deg, rgba(17, 29, 48, 0.2), rgba(17, 29, 48, 0));
   --ehr-surface-mask-start: linear-gradient(90deg, var(--ehr-surface) 35%, rgba(255, 255, 255, 0));
   --ehr-surface-mask-end: linear-gradient(270deg, var(--ehr-surface) 35%, rgba(255, 255, 255, 0));
+  --ehr-canvas-mask-start: linear-gradient(90deg, var(--ehr-canvas) 35%, rgba(243, 246, 251, 0));
+  --ehr-canvas-mask-end: linear-gradient(270deg, var(--ehr-canvas) 35%, rgba(243, 246, 251, 0));
+  --ehr-surface-mask-top: linear-gradient(180deg, var(--ehr-surface) 35%, rgba(255, 255, 255, 0));
+  --ehr-surface-mask-bottom: linear-gradient(0deg, var(--ehr-surface) 35%, rgba(255, 255, 255, 0));
 
   /* 交互图表语义令牌（浅色画布对比度 >= 5.5:1） */
   --ehr-chart-demand: #0B6E5E;
@@ -67,10 +76,24 @@
   --ehr-local-nav-height: 48px;
   --ehr-sticky-offset: calc(var(--vp-nav-height, 64px) + var(--ehr-local-nav-height) + var(--ehr-s-6));
 
-  /* 字体与排印令牌 */
+  /* 字体与排印令牌（全站统一 rem 标尺，严守 >= 0.75rem，完整响应浏览器与 OS 字体缩放） */
   --ehr-font-display: "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --ehr-font-body: "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --ehr-font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+  --ehr-fs-xs: 0.75rem;
+  --ehr-fs-note: 0.78125rem;
+  --ehr-fs-caption: 0.8125rem;
+  --ehr-fs-sub: 0.84375rem;
+  --ehr-fs-sm: 0.875rem;
+  --ehr-fs-body-sm: 0.90625rem;
+  --ehr-fs-base: 0.9375rem;
+  --ehr-fs-md: 1rem;
+  --ehr-fs-title-sm: 1.0625rem;
+  --ehr-fs-lg: 1.125rem;
+  --ehr-fs-title: 1.1875rem;
+  --ehr-fs-h2: 1.25rem;
+  --ehr-fs-xl: 1.375rem;
+  --ehr-fs-score: 2rem;
 
   /* 4px 间距标尺 */
   --ehr-s-1: 4px;
@@ -122,6 +145,7 @@
   --vp-custom-block-info-text: var(--ehr-ink);
 
   font-synthesis: none;
+  font-size-adjust: from-font;
   line-break: strict;
   accent-color: var(--ehr-brand);
   caret-color: var(--ehr-brand);
@@ -166,18 +190,26 @@
 
   --ehr-backdrop: rgba(6, 10, 18, 0.68);
   --ehr-backdrop-clear: rgba(6, 10, 18, 0);
+  --ehr-shadow-nav: 0 4px 18px rgba(0, 0, 0, 0.36);
   --ehr-shadow-card: 0 2px 10px rgba(0, 0, 0, 0.28);
   --ehr-shadow-modal: 0 20px 48px rgba(0, 0, 0, 0.45);
-  --ehr-hero-fade: linear-gradient(90deg, var(--ehr-surface-mission) 0%, rgba(24, 38, 62, 0.72) 18%, rgba(24, 38, 62, 0) 44%);
-  --ehr-hero-fade-mobile: linear-gradient(180deg, var(--ehr-surface-mission) 0%, rgba(24, 38, 62, 0.72) 20%, rgba(24, 38, 62, 0) 46%);
+  --ehr-hero-fade: linear-gradient(90deg, var(--ehr-surface-mission) 0%, rgba(24, 38, 62, 0.72) 18%, rgba(24, 38, 62, 0) 40%);
+  --ehr-hero-fade-mobile: linear-gradient(180deg, var(--ehr-surface-mission) 0%, rgba(24, 38, 62, 0.72) 20%, rgba(24, 38, 62, 0) 42%);
+  --ehr-hero-vignette: radial-gradient(ellipse 88% 92% at 62% 50%, rgba(24, 38, 62, 0) 52%, rgba(24, 38, 62, 0.56) 88%, var(--ehr-surface-mission) 100%);
   --ehr-selection-bg: rgba(127, 167, 255, 0.32);
   --ehr-selection-ink: #EFF4FC;
   --ehr-scroll-thumb: #667FA6;
   --ehr-scroll-track: #131D2E;
-  --ehr-table-shadow-start: linear-gradient(90deg, rgba(0, 0, 0, 0.36), rgba(0, 0, 0, 0));
-  --ehr-table-shadow-end: linear-gradient(270deg, rgba(0, 0, 0, 0.36), rgba(0, 0, 0, 0));
+  --ehr-table-shadow-start: linear-gradient(90deg, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0));
+  --ehr-table-shadow-end: linear-gradient(270deg, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0));
+  --ehr-table-shadow-top: linear-gradient(180deg, rgba(0, 0, 0, 0.44), rgba(0, 0, 0, 0));
+  --ehr-table-shadow-bottom: linear-gradient(0deg, rgba(0, 0, 0, 0.56), rgba(0, 0, 0, 0));
   --ehr-surface-mask-start: linear-gradient(90deg, var(--ehr-surface) 35%, rgba(21, 31, 49, 0));
   --ehr-surface-mask-end: linear-gradient(270deg, var(--ehr-surface) 35%, rgba(21, 31, 49, 0));
+  --ehr-canvas-mask-start: linear-gradient(90deg, var(--ehr-canvas) 35%, rgba(14, 21, 34, 0));
+  --ehr-canvas-mask-end: linear-gradient(270deg, var(--ehr-canvas) 35%, rgba(14, 21, 34, 0));
+  --ehr-surface-mask-top: linear-gradient(180deg, var(--ehr-surface) 35%, rgba(21, 31, 49, 0));
+  --ehr-surface-mask-bottom: linear-gradient(0deg, var(--ehr-surface) 35%, rgba(21, 31, 49, 0));
 
   /* 交互图表语义令牌（深色画布对比度 >= 7.6:1） */
   --ehr-chart-demand: #52D6B8;
@@ -219,6 +251,10 @@
   color: var(--ehr-selection-ink);
 }
 
+html {
+  scroll-padding-top: var(--ehr-sticky-offset);
+}
+
 html,
 body {
   overflow-x: clip;
@@ -231,6 +267,28 @@ body {
 :is(a, button, input, select, textarea, summary, [tabindex="0"]):focus-visible {
   outline: 2.5px solid var(--ehr-brand) !important;
   outline-offset: 2px;
+}
+
+/* 强制颜色 / 高对比度模式系统色兜底（WCAG 1.4.11 & modern-web-guidance color） */
+@media (forced-colors: active) {
+  :root {
+    --ehr-border: CanvasText;
+    --ehr-border-strong: ButtonBorder;
+    --ehr-border-mission: CanvasText;
+    --ehr-brand: Highlight;
+    --ehr-ok: Highlight;
+    --ehr-warn: CanvasText;
+    --ehr-bad: CanvasText;
+  }
+
+  :is(a, button, input, select, textarea, summary, [tabindex="0"]):focus-visible {
+    outline: 2.5px solid Highlight !important;
+  }
+
+  dialog.ehr-dialog,
+  .VPLocalSearchBox .shell {
+    border: 1.5px solid CanvasText !important;
+  }
 }
 
 /* 屏幕阅读器可见工具类（按 modern-web-guidance accessibility 指南） */
@@ -246,18 +304,34 @@ body {
   white-space: nowrap !important;
 }
 
+/* 精细减少动效适配（按 modern-web-guidance motion：仅关闭空间位移/缩放/旋转/滚动驱动动画，保留柔和色彩过渡，绝不用全局 0.01ms） */
 @media (prefers-reduced-motion: reduce) {
   :root {
     interpolate-size: numeric-only;
   }
+
   html {
     scroll-behavior: auto !important;
   }
-  *,
-  *::before,
-  *::after {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
+
+  :is(
+    .ehr-btn,
+    .ehr-btn-primary,
+    .ehr-btn-outline,
+    .ehr-stage-card,
+    .ehr-ch-node,
+    .ehr-chevron,
+    .ehr-collapsible,
+    dialog.ehr-dialog,
+    progress.ehr-progress-native
+  ) {
+    transition-property: color, background-color, border-color, opacity !important;
+    transform: none !important;
+  }
+
+  .ehr-tablist,
+  .ehr-reading-progress,
+  .VPNavBar {
+    animation: none !important;
   }
 }

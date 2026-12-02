@@ -8,19 +8,29 @@ import { loadState, retryStorage, state, storageError } from './store'
 import { daysToExam as daysLeft, startStudyClock } from './study-clock'
 import { openExamDateDialog } from './dialog'
 import { syncLocalNavVisibility, syncRouteSearch } from './navigation'
+import { focusReading, initFocusReading, setFocusReading, syncFocusReadingClass } from './reading-focus'
 import { observeScrollableTables } from './scrollable-tables'
 import ExamDateDialog from './components/ExamDateDialog.vue'
 
 const { Layout } = DefaultTheme
-const { isDark } = useData()
+const { isDark, frontmatter, page } = useData()
 const route = useRoute()
 const { closeScreen, isScreenOpen } = useNav()
 
 const mounted = ref(false)
+const showFloatingFocusExit = ref(false)
 const examDate = computed(() => (mounted.value && state.examDate ? state.examDate : DEFAULT_EXAM_DATE))
+const isDocPage = computed(
+  () => frontmatter.value.layout !== 'page' && frontmatter.value.layout !== 'home' && page.value.relativePath !== 'index.md'
+)
 let stopClock: (() => void) | undefined
 let stopObservingTables: (() => void) | undefined
 let localNavObserver: ResizeObserver | null = null
+
+function syncFloatingFocusExit() {
+  if (typeof window === 'undefined') return
+  showFloatingFocusExit.value = focusReading.value && isDocPage.value && window.scrollY > 240
+}
 
 function observeLocalNav() {
   if (typeof document === 'undefined') return
@@ -71,12 +81,16 @@ function onResize() {
 
 onMounted(() => {
   loadState()
+  initFocusReading()
   stopClock = startStudyClock()
   syncRouteSearch()
   observeLocalNav()
   window.addEventListener('resize', onResize)
+  window.addEventListener('scroll', syncFloatingFocusExit, { passive: true })
   mounted.value = true
   syncBrowserThemeColor(isDark.value)
+  syncFocusReadingClass(focusReading.value && isDocPage.value)
+  syncFloatingFocusExit()
   nextTick(() => {
     observeLocalNav()
     observeDocTables()
@@ -87,9 +101,16 @@ onBeforeUnmount(() => {
   mounted.value = false
   stopClock?.()
   window.removeEventListener('resize', onResize)
+  window.removeEventListener('scroll', syncFloatingFocusExit)
   localNavObserver?.disconnect()
   localNavObserver = null
   stopObservingTables?.()
+  syncFocusReadingClass(false)
+})
+
+watch([focusReading, isDocPage, mounted], ([active, doc, ready]) => {
+  syncFocusReadingClass(ready && active && doc)
+  syncFloatingFocusExit()
 })
 
 // VitePress 会在站内换页时重建页头，待更新后重新应用当前主题色。
@@ -113,6 +134,18 @@ watch(
 
 <template>
   <Layout>
+    <template #layout-top>
+      <div v-if="isDocPage" class="ehr-reading-progress" aria-hidden="true" />
+      <button
+        v-if="mounted && showFloatingFocusExit"
+        type="button"
+        class="ehr-focus-exit"
+        @click="setFocusReading(false)"
+      >
+        退出专注精读
+      </button>
+    </template>
+
     <template #layout-bottom>
       <div v-if="storageError" :inert="isScreenOpen" class="ehr-storage-notice">
         <span role="alert">浏览器暂时无法读取或保存学习记录。本页修改仍可从首页导出备份。</span>
@@ -125,7 +158,7 @@ watch(
         <button
           type="button"
           class="ehr-nav-countdown ehr-num"
-          :aria-label="`距离目标考试日 ${examDate} 还有 ${daysLeft ?? '待计算'} 天，点击调整考试日期`"
+          :aria-label="`距考 ${daysLeft !== null ? daysLeft : '—'} 天，目标考试日 ${examDate}，调整考试日期`"
           @click="onOpenExamDate"
         >
           距考 {{ daysLeft !== null ? daysLeft : '—' }} 天
@@ -138,7 +171,7 @@ watch(
         <button
           type="button"
           class="ehr-screen-countdown ehr-num"
-          :aria-label="`调整目标考试日期，当前 ${examDate}`"
+          :aria-label="`目标考试日 ${examDate} 距考 ${daysLeft !== null ? daysLeft : '—'} 天，调整考试日期`"
           @click="onOpenExamDate"
         >
           <span class="ehr-screen-countdown-label">目标考试日 {{ examDate }}</span>
@@ -183,13 +216,14 @@ watch(
   display: inline-flex;
   align-items: center;
   min-block-size: 36px;
-  padding: 0 var(--ehr-s-3);
+  padding: var(--ehr-s-1) var(--ehr-s-3);
   border-radius: var(--ehr-r-sm);
   border: 1px solid var(--ehr-border-strong);
   background-color: var(--ehr-surface-subtle);
   color: var(--ehr-brand);
-  font-size: 13.5px;
+  font-size: var(--ehr-fs-sub);
   font-weight: 700;
+  line-height: 1.5;
   white-space: nowrap;
   cursor: pointer;
   transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
@@ -218,7 +252,7 @@ watch(
   border: 1px solid var(--ehr-border-strong);
   background-color: var(--ehr-surface-subtle);
   color: var(--ehr-ink);
-  font-size: 14px;
+  font-size: var(--ehr-fs-sm);
   font-weight: 600;
   cursor: pointer;
   transition: border-color 0.16s ease, background-color 0.16s ease;
@@ -243,7 +277,7 @@ watch(
 
 /* .vp-doc h2 自带 24px padding-top 与上分隔线，扣除内边距后与 VitePress scrollTo() 落点严格一致 */
 .vp-doc h2[id] {
-  scroll-margin-top: calc(var(--ehr-sticky-offset) - 24px);
+  scroll-margin-top: calc(var(--ehr-sticky-offset) - var(--ehr-s-6));
 }
 
 /* 顶栏吸顶时，讲义目录条随之下移，保留两层导航的操作空间。 */

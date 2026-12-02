@@ -57,6 +57,39 @@ const subjectChapters = computed(() => chapters
     status: mounted.value ? getProgress(chapter.id).status : DEFAULT_STATUS
   })))
 const doneCount = computed(() => subjectChapters.value.filter(({ status }) => isCompleted(status)).length)
+const masteryCounts = computed(() => {
+  const counts = { solid: 0, done: 0, learning: 0, todo: 0 }
+  for (const row of subjectChapters.value) {
+    counts[row.status] += 1
+  }
+  return counts
+})
+const masterySegments = computed(() => {
+  const total = subjectChapters.value.length || 1
+  const items = [
+    { key: 'solid', label: STATUS_LABEL.solid, count: masteryCounts.value.solid },
+    { key: 'done', label: STATUS_LABEL.done, count: masteryCounts.value.done },
+    { key: 'learning', label: STATUS_LABEL.learning, count: masteryCounts.value.learning },
+    { key: 'todo', label: STATUS_LABEL.todo, count: masteryCounts.value.todo }
+  ]
+  return items.map((item) => ({
+    ...item,
+    pct: (item.count / total) * 100
+  }))
+})
+const masterySummaryLabel = computed(() => {
+  const c = masteryCounts.value
+  return `${subjects[props.subject].short}共 ${subjectChapters.value.length} 章掌握分布：已巩固 ${c.solid} 章、一轮完成 ${c.done} 章、学习中 ${c.learning} 章、未开始 ${c.todo} 章`
+})
+const nextSubjectChapter = computed(() => {
+  const ordered = orderedChapters(props.subject, props.subject === 'hr' ? hrOrder.value : 'book')
+  const statusMap = new Map(subjectChapters.value.map((row) => [row.chapter.id, row.status]))
+  const learning = ordered.find((chapter) => statusMap.get(chapter.id) === 'learning')
+  if (learning) return { chapter: learning, status: 'learning' as const, href: withBase(chapterLink(learning)) }
+  const todo = ordered.find((chapter) => statusMap.get(chapter.id) === 'todo')
+  if (todo) return { chapter: todo, status: 'todo' as const, href: withBase(chapterLink(todo)) }
+  return null
+})
 const filterOptions = computed(() => catalogFilterKeys.map((key) => {
   const { label, matches } = catalogFilters[key]
   const count = subjectChapters.value.filter(({ chapter, status }) => matches(chapter, status)).length
@@ -103,16 +136,43 @@ function setHrOrder(mode: HrOrderMode) {
 
 <template>
   <div class="ehr-catalog">
-    <!-- 顶部控制栏：筛选 + 排序 + 跨科入口 -->
+    <!-- 顶部控制栏：四态掌握条 + 筛选 + 排序 + 跨科入口 -->
     <div class="ehr-catalog-toolbar">
       <div class="ehr-catalog-summary">
         <span class="ehr-catalog-count ehr-num">
           共 {{ subjectChapters.length }} 章，已完成 {{ doneCount }} 章
         </span>
-        <a :href="otherSubjectHref" class="ehr-text-action ehr-cross-subject">
-          切换至{{ subjects[otherSubject].short }}目录
-          <span v-if="activeFilter !== 'all'" class="ehr-cross-note">（保留当前筛选）</span>
-        </a>
+        <div class="ehr-catalog-summary-actions">
+          <a
+            v-if="nextSubjectChapter"
+            :href="nextSubjectChapter.href"
+            class="ehr-text-action ehr-continue-action ehr-num"
+          >
+            {{ nextSubjectChapter.status === 'learning' ? '继续学习' : '开始学习' }}：第 {{ nextSubjectChapter.chapter.no }} 章
+          </a>
+          <a :href="otherSubjectHref" class="ehr-text-action ehr-cross-subject">
+            切换至{{ subjects[otherSubject].short }}目录
+            <span v-if="activeFilter !== 'all'" class="ehr-cross-note">（保留当前筛选）</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="ehr-mastery-strip">
+        <div class="ehr-mastery-bar" role="img" :aria-label="masterySummaryLabel">
+          <span
+            v-for="seg in masterySegments.filter((s) => s.count > 0)"
+            :key="seg.key"
+            class="ehr-mastery-seg"
+            :class="seg.key"
+            :style="{ flexGrow: seg.count }"
+          />
+        </div>
+        <ul class="ehr-mastery-legend ehr-num" aria-label="四态章节计数">
+          <li v-for="seg in masterySegments" :key="seg.key" class="ehr-mastery-item">
+            <span class="ehr-mastery-dot" :class="seg.key" aria-hidden="true" />
+            <span>{{ seg.label }} {{ seg.count }}</span>
+          </li>
+        </ul>
       </div>
 
       <div class="ehr-catalog-controls">
@@ -264,10 +324,117 @@ function setHrOrder(mode: HrOrderMode) {
   gap: var(--ehr-s-3);
 }
 
+.ehr-catalog-summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ehr-s-2);
+}
+
+.ehr-continue-action {
+  background-color: var(--ehr-brand-soft);
+}
+
 .ehr-catalog-count {
-  font-size: 14.5px;
+  font-size: var(--ehr-fs-body-sm);
   font-weight: 700;
   color: var(--ehr-ink);
+}
+
+.ehr-mastery-strip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ehr-s-2);
+}
+
+.ehr-mastery-bar {
+  display: flex;
+  gap: 2px;
+  block-size: 8px;
+  width: 100%;
+  border-radius: var(--ehr-r-pill);
+  overflow: hidden;
+  background-color: var(--ehr-surface-subtle);
+}
+
+.ehr-mastery-seg {
+  height: 100%;
+  min-inline-size: 4px;
+}
+
+.ehr-mastery-seg.solid {
+  background-color: var(--ehr-ok);
+}
+
+.ehr-mastery-seg.done {
+  background-color: var(--ehr-brand);
+}
+
+.ehr-mastery-seg.learning {
+  background-color: var(--ehr-warn);
+}
+
+.ehr-mastery-seg.todo {
+  background-color: var(--ehr-border);
+}
+
+.ehr-mastery-legend {
+  list-style: none;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ehr-s-2) var(--ehr-s-4);
+  font-size: var(--ehr-fs-xs);
+  color: var(--ehr-ink-2);
+}
+
+.ehr-mastery-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ehr-s-1);
+  margin: 0 !important;
+  line-height: 1.4 !important;
+  white-space: nowrap;
+}
+
+.ehr-mastery-dot {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: var(--ehr-r-pill);
+  flex-shrink: 0;
+}
+
+.ehr-mastery-dot.solid {
+  background-color: var(--ehr-ok);
+}
+
+.ehr-mastery-dot.done {
+  background-color: var(--ehr-brand);
+}
+
+.ehr-mastery-dot.learning {
+  background-color: var(--ehr-warn);
+}
+
+.ehr-mastery-dot.todo {
+  background-color: var(--ehr-border-strong);
+}
+
+@media (forced-colors: active) {
+  .ehr-mastery-bar {
+    border: 1px solid CanvasText;
+  }
+
+  .ehr-mastery-seg.solid,
+  .ehr-mastery-seg.done {
+    background-color: Highlight;
+  }
+
+  .ehr-mastery-seg.learning {
+    background-color: CanvasText;
+  }
 }
 
 .ehr-cross-note {
@@ -283,16 +450,14 @@ function setHrOrder(mode: HrOrderMode) {
   gap: var(--ehr-s-3);
 }
 
-.ehr-filter-group,
-.ehr-order-group {
+.ehr-filter-group {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ehr-s-2);
 }
 
-.ehr-filter-btn,
-.ehr-order-btn {
+.ehr-filter-btn {
   display: inline-flex;
   align-items: center;
   gap: var(--ehr-s-2);
@@ -302,15 +467,14 @@ function setHrOrder(mode: HrOrderMode) {
   border: 1.5px solid var(--ehr-border-strong);
   background-color: var(--ehr-surface);
   color: var(--ehr-ink-2);
-  font-size: 13.5px;
+  font-size: var(--ehr-fs-caption);
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-.ehr-filter-btn:hover,
-.ehr-order-btn:hover {
+.ehr-filter-btn:hover {
   border-color: var(--ehr-brand);
   color: var(--ehr-brand);
   background-color: var(--ehr-brand-soft);
@@ -323,18 +487,46 @@ function setHrOrder(mode: HrOrderMode) {
 }
 
 .ehr-filter-num {
-  font-size: 12px;
+  font-size: var(--ehr-fs-xs);
   opacity: 0.9;
 }
 
-.ehr-order-btn {
-  border-radius: var(--ehr-r-sm);
+.ehr-order-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ehr-s-1);
+  padding: var(--ehr-s-1);
   background-color: var(--ehr-surface-subtle);
+  border: 1px solid var(--ehr-border);
+  border-radius: var(--ehr-r-md);
+}
+
+.ehr-order-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ehr-s-2);
+  min-block-size: 34px;
+  padding: var(--ehr-s-1) var(--ehr-s-3);
+  border-radius: var(--ehr-r-sm);
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: var(--ehr-ink-2);
+  font-size: var(--ehr-fs-caption);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.ehr-order-btn:hover {
+  color: var(--ehr-ink);
+  background-color: var(--ehr-surface-hover);
 }
 
 .ehr-order-btn[aria-pressed="true"] {
-  background-color: var(--ehr-brand-soft);
-  border-color: var(--ehr-brand);
+  background-color: var(--ehr-surface);
+  border-color: var(--ehr-border-mission);
   color: var(--ehr-brand);
 }
 
@@ -348,14 +540,14 @@ function setHrOrder(mode: HrOrderMode) {
 
 .ehr-empty-title {
   margin: 0 0 var(--ehr-s-2);
-  font-size: 17px;
+  font-size: var(--ehr-fs-title-sm);
   font-weight: 700;
   color: var(--ehr-ink);
 }
 
 .ehr-empty-desc {
   margin: 0 0 var(--ehr-s-5);
-  font-size: 14px;
+  font-size: var(--ehr-fs-sm);
   color: var(--ehr-ink-2);
 }
 
@@ -386,14 +578,14 @@ function setHrOrder(mode: HrOrderMode) {
   margin: 0 !important;
   padding: 0 !important;
   border: none !important;
-  font-size: 19px;
+  font-size: var(--ehr-fs-title);
   font-weight: 700;
   color: var(--ehr-ink);
   line-height: 1.35;
 }
 
 .ehr-group-meta {
-  font-size: 13.5px;
+  font-size: var(--ehr-fs-sub);
   font-weight: 600;
   color: var(--ehr-ink-2);
   white-space: nowrap;
@@ -438,14 +630,14 @@ function setHrOrder(mode: HrOrderMode) {
 }
 
 .ehr-ch-no {
-  font-size: 13px;
+  font-size: var(--ehr-fs-caption);
   font-weight: 700;
   color: var(--ehr-ink-2);
   white-space: nowrap;
 }
 
 .ehr-ch-stars {
-  font-size: 13px;
+  font-size: var(--ehr-fs-caption);
   margin-right: auto;
 }
 
@@ -453,7 +645,7 @@ function setHrOrder(mode: HrOrderMode) {
   position: static !important;
   margin: 0 !important;
   padding: 0 !important;
-  font-size: 16.5px;
+  font-size: var(--ehr-fs-title-sm);
   font-weight: 700;
   line-height: 1.4;
 }
@@ -482,7 +674,7 @@ function setHrOrder(mode: HrOrderMode) {
   flex-direction: column;
   align-items: flex-start;
   gap: var(--ehr-s-1);
-  font-size: 13px;
+  font-size: var(--ehr-fs-caption);
   line-height: 1.55;
   color: var(--ehr-ink-2);
 }
@@ -502,7 +694,7 @@ function setHrOrder(mode: HrOrderMode) {
   align-items: center;
   justify-content: space-between;
   gap: var(--ehr-s-2);
-  font-size: 13px;
+  font-size: var(--ehr-fs-caption);
   color: var(--ehr-ink-2);
 }
 
@@ -516,7 +708,7 @@ function setHrOrder(mode: HrOrderMode) {
   color: var(--ehr-ink-3);
 }
 
-@media (max-width: 680px) {
+@media (max-width: 45em) {
   .ehr-catalog-toolbar {
     padding: var(--ehr-s-4);
   }

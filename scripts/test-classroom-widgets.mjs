@@ -282,8 +282,10 @@ test('Quiz 在可见活动面板内分别精确渲染逐题闯关、整卷总览
     (n) => (n.props.class ?? '').includes('ehr-explain') && !(n.props.class ?? '').includes('ehr-explain-') && isVisibleNode(n)
   )
   assert.equal(visibleStepExplains.length, 1, '逐题闯关仅当前已判题目可见 1 处解析面板')
-  assert.match(visibleStepExplains[0].textContent(), /历年真题考法·2026新规核验/)
+  assert.match(visibleStepExplains[0].textContent(), /历年真题考法（2026 新规核验）/)
   assert.match(visibleStepExplains[0].textContent(), /依据：《最高人民法院关于审理劳动争议案件适用法律问题的解释（一）》第43条/)
+  const singleVerdicts = mounted.root.findAll((n) => (n.props.class ?? '').includes('ehr-opt-verdict') && isVisibleNode(n))
+  assert.deepEqual(singleVerdicts.map((n) => n.textContent().trim()), ['正确答案'], '单选题未选中的标准答案应标为「正确答案」而非「漏选」')
 
   // 切换到整卷总览并交卷：仅统计可见的整卷面板内各题解析
   const paperTab = mounted.root.find((n) => n.props.role === 'tab' && n.textContent().includes('整卷总览'))
@@ -369,6 +371,10 @@ test('Quiz 两模式共享选择与解析，保留独立控件关联和逐题解
   assert.ok([...stepInputs, ...paperInputs].every((n) => n.props.disabled))
   assert.match(stepInputs[2].parent.props.class, /\bmissed\b/)
   assert.match(paperInputs[2].parent.props.class, /\bmissed\b/)
+  // 判分后选项应呈现非颜色依赖且对读屏可见的文字状态徽章（WCAG 1.4.1，多选未选标为「漏选」）
+  const stepVerdicts = step.findAll((n) => (n.props.class ?? '').includes('ehr-opt-verdict'))
+  assert.deepEqual(stepVerdicts.map((n) => n.textContent().trim()), ['正确', '漏选'])
+  assert.ok(stepVerdicts.every((n) => n.props['aria-hidden'] === undefined), '锁定后的选项正误徽章须对读屏可见')
   const explanation = (panel) => panel.find((n) => (n.props.class ?? '').split(' ').includes('ehr-explain'))
   const stepExplanation = explanation(step)
   const paperExplanation = explanation(paper)
@@ -568,4 +574,46 @@ test('Quiz 逐题闯关跳题：案例题将焦点与滚动同步落于材料起
   assert.equal(TestNode.lastScrollCall?.node, stepLegend, '普通题跳题滚动目标应与焦点一致落于题干 legend')
 
   mounted.unmount()
+})
+
+test('ChapterProgress 专注精读切换同步状态与播报，HomeWorkbench 渲染亮/暗双 WebP 渐进图像', async () => {
+  setupDomGlobals()
+  storeMod.loadState()
+  storeMod.resetState()
+
+  const ChapterProgress = loadVueModule(`${rootDir}/.vitepress/theme/components/ChapterProgress.vue`).default
+  const { focusReading, setFocusReading, syncFocusReadingClass } = loadVueModule(`${rootDir}/.vitepress/theme/reading-focus.ts`)
+  setFocusReading(false)
+  // 无 classList 的测试假 DOM 应安全静默返回
+  assert.doesNotThrow(() => syncFocusReadingClass(true))
+
+  const cp = mountTestComponent(ChapterProgress, { id: 'hr-01' })
+  await cp.nextTick()
+  const focusBtn = cp.root.find((n) => n.tag === 'button' && (n.props.class ?? '').includes('ehr-focus-toggle'))
+  assert.ok(focusBtn, '应渲染专注精读切换按钮')
+  assert.equal(focusBtn.props['aria-pressed'], 'false')
+  focusBtn.click()
+  await cp.nextTick()
+  assert.equal(focusReading.value, true)
+  assert.equal(focusBtn.props['aria-pressed'], 'true')
+  assert.match(cp.root.textContent(), /已进入专注精读视图/)
+  focusBtn.click()
+  await cp.nextTick()
+  assert.equal(focusReading.value, false)
+  assert.match(cp.root.textContent(), /已退出专注精读视图/)
+  cp.unmount()
+
+  const hw = mountTestComponent(HomeWorkbench)
+  await hw.nextTick()
+  const pictures = hw.root.findAll((n) => n.tag === 'picture')
+  assert.equal(pictures.length, 2, '首屏主视觉应同时挂载浅色与深色 picture 容器实现零闪烁切换')
+  const sources = hw.root.findAll((n) => n.tag === 'source')
+  assert.deepEqual(
+    sources.map((s) => s.props.srcset),
+    [
+      '/intermediate-economist-hr/images/hero-equilibrium.webp',
+      '/intermediate-economist-hr/images/hero-equilibrium-dark.webp'
+    ]
+  )
+  hw.unmount()
 })

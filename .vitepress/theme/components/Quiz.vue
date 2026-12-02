@@ -300,12 +300,12 @@ function onRestart() {
           class="ehr-seg-pill ehr-num"
           :class="segmentClass(u, idx)"
           :aria-current="viewMode === 'step' && idx === currentIndex ? 'step' : undefined"
-          :aria-label="`第 ${idx + 1} 题（${kindLabel(u)}），状态：${segmentStatusText(u, idx)}`"
           @click="onJumpSegment(idx)"
         >
+          <span class="ehr-sr-only">第 </span>
           <span>{{ idx + 1 }}</span>
           <span v-if="segmentGlyph(u)" class="ehr-seg-glyph" aria-hidden="true">{{ segmentGlyph(u) }}</span>
-          <span class="ehr-sr-only">{{ segmentStatusText(u, idx) }}</span>
+          <span class="ehr-sr-only"> 题（{{ kindLabel(u) }}），状态：{{ segmentStatusText(u, idx) }}</span>
         </button>
       </nav>
 
@@ -554,7 +554,7 @@ function onRestart() {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ehr-s-3);
-  font-size: 13.5px;
+  font-size: var(--ehr-fs-sub);
   font-weight: 600;
   color: var(--ehr-ink-2);
 }
@@ -578,26 +578,32 @@ function onRestart() {
   gap: var(--ehr-s-1);
 }
 
-/* 顶部进度分段条 */
+/* 顶部进度分段条（自适应均分网格，桌面 16 题精准排为 8+8 对称双行，杜绝末行孤项） */
 .ehr-quiz-segments {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
   gap: var(--ehr-s-2);
+}
+
+@media (min-width: 40em) {
+  .ehr-quiz-segments {
+    grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
+  }
 }
 
 .ehr-seg-pill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--ehr-s-1);
+  gap: 2px;
   min-inline-size: 36px;
   min-block-size: 36px;
-  padding: var(--ehr-s-1) var(--ehr-s-2);
+  padding: var(--ehr-s-1);
   border-radius: var(--ehr-r-sm);
   border: 1.5px solid var(--ehr-border-strong);
   background-color: var(--ehr-surface);
   color: var(--ehr-ink-2);
-  font-size: 13px;
+  font-size: var(--ehr-fs-caption);
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
@@ -636,17 +642,22 @@ function onRestart() {
 .ehr-seg-pill.current.correct,
 .ehr-seg-pill.current.partial,
 .ehr-seg-pill.current.wrong {
-  box-shadow: 0 0 0 2px var(--ehr-brand);
+  outline: 2px solid var(--ehr-brand);
+  outline-offset: 1px;
 }
 
 .ehr-seg-glyph {
-  font-size: 12px;
+  font-size: var(--ehr-fs-xs);
 }
 
 @media (pointer: coarse) {
+  .ehr-quiz-segments {
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  }
+
   .ehr-seg-pill {
-    min-inline-size: 38px;
-    min-block-size: 38px;
+    min-inline-size: 44px;
+    min-block-size: 44px;
   }
 }
 
@@ -682,11 +693,12 @@ function onRestart() {
   padding: var(--ehr-s-4) var(--ehr-s-5);
   margin-bottom: var(--ehr-s-5);
   background-color: var(--ehr-surface-subtle);
+  border: 1px solid var(--ehr-border);
   border-radius: var(--ehr-r-sm);
 }
 
 .ehr-material-head {
-  font-size: 13px;
+  font-size: var(--ehr-fs-caption);
   font-weight: 700;
   color: var(--ehr-brand);
   margin-bottom: var(--ehr-s-2);
@@ -694,7 +706,7 @@ function onRestart() {
 
 .ehr-material-body {
   margin: 0 !important;
-  font-size: 14.5px;
+  font-size: var(--ehr-fs-body-sm);
   line-height: 1.75;
   color: var(--ehr-ink);
 }
@@ -723,18 +735,18 @@ function onRestart() {
 }
 
 .ehr-q-no {
-  font-size: 13.5px;
+  font-size: var(--ehr-fs-sub);
   font-weight: 700;
   color: var(--ehr-brand);
 }
 
 .ehr-q-points {
-  font-size: 12.5px;
+  font-size: var(--ehr-fs-note);
   color: var(--ehr-ink-3);
 }
 
 .ehr-q-stem-text {
-  font-size: 16px;
+  font-size: var(--ehr-fs-md);
   font-weight: 600;
   line-height: 1.65;
   color: var(--ehr-ink);
@@ -778,7 +790,7 @@ function onRestart() {
 
 .ehr-summary-head h3 {
   margin: 0 0 var(--ehr-s-1) !important;
-  font-size: 19px;
+  font-size: var(--ehr-fs-title);
   color: var(--ehr-ink);
 }
 
@@ -791,12 +803,12 @@ function onRestart() {
   align-items: baseline;
   gap: var(--ehr-s-1);
   color: var(--ehr-ink-2);
-  font-size: 14.5px;
+  font-size: var(--ehr-fs-body-sm);
   font-weight: 600;
 }
 
 .ehr-summary-score strong {
-  font-size: 32px;
+  font-size: var(--ehr-fs-score);
   line-height: 1.1;
   color: var(--ehr-brand);
 }

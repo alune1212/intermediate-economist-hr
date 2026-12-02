@@ -147,9 +147,11 @@ defineExpose({ open, close })
   >
     <div class="ehr-dialog-inner">
       <div class="ehr-dialog-head">
-        <h1 id="ehr-legal-quick-title">法条数字高频速览</h1>
+        <p id="ehr-legal-quick-title" role="heading" aria-level="2" class="ehr-dialog-title">法条数字高频速览</p>
         <button type="button" class="ehr-dialog-close" aria-label="关闭弹窗" @click="close">
-          <span aria-hidden="true">×</span>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
         </button>
       </div>
 
@@ -164,6 +166,7 @@ defineExpose({ open, close })
         aria-label="法条数字高频速览表"
       >
         <table>
+          <caption class="ehr-sr-only">法条数字高频速览表</caption>
           <thead>
             <tr>
               <th scope="col">高频事项</th>
@@ -215,31 +218,9 @@ defineExpose({ open, close })
   flex-shrink: 0;
 }
 
-.ehr-dialog-close {
-  display: inline-grid;
-  place-items: center;
-  min-inline-size: 36px;
-  min-block-size: 36px;
-  border-radius: var(--ehr-r-sm);
-  border: 1px solid var(--ehr-border-strong);
-  background-color: var(--ehr-surface);
-  color: var(--ehr-ink-2);
-  font-size: 20px;
-  line-height: 1;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
-}
-
-.ehr-dialog-close:hover {
-  border-color: var(--ehr-brand);
-  color: var(--ehr-brand);
-  background-color: var(--ehr-brand-soft);
-}
-
 .ehr-dialog-desc {
   margin: 0 0 var(--ehr-s-4);
-  font-size: 14px;
+  font-size: var(--ehr-fs-sm);
   line-height: 1.65;
   color: var(--ehr-ink-2);
   flex-shrink: 0;
@@ -251,7 +232,22 @@ defineExpose({ open, close })
   max-block-size: min(56dvh, 460px);
   overflow: auto;
   overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   margin: 0 0 var(--ehr-s-5);
+  background-image:
+    var(--ehr-surface-mask-top),
+    var(--ehr-surface-mask-bottom),
+    var(--ehr-table-shadow-top),
+    var(--ehr-table-shadow-bottom);
+  background-position: center top, center bottom, center top, center bottom;
+  background-repeat: no-repeat;
+  background-size: 100% 44px, 100% 44px, 100% 24px, 100% 30px;
+  background-attachment: local, local, scroll, scroll;
+}
+
+.ehr-legal-table-wrap tbody tr:last-child td,
+.ehr-legal-table-wrap tbody tr:last-child th {
+  padding-bottom: var(--ehr-s-4);
 }
 
 /* 矮视口下保持 .ehr-dialog-inner 不滚动，压缩头尾留白让表格承担唯一纵向滚动 */
@@ -270,8 +266,8 @@ defineExpose({ open, close })
     margin-bottom: var(--ehr-s-2);
   }
 
-  .ehr-legal-dialog .ehr-dialog-head h1 {
-    font-size: 16px;
+  .ehr-legal-dialog .ehr-dialog-head .ehr-dialog-title {
+    font-size: var(--ehr-fs-md);
   }
 
   .ehr-dialog-desc {
@@ -340,13 +336,13 @@ defineExpose({ open, close })
 
 .ehr-legal-basis {
   color: var(--ehr-ink-2);
-  font-size: 13px;
+  font-size: var(--ehr-fs-caption);
   min-width: 140px;
 }
 
 .ehr-legal-tip {
   color: var(--ehr-ink-2);
-  font-size: 13.5px;
+  font-size: var(--ehr-fs-sub);
   min-width: 180px;
 }
 

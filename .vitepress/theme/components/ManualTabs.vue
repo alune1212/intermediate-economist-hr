@@ -9,7 +9,10 @@ const active = defineModel<Key>({ required: true })
 const focused = shallowRef(active.value)
 const buttons = new Map<Key, HTMLButtonElement | null>()
 
-watch(active, (key) => { focused.value = key })
+watch(active, (key) => {
+  focused.value = key
+  buttons.get(key)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+})
 
 function activate(key: Key) {
   focused.value = key
