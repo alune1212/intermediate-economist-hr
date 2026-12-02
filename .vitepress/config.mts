@@ -1,5 +1,5 @@
 import { defineConfig, type DefaultTheme } from 'vitepress'
-import { chapters, orderedParts, subjects, chapterLink, subjectLink, type Subject } from './data/chapters.ts'
+import { EDITION, chapters, orderedParts, subjects, chapterLink, subjectLink, type Subject } from './data/chapters.ts'
 import { localSearchAssets } from './local-search-assets.ts'
 import { configureStudyMarkdown } from './study-markdown.ts'
 
@@ -67,7 +67,7 @@ function cjkTokenize(text: string): string[] {
 export default defineConfig({
   lang: 'zh-CN',
   title: '中级经济师·人力资源',
-  description: '中级经济师（人力资源管理）系统学习站：2026 版教材 56 章讲义、自测题、进度追踪',
+  description: `中级经济师（人力资源管理）系统学习站：${EDITION} 版教材 ${chapters.length} 章讲义、自测题、进度追踪`,
   base: '/intermediate-economist-hr/',
   cleanUrls: true,
   lastUpdated: true,
