@@ -2,23 +2,22 @@
 
 /** 目标考试日期：2028 年具体日期尚未公布，暂按 11 月首个周六估算。可在首页覆盖。 */
 export const DEFAULT_EXAM_DATE = '2028-11-04'
-export const TARGET_YEAR = 2028
 
 // 位置对应本地进度与历史备份中的打卡标记。
 export const REVIEW_DAYS = [2, 7, 21] as const
-export const REVIEW_LABELS = REVIEW_DAYS.map(day => `D+${day}`)
+export const REVIEW_LABELS: readonly string[] = REVIEW_DAYS.map(day => `D+${day}`)
 
 export interface Phase {
-  key: string
-  name: string
-  start: string // YYYY-MM-DD
-  end: string
-  goal: string
-  tasks: string[]
-  milestone: string
+  readonly key: string
+  readonly name: string
+  readonly start: string // YYYY-MM-DD
+  readonly end: string
+  readonly goal: string
+  readonly tasks: readonly string[]
+  readonly milestone: string
 }
 
-export const phases: Phase[] = [
+export const phases: readonly Phase[] = [
   {
     key: 'p1',
     name: '一轮精读（基础期）',

@@ -99,7 +99,7 @@ export function evaluatePhase(phase: Phase, nowDate: string): { state: PhaseStat
 
 /** 计算整个五阶段计划的宏观时间状态：计划尚未开始 / 进行中 / 已结束 */
 export function evaluatePlanOverall(
-  phaseList: Phase[],
+  phaseList: readonly Phase[],
   nowDate: string
 ): {
   status: PlanOverallState
