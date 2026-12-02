@@ -86,11 +86,21 @@ async function withStorageLock(task: () => void): Promise<void> {
     open.onerror = () => reject(open.error)
     open.onsuccess = () => {
       const db = open.result
-      const tx = db.transaction('lock', 'readwrite')
-      tx.oncomplete = () => { db.close(); resolve() }
-      tx.onabort = () => { db.close(); reject(tx.error) }
-      tx.objectStore('lock').get(0).onsuccess = () => {
-        try { task() } catch (error) { tx.abort(); reject(error) }
+      try {
+        const tx = db.transaction('lock', 'readwrite')
+        tx.oncomplete = () => { db.close(); resolve() }
+        tx.onabort = () => { db.close(); reject(tx.error) }
+        tx.objectStore('lock').get(0).onsuccess = () => {
+          try {
+            task()
+          } catch (error) {
+            reject(error)
+            tx.abort()
+          }
+        }
+      } catch (error) {
+        db.close()
+        reject(error)
       }
     }
   })

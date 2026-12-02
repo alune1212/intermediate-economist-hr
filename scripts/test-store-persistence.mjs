@@ -1,6 +1,7 @@
 // 多个独立模块模拟同源标签页，控制浏览器锁与 storage 事件的先后顺序。
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { setImmediate } from 'node:timers/promises'
 import { isReadonly, nextTick } from 'vue'
 import { createQuizRound, selectOptionInRound } from '../.vitepress/theme/quiz-session.ts'
 
@@ -77,6 +78,52 @@ function browser(t, initial) {
   }
   return { access, disk, tab, flush, notify, writes: () => writes, saved: () => JSON.parse(disk.get(key)) }
 }
+
+test('IndexedDB 事务创建失败后显示存储错误，并可重试保存原进度', async t => {
+  const env = browser(t)
+  const page = await env.tab()
+  delete page.win.navigator.locks
+  let canOpenTransaction = false
+  let closed = 0
+  const indexedDB = {
+    open() {
+      const open = { result: {
+        close() { closed++ },
+        transaction() {
+          if (!canOpenTransaction) throw new Error('暂时无法启动事务')
+          const tx = { objectStore: () => ({ get() {
+            const request = {}
+            queueMicrotask(() => {
+              request.onsuccess()
+              tx.oncomplete()
+            })
+            return request
+          } }) }
+          return tx
+        }
+      } }
+      queueMicrotask(() => open.onsuccess())
+      return open
+    }
+  }
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB')
+  t.after(() => previous ? Object.defineProperty(globalThis, 'indexedDB', previous) : delete globalThis.indexedDB)
+  Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: indexedDB })
+
+  page.setStatus('hr-01', 'done')
+  await setImmediate()
+  assert.equal(page.storageError.value, true)
+  assert.equal(page.getProgress('hr-01').status, 'done')
+  assert.equal(closed, 1)
+  assert.equal(env.writes(), 0)
+
+  canOpenTransaction = true
+  page.retryStorage()
+  await setImmediate()
+  assert.equal(page.storageError.value, false)
+  assert.equal(env.saved().progress['hr-01'].status, 'done')
+  assert.equal(closed, 2)
+})
 
 test('错误、截断和不兼容的 JSON 均不会覆盖任何已保存记录，兼容旧章节备份', async t => {
   const env = browser(t)
