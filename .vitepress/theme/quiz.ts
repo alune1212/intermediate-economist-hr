@@ -1,19 +1,6 @@
 // 自测题数据结构与加载（每章一个 JSON，按需懒加载）
-export {
-  flatten,
-  fullScore,
-  ORIGIN_LABEL,
-  scoreUnit,
-  type BaseQ,
-  type SingleQ,
-  type MultiQ,
-  type CaseQ,
-  type Question,
-  type QuestionOrigin,
-  type QuizFile,
-  type Unit
-} from './quiz-core'
-import type { QuizFile } from './quiz-core'
+export { flatten, ORIGIN_LABEL, type Unit } from './quiz-core'
+import { assertQuizFile, type QuizFile } from './quiz-core'
 
 const urls = import.meta.glob<string>('../../data/quizzes/*.json', {
   query: '?url',
@@ -29,5 +16,7 @@ export async function loadQuiz(id: string, cache: RequestCache = 'default', sign
   // 用 Fetch 读取数据，使浏览器无需刷新页面即可重试失败的请求。
   const response = await fetch(url, { cache, signal })
   if (!response.ok) throw new Error(`题库加载失败（${response.status}）`)
-  return await response.json()
+  const file: unknown = await response.json()
+  assertQuizFile(file, id)
+  return file
 }
