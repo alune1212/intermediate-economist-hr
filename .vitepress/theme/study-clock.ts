@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
-import { state, today } from './store.ts'
+import { today } from './calendar.ts'
+import { state } from './store.ts'
 import { calcDaysLeft } from './study.ts'
 
 const now = ref<number | null>(null)

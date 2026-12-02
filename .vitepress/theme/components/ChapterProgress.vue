@@ -2,19 +2,10 @@
 import { computed, onMounted, ref } from 'vue'
 import { withBase } from 'vitepress'
 import { chapters, partOf, subjects } from '../../data/chapters'
-import {
-  REVIEW_DAYS,
-  STATUS_LABEL,
-  addDays,
-  getProgress,
-  loadState,
-  setReadingMode,
-  setStatus,
-  state,
-  today,
-  toggleReview,
-  type Status
-} from '../store'
+import { REVIEW_DAYS } from '../../data/plan'
+import { addDays, today } from '../calendar'
+import { getProgress, loadState, setReadingMode, setStatus, state, toggleReview } from '../store'
+import { DEFAULT_READING_MODE, STATUS_LABEL, STATUSES, emptyProgress, type Status } from '../study-state'
 
 const props = defineProps<{ id: string }>()
 
@@ -35,15 +26,10 @@ const catalogHref = computed(() => {
 })
 const subjectShort = computed(() => (chapter.value ? subjects[chapter.value.subject].short : '课程'))
 
-const rec = computed(() => {
-  if (!mounted.value) return { status: 'todo' as Status, reviews: [false, false, false] }
-  void state.progress
-  return getProgress(props.id)
-})
-const statuses = Object.keys(STATUS_LABEL) as Status[]
+const rec = computed(() => mounted.value ? getProgress(props.id) : emptyProgress())
 const quiz = computed(() => (mounted.value ? state.quiz[props.id] : undefined))
 const now = computed(() => (mounted.value ? today() : ''))
-const mode = computed(() => (mounted.value ? state.readingMode : 'guided'))
+const mode = computed(() => (mounted.value ? state.readingMode : DEFAULT_READING_MODE))
 const coreJumpHref = computed(() => {
   if (!mounted.value || typeof document === 'undefined') return '#正文精讲'
   return document.getElementById('正文精讲') ? '#正文精讲' : '#核心考点精讲'
@@ -79,7 +65,7 @@ function onToggleReview(index: number, day: number) {
       <span class="ehr-label">学习状态</span>
       <div class="ehr-seg" role="group" aria-label="切换本章学习状态">
         <button
-          v-for="s in statuses"
+          v-for="s in STATUSES"
           :key="s"
           type="button"
           :class="['ehr-seg-btn', s, { active: rec.status === s }]"

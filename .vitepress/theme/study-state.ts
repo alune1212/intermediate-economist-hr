@@ -1,0 +1,61 @@
+import { REVIEW_DAYS } from '../data/plan.ts'
+
+export const STATUS_LABEL = {
+  todo: '未开始',
+  learning: '学习中',
+  done: '一轮完成',
+  solid: '已巩固'
+} as const
+
+export type Status = keyof typeof STATUS_LABEL
+export const STATUSES = Object.keys(STATUS_LABEL) as readonly Status[]
+export const READING_MODES = ['guided', 'review'] as const
+export const QUIZ_DISPLAY_MODES = ['instant', 'exam'] as const
+export type ReadingMode = typeof READING_MODES[number]
+export type QuizDisplayMode = typeof QUIZ_DISPLAY_MODES[number]
+export const DEFAULT_STATUS = 'todo'
+export const DEFAULT_READING_MODE = READING_MODES[0]
+export const DEFAULT_QUIZ_DISPLAY_MODE = QUIZ_DISPLAY_MODES[0]
+
+export interface ProgressRec {
+  status: Status
+  firstDate?: string // 首次开始学习的日期 YYYY-MM-DD
+  reviews: boolean[] // 与 REVIEW_DAYS 对应
+}
+
+export interface MistakeRec {
+  chapter: string
+  addedAt: string
+  wrong: number
+  streak: number // 自测与重做共享连续满分次数
+  lastMode?: 'chapter' | 'mistakes'
+}
+
+export interface QuizRec {
+  best: number
+  bestTotal?: number
+  total: number
+  last: number
+  at: string
+}
+
+export interface State {
+  progress: Record<string, ProgressRec>
+  mistakes: Record<string, MistakeRec>
+  quiz: Record<string, QuizRec>
+  examDate?: string
+  readingMode: ReadingMode
+  quizMode: QuizDisplayMode
+}
+
+export function reviewFlags(saved: readonly boolean[] = []): boolean[] {
+  return REVIEW_DAYS.map((_, index) => saved[index] ?? false)
+}
+
+export function emptyProgress(): ProgressRec {
+  return { status: DEFAULT_STATUS, reviews: reviewFlags() }
+}
+
+export function emptyState(): State {
+  return { progress: {}, mistakes: {}, quiz: {}, readingMode: DEFAULT_READING_MODE, quizMode: DEFAULT_QUIZ_DISPLAY_MODE }
+}

@@ -1,7 +1,7 @@
 import { computed, shallowReactive, watch } from 'vue'
 import { flatten, type QuizFile, type Unit } from './quiz-core.ts'
 import { mistakeKey } from './mistake-identity.ts'
-import type { MistakeRec } from './store.ts'
+import type { MistakeRec } from './study-state.ts'
 
 type ChapterLoad = 'loading' | 'retrying' | 'failed' | Unit[]
 

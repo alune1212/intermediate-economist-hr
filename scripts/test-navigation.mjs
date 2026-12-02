@@ -5,7 +5,8 @@ import { resolveUserConfig } from 'vitepress'
 import { isActive } from 'vitepress/dist/client/shared.js'
 import { pushCatalogFilter, routeSearch } from '../.vitepress/theme/navigation.ts'
 import { daysToExam, startStudyClock, studyDate } from '../.vitepress/theme/study-clock.ts'
-import { state, today } from '../.vitepress/theme/store.ts'
+import { today } from '../.vitepress/theme/calendar.ts'
+import { state } from '../.vitepress/theme/store.ts'
 
 test('中文多词查询保留空格和标点边界，导航仅匹配所指页面', async () => {
   const [config] = await resolveUserConfig(process.cwd(), 'build', 'production')

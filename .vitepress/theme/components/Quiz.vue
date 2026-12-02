@@ -14,7 +14,8 @@ import {
   type QuizMode,
   type QuizRoundState
 } from '../quiz-session'
-import { loadState, setQuizMode, state, stateVersion, today } from '../store'
+import { today } from '../calendar'
+import { loadState, setQuizMode, state, stateVersion } from '../store'
 
 // 保持原有公开 Props 签名不变：<Quiz id="hr-03" /> 或 <Quiz :units="[...]" mode="mistakes" />
 const props = withDefaults(

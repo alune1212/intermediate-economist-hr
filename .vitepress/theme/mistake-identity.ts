@@ -1,5 +1,5 @@
 import type { Unit } from './quiz-core.ts'
-import type { MistakeRec } from './store.ts'
+import type { MistakeRec } from './study-state.ts'
 
 /** 题号是跨版本标识，显示顺序由题库数组决定。 */
 export function mistakeKey(unit: Pick<Unit, 'key'>): string {

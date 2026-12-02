@@ -1,50 +1,10 @@
 // 浏览器本地存储的学习状态（进度、复习打卡、错题、自测成绩、考试日期、阅读与做题模式）
 import { effectScope, reactive, ref, watch } from 'vue'
-import { APP_ID, decodeState, emptyState, mergeState, same } from './store-data.ts'
-
-export type Status = 'todo' | 'learning' | 'done' | 'solid'
-export type ReadingMode = 'guided' | 'review'
-export type QuizMode = 'instant' | 'exam'
-
-export const STATUS_LABEL: Record<Status, string> = {
-  todo: '未开始',
-  learning: '学习中',
-  done: '一轮完成',
-  solid: '已巩固'
-}
-
-export const REVIEW_DAYS = [2, 7, 21]
-
-export interface ProgressRec {
-  status: Status
-  firstDate?: string // 首次开始学习的日期 YYYY-MM-DD
-  reviews: boolean[] // 与 REVIEW_DAYS 对应
-}
-
-export interface MistakeRec {
-  chapter: string
-  addedAt: string
-  wrong: number
-  streak: number // 自测与重做共享连续满分次数
-  lastMode?: 'chapter' | 'mistakes'
-}
-
-export interface QuizRec {
-  best: number
-  bestTotal?: number
-  total: number
-  last: number
-  at: string
-}
-
-export interface State {
-  progress: Record<string, ProgressRec>
-  mistakes: Record<string, MistakeRec>
-  quiz: Record<string, QuizRec>
-  examDate?: string
-  readingMode: ReadingMode
-  quizMode: QuizMode
-}
+import { today } from './calendar.ts'
+import { APP_ID, decodeState, mergeState, same } from './store-data.ts'
+import {
+  emptyProgress, emptyState, type ProgressRec, type QuizDisplayMode, type ReadingMode, type State, type Status
+} from './study-state.ts'
 
 const KEY = 'ehr:v2'
 const LEGACY_KEY = 'ehr:v1'
@@ -61,18 +21,6 @@ let baseline = emptyState()
 let generation = ''
 let replacement = ''
 let resetRequested = false
-
-export function today(d = new Date()): string {
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
-}
-
-export function addDays(date: string, n: number): string {
-  const d = new Date(date + 'T00:00:00')
-  d.setDate(d.getDate() + n)
-  const p = (x: number) => String(x).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
-}
 
 function readStorage() {
   const current = localStorage.getItem(KEY) ?? null
@@ -183,7 +131,7 @@ export function loadState() {
 }
 
 export function getProgress(id: string): ProgressRec {
-  return state.progress[id] ?? { status: 'todo', reviews: [false, false, false] }
+  return state.progress[id] ?? emptyProgress()
 }
 
 export function setStatus(id: string, status: Status) {
@@ -203,7 +151,7 @@ export function setReadingMode(mode: ReadingMode) {
   state.readingMode = mode
 }
 
-export function setQuizMode(mode: QuizMode) {
+export function setQuizMode(mode: QuizDisplayMode) {
   state.quizMode = mode
 }
 

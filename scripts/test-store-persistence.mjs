@@ -80,9 +80,13 @@ test('错误、截断和不兼容的 JSON 均不会覆盖任何已保存记录�
   assert.equal(env.disk.get(key), saved)
   assert.equal(page.getProgress('hr-01').status, 'done')
   assert.equal(page.stateVersion.value, 0)
-  page.importState(JSON.stringify({ progress: { 'econ-02': { status: 'learning' } } }))
+  page.importState(JSON.stringify({ progress: {
+    'econ-02': { status: 'learning' },
+    'econ-03': { status: 'learning', firstDate: '2026-12-01', reviews: [true, false] }
+  } }))
   await env.flush()
   assert.deepEqual(env.saved().progress['econ-02'].reviews, [false, false, false])
+  assert.deepEqual(env.saved().progress['econ-03'].reviews, [true, false, false])
   assert.equal(env.saved().progress['hr-01'], undefined)
   page.importState(JSON.stringify(valid))
   await env.flush()

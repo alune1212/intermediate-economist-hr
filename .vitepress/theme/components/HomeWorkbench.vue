@@ -10,15 +10,15 @@ import {
   type Chapter,
   type Subject
 } from '../../data/chapters'
-import { DEFAULT_EXAM_DATE, phases } from '../../data/plan'
+import { DEFAULT_EXAM_DATE, REVIEW_LABELS, phases } from '../../data/plan'
 import {
-  STATUS_LABEL,
   getProgress,
   loadState,
   state,
   stateVersion,
   toggleReview
 } from '../store'
+import { DEFAULT_STATUS, STATUS_LABEL, emptyProgress } from '../study-state'
 import {
   collectDueReviews,
   evaluatePhase,
@@ -85,9 +85,7 @@ const missionChapter = computed<Chapter | null>(() => {
 })
 
 const missionProgress = computed(() => {
-  if (!mounted.value || !missionChapter.value) {
-    return { status: 'todo' as const, reviews: [false, false, false] }
-  }
+  if (!mounted.value || !missionChapter.value) return emptyProgress()
   return getProgress(missionChapter.value.id)
 })
 
@@ -137,7 +135,7 @@ const sessionDueItems = computed(() =>
 const pendingDueCount = computed(() => sessionDueItems.value.filter((item) => !isItemReviewed(item)).length)
 
 function chapterStatus(c: Chapter) {
-  if (!mounted.value) return 'todo' as const
+  if (!mounted.value) return DEFAULT_STATUS
   return getProgress(c.id).status
 }
 
@@ -376,7 +374,7 @@ function onOpenLegalQuick(e: Event) {
         </div>
       </article>
 
-      <!-- 右侧：今日到期复习（D+2 / D+7 / D+21） -->
+      <!-- 右侧：今日到期复习 -->
       <section class="ehr-review-panel" aria-labelledby="ehr-review-heading">
         <div class="ehr-review-head">
           <h2 id="ehr-review-heading">今日到期复习</h2>
@@ -391,13 +389,13 @@ function onOpenLegalQuick(e: Event) {
         <p class="ehr-sr-only" aria-live="polite">{{ liveNotice }}</p>
 
         <div v-if="!mounted" class="ehr-review-empty">
-          <p>正在读取本地间隔复习日程（D+2 / D+7 / D+21）。</p>
+          <p>正在读取本地间隔复习日程（{{ REVIEW_LABELS.join(' / ') }}）。</p>
         </div>
 
         <div v-else-if="sessionDueItems.length === 0" class="ehr-review-empty">
           <p class="ehr-review-empty-title">今天暂无到期复习任务</p>
           <p class="ehr-review-empty-desc">
-            进入任意章节讲义并将状态设为「学习中」后，系统会按首学日期自动安排 D+2、D+7、D+21 间隔复习提醒。
+            进入任意章节讲义并将状态设为「学习中」后，系统会按首学日期自动安排 {{ REVIEW_LABELS.join('、') }} 间隔复习提醒。
           </p>
         </div>
 

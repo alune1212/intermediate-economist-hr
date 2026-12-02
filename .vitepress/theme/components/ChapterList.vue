@@ -10,7 +10,8 @@ import {
   type HrOrderMode,
   type Subject
 } from '../../data/chapters'
-import { STATUS_LABEL, getProgress, loadState, state, type Status } from '../store'
+import { getProgress, loadState, state } from '../store'
+import { DEFAULT_STATUS, STATUS_LABEL, type Status } from '../study-state'
 import {
   buildCatalogHref,
   parseCatalogFilter,
@@ -49,7 +50,7 @@ const otherSubjectHref = computed(() =>
 )
 
 function statusOf(c: Chapter): Status {
-  if (!mounted.value) return 'todo'
+  if (!mounted.value) return DEFAULT_STATUS
   return getProgress(c.id).status
 }
 
