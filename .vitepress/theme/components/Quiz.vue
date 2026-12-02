@@ -14,6 +14,7 @@ import {
 } from '../quiz-session'
 import { gradeQuizUnit, loadState, setQuizMode, state, stateVersion, submitQuizPaper } from '../store'
 import { DEFAULT_QUIZ_ROUND_MODE, type QuizRoundMode } from '../study-state'
+import ManualTabs from './ManualTabs.vue'
 
 // 保持原有公开 Props 签名不变：<Quiz id="hr-03" /> 或 <Quiz :units="[...]" mode="mistakes" />
 const props = withDefaults(
@@ -28,23 +29,29 @@ const letters = 'ABCDE'
 const loading = ref(true)
 const loadFailed = ref(false)
 let request: AbortController | undefined
-const viewMode = computed<ViewMode>(() => state.quizMode === 'exam' ? 'paper' : 'step')
-const focusedMode = ref<ViewMode>(viewMode.value)
+const viewMode = computed<ViewMode>({
+  get: () => state.quizMode === 'exam' ? 'paper' : 'step',
+  set: (mode) => setQuizMode(mode === 'paper' ? 'exam' : 'instant')
+})
 const currentIndex = ref(0)
 const liveMessage = ref('')
 const stepMaterialRef = ref<HTMLElement | null>(null)
 const stepQuestionRef = ref<HTMLElement | null>(null)
 const stepExplanationRef = ref<HTMLElement | null>(null)
 const summaryCardRef = ref<HTMLElement | null>(null)
-const modeTabRefs = ref<Record<ViewMode, HTMLButtonElement | null>>({
-  step: null,
-  paper: null
-})
-
-const modeTabs: { key: ViewMode; label: string }[] = [
-  { key: 'step', label: '逐题闯关' },
-  { key: 'paper', label: '整卷总览' }
-]
+const stepTab = {
+  key: 'step' as const,
+  label: '逐题闯关',
+  id: `ehr-quiz-tab-${uid}-step`,
+  panelId: `ehr-quiz-panel-${uid}-step`
+}
+const paperTab = {
+  key: 'paper' as const,
+  label: '整卷总览',
+  id: `ehr-quiz-tab-${uid}-paper`,
+  panelId: `ehr-quiz-panel-${uid}-paper`
+}
+const modeTabs = [stepTab, paperTab]
 
 const round = reactive<QuizRoundState>(createQuizRound([], props.mode, props.id))
 
@@ -89,10 +96,6 @@ onBeforeUnmount(() => request?.abort())
 onMounted(() => {
   loadState()
   watch([() => props.id, () => props.units, () => props.mode, stateVersion], () => init(), { immediate: true })
-})
-
-watch(viewMode, (mode) => {
-  focusedMode.value = mode
 })
 
 const chapterMeta = computed(() =>
@@ -292,49 +295,6 @@ function onRestart() {
   resetRoundWith(round.units)
   liveMessage.value = '已重置，开始新一轮自测。'
 }
-
-// 选项卡手动激活模式（现代 Web Tabs 指南 + Spec 键盘要求）
-function setModeTabRef(key: ViewMode, el: unknown) {
-  modeTabRefs.value[key] = el as HTMLButtonElement | null
-}
-
-function activateViewMode(mode: ViewMode) {
-  setQuizMode(mode === 'paper' ? 'exam' : 'instant')
-  focusedMode.value = mode
-}
-
-function focusModeTabByIndex(nextIdx: number) {
-  const target = modeTabs[(nextIdx + modeTabs.length) % modeTabs.length]
-  focusedMode.value = target.key
-  modeTabRefs.value[target.key]?.focus()
-}
-
-function onModeTabKeydown(e: KeyboardEvent, idx: number, key: ViewMode) {
-  if (e.key === 'ArrowRight') {
-    e.preventDefault()
-    focusModeTabByIndex(idx + 1)
-  } else if (e.key === 'ArrowLeft') {
-    e.preventDefault()
-    focusModeTabByIndex(idx - 1)
-  } else if (e.key === 'Home') {
-    e.preventDefault()
-    focusModeTabByIndex(0)
-  } else if (e.key === 'End') {
-    e.preventDefault()
-    focusModeTabByIndex(modeTabs.length - 1)
-  } else if (e.key === 'Enter' || e.key === ' ') {
-    e.preventDefault()
-    activateViewMode(key)
-  }
-}
-
-function onModeTablistFocusout(e: FocusEvent) {
-  const listEl = e.currentTarget as HTMLElement | null
-  const nextTarget = e.relatedTarget as Node | null
-  if (listEl && (!nextTarget || !listEl.contains(nextTarget))) {
-    focusedMode.value = viewMode.value
-  }
-}
 </script>
 
 <template>
@@ -354,29 +314,7 @@ function onModeTablistFocusout(e: FocusEvent) {
     <template v-else>
       <!-- 顶部控制栏：模式切换 + 实时状态汇总 + 返回讲义/目录 -->
       <div class="ehr-quiz-header">
-        <div
-          class="ehr-tablist"
-          role="tablist"
-          aria-label="切换自测作答模式"
-          @focusout="onModeTablistFocusout"
-        >
-          <button
-            v-for="(tab, idx) in modeTabs"
-            :key="tab.key"
-            :id="`ehr-quiz-tab-${uid}-${tab.key}`"
-            :ref="(el) => setModeTabRef(tab.key, el)"
-            type="button"
-            role="tab"
-            class="ehr-tab"
-            :aria-selected="viewMode === tab.key"
-            :aria-controls="`ehr-quiz-panel-${uid}-${tab.key}`"
-            :tabindex="focusedMode === tab.key ? 0 : -1"
-            @click="activateViewMode(tab.key)"
-            @keydown="onModeTabKeydown($event, idx, tab.key)"
-          >
-            {{ tab.label }}
-          </button>
-        </div>
+        <ManualTabs v-model="viewMode" :tabs="modeTabs" label="切换自测作答模式" />
 
         <div class="ehr-quiz-stats ehr-num" aria-label="本轮作答汇总">
           <span>共 {{ round.units.length }} 题（满分 {{ totalScore }} 分）</span>
@@ -412,9 +350,9 @@ function onModeTablistFocusout(e: FocusEvent) {
 
       <!-- 模式一：逐题闯关（默认） -->
       <div
-        :id="`ehr-quiz-panel-${uid}-step`"
+        :id="stepTab.panelId"
         role="tabpanel"
-        :aria-labelledby="`ehr-quiz-tab-${uid}-step`"
+        :aria-labelledby="stepTab.id"
         :hidden="viewMode !== 'step'"
         class="ehr-quiz-panel"
       >
@@ -548,9 +486,9 @@ function onModeTablistFocusout(e: FocusEvent) {
 
       <!-- 模式二：整卷总览 -->
       <div
-        :id="`ehr-quiz-panel-${uid}-paper`"
+        :id="paperTab.panelId"
         role="tabpanel"
-        :aria-labelledby="`ehr-quiz-tab-${uid}-paper`"
+        :aria-labelledby="paperTab.id"
         :hidden="viewMode !== 'paper'"
         class="ehr-quiz-panel"
       >

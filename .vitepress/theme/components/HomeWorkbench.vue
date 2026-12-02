@@ -32,6 +32,7 @@ import { daysToExam as daysLeft, refreshStudyClock, studyDate as nowDate } from 
 import { openExamDateDialog } from '../dialog'
 import { buildCatalogHref } from '../navigation'
 import LegalQuickDialog from './LegalQuickDialog.vue'
+import ManualTabs from './ManualTabs.vue'
 import ProgressIO from './ProgressIO.vue'
 
 const mounted = ref(false)
@@ -39,17 +40,14 @@ const legalDialogRef = ref<InstanceType<typeof LegalQuickDialog> | null>(null)
 const sessionReviewedKeys = ref(new Set<string>())
 const liveNotice = ref('')
 
-// 科学通关路径选项卡（手动激活 roving tabindex 模式）
-const pathTabs: { key: Subject; label: string; scope: string }[] = [
-  { key: 'hr', label: '人力实务', scope: '（3 站 19 章）' },
-  { key: 'econ', label: '经济基础', scope: '（6 板块 37 章）' }
-]
+const pathTabs = (['hr', 'econ'] as const).map((key) => ({
+  key,
+  label: subjects[key].short,
+  detail: key === 'hr' ? '（3 站 19 章）' : '（6 板块 37 章）',
+  id: `ehr-path-tab-${key}`,
+  panelId: `ehr-path-panel-${key}`
+}))
 const activePathSubject = ref<Subject>('hr')
-const focusedPathSubject = ref<Subject>('hr')
-const tabButtonRefs = ref<Record<Subject, HTMLButtonElement | null>>({
-  hr: null,
-  econ: null
-})
 
 const HR_PART_GUIDE: Record<string, string> = {
   'hr-2': '先学专业理论搭起知识主干，覆盖组织激励、领导行为与劳动力市场，理解原理后再记法规更省力。',
@@ -170,8 +168,7 @@ function buildSubjectStages(subject: Subject) {
   })
 }
 
-const hrStages = computed(() => buildSubjectStages('hr'))
-const econStages = computed(() => buildSubjectStages('econ'))
+const stagesBySubject = computed(() => ({ hr: buildSubjectStages('hr'), econ: buildSubjectStages('econ') }))
 
 // 工具卡随当前路径区所选科目联动
 const activeSubjectInfo = computed(() => subjects[activePathSubject.value])
@@ -221,48 +218,6 @@ function onToggleDueItem(item: DueReviewItem) {
   liveNotice.value = doneNow
     ? `已完成第 ${item.chapter.no} 章 ${item.chapter.title} 的 D+${item.reviewDay} 复习打卡，当前待复习 ${left} 项。`
     : `已撤销第 ${item.chapter.no} 章 ${item.chapter.title} 的 D+${item.reviewDay} 复习打卡，当前待复习 ${left} 项。`
-}
-
-function setTabRef(key: Subject, el: unknown) {
-  tabButtonRefs.value[key] = el as HTMLButtonElement | null
-}
-
-function activateTab(key: Subject) {
-  activePathSubject.value = key
-  focusedPathSubject.value = key
-}
-
-function focusTabByIndex(nextIdx: number) {
-  const target = pathTabs[(nextIdx + pathTabs.length) % pathTabs.length]
-  focusedPathSubject.value = target.key
-  tabButtonRefs.value[target.key]?.focus()
-}
-
-function onTabKeydown(e: KeyboardEvent, idx: number, key: Subject) {
-  if (e.key === 'ArrowRight') {
-    e.preventDefault()
-    focusTabByIndex(idx + 1)
-  } else if (e.key === 'ArrowLeft') {
-    e.preventDefault()
-    focusTabByIndex(idx - 1)
-  } else if (e.key === 'Home') {
-    e.preventDefault()
-    focusTabByIndex(0)
-  } else if (e.key === 'End') {
-    e.preventDefault()
-    focusTabByIndex(pathTabs.length - 1)
-  } else if (e.key === 'Enter' || e.key === ' ') {
-    e.preventDefault()
-    activateTab(key)
-  }
-}
-
-function onTablistFocusout(e: FocusEvent) {
-  const listEl = e.currentTarget as HTMLElement | null
-  const nextTarget = e.relatedTarget as Node | null
-  if (listEl && (!nextTarget || !listEl.contains(nextTarget))) {
-    focusedPathSubject.value = activePathSubject.value
-  }
 }
 
 function onOpenExamDate(e: Event) {
@@ -457,41 +412,25 @@ function onOpenLegalQuick(e: Event) {
           <p>按推荐备考节奏推进人力实务三站，与经济基础六大板块交替打通 56 章。</p>
         </div>
 
-        <div
-          class="ehr-tablist"
-          role="tablist"
-          aria-label="切换备考科目通关路径"
-          @focusout="onTablistFocusout"
-        >
-          <button
-            v-for="(tab, idx) in pathTabs"
-            :key="tab.key"
-            :id="`ehr-path-tab-${tab.key}`"
-            :ref="(el) => setTabRef(tab.key, el)"
-            type="button"
-            role="tab"
-            class="ehr-tab"
-            :aria-selected="activePathSubject === tab.key"
-            :aria-controls="`ehr-path-panel-${tab.key}`"
-            :tabindex="focusedPathSubject === tab.key ? 0 : -1"
-            @click="activateTab(tab.key)"
-            @keydown="onTabKeydown($event, idx, tab.key)"
-          >
-            {{ tab.label }}<span class="ehr-tab-scope">{{ tab.scope }}</span>
-          </button>
-        </div>
+        <ManualTabs
+          v-model="activePathSubject"
+          :tabs="pathTabs"
+          class="ehr-path-tabs"
+          label="切换备考科目通关路径"
+        />
       </div>
 
-      <!-- 人力实务三站面板 -->
       <div
-        id="ehr-path-panel-hr"
+        v-for="tab in pathTabs"
+        :key="tab.key"
+        :id="tab.panelId"
         role="tabpanel"
-        aria-labelledby="ehr-path-tab-hr"
-        :hidden="activePathSubject !== 'hr'"
+        :aria-labelledby="tab.id"
+        :hidden="activePathSubject !== tab.key"
       >
         <div class="ehr-stage-track">
           <article
-            v-for="stage in hrStages"
+            v-for="stage in stagesBySubject[tab.key]"
             :key="stage.part.key"
             class="ehr-stage-card"
             :class="{ current: stage.isCurrent }"
@@ -520,51 +459,7 @@ function onOpenLegalQuick(e: Event) {
 
             <div class="ehr-stage-foot">
               <span class="ehr-stage-range ehr-num">{{ stage.rangeLabel }}</span>
-              <a :href="stage.catalogHref" class="ehr-text-action">进入本部分目录</a>
-            </div>
-          </article>
-        </div>
-      </div>
-
-      <!-- 经济基础六板块面板 -->
-      <div
-        id="ehr-path-panel-econ"
-        role="tabpanel"
-        aria-labelledby="ehr-path-tab-econ"
-        :hidden="activePathSubject !== 'econ'"
-      >
-        <div class="ehr-stage-track">
-          <article
-            v-for="stage in econStages"
-            :key="stage.part.key"
-            class="ehr-stage-card"
-            :class="{ current: stage.isCurrent }"
-          >
-            <div class="ehr-stage-meta">
-              <span class="ehr-stage-order">{{ stage.orderLabel }}</span>
-              <span class="ehr-stage-count ehr-num">已完成 {{ stage.done }} / {{ stage.total }} 章</span>
-            </div>
-
-            <h3>{{ stage.part.name }}</h3>
-            <p class="ehr-stage-guide">{{ stage.guide }}</p>
-
-            <div class="ehr-node-dots" :aria-label="`${stage.part.name}章节快捷入口`">
-              <a
-                v-for="it in stage.items"
-                :key="it.chapter.id"
-                :href="it.href"
-                class="ehr-ch-node ehr-num"
-                :class="[it.status]"
-                :title="`第 ${it.chapter.no} 章 ${it.chapter.title}（${STATUS_LABEL[it.status]}）`"
-                :aria-label="`第 ${it.chapter.no} 章 ${it.chapter.title}，当前状态：${STATUS_LABEL[it.status]}`"
-              >
-                {{ it.chapter.no }}
-              </a>
-            </div>
-
-            <div class="ehr-stage-foot">
-              <span class="ehr-stage-range ehr-num">{{ stage.rangeLabel }}</span>
-              <a :href="stage.catalogHref" class="ehr-text-action">进入本板块目录</a>
+              <a :href="stage.catalogHref" class="ehr-text-action">进入本{{ tab.key === 'hr' ? '部分' : '板块' }}目录</a>
             </div>
           </article>
         </div>
@@ -1449,12 +1344,8 @@ function onOpenLegalQuick(e: Event) {
 }
 
 @media (max-width: 480px) {
-  .ehr-section-top .ehr-tablist {
+  .ehr-path-tabs {
     overflow: visible;
-  }
-
-  .ehr-tab-scope {
-    display: none;
   }
 }
 </style>
