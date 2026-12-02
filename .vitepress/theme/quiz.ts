@@ -1,5 +1,4 @@
-// 自测题数据结构与加载（每章一个 JSON，按需懒加载）
-export { flatten, ORIGIN_LABEL, type Unit } from './quiz-core'
+// 按需加载和验证每章的题库 JSON。
 import { assertQuizFile, type QuizFile } from './quiz-core'
 
 const urls = import.meta.glob<string>('../../data/quizzes/*.json', {

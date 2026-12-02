@@ -1,11 +1,32 @@
 // 多个独立模块模拟同源标签页，控制浏览器锁与 storage 事件的先后顺序。
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { nextTick } from 'vue'
+import { isReadonly, nextTick } from 'vue'
+import { createQuizRound, selectOptionInRound } from '../.vitepress/theme/quiz-session.ts'
 
 let moduleId = 0
 const key = 'ehr:v2'
 const legacyKey = 'ehr:v1'
+
+const single = {
+  key: 'econ-02-q01', chapter: 'econ-02', kind: 'single',
+  stem: '单选题', options: ['正确项', '错误项'], answer: [0], explain: '单选解析'
+}
+const multi = { ...single, key: 'econ-02-q02', kind: 'multi', stem: '多选题', answer: [0, 1] }
+
+function gradeAnswer(page, option, mode = 'chapter') {
+  const round = createQuizRound([single], mode)
+  selectOptionInRound(round, single, option)
+  return page.gradeQuizUnit(round, single.key)
+}
+
+function submitChapter(page, units, answered = units) {
+  const round = createQuizRound(units, 'chapter', single.chapter)
+  for (const unit of answered) {
+    for (const option of unit.answer) selectOptionInRound(round, unit, option)
+  }
+  return page.submitQuizPaper(round)
+}
 
 function browser(t, initial) {
   const disk = new Map(initial ? [[legacyKey, JSON.stringify(initial)]] : [])
@@ -202,21 +223,65 @@ test('首次读取受限仍可学习，恢复访问时合并旧记录，写满�
   assert.equal(page.storageError.value, false)
 })
 
-test('同时练习同一题会累计错误次数、保留最佳成绩，重做满分可跨页累计移出', async t => {
+test('公开学习状态、进度记录和持久化信号保持深只读', async t => {
+  const env = browser(t)
+  const page = await env.tab()
+  assert.ok(isReadonly(page.state))
+  assert.ok(isReadonly(page.getProgress('hr-01').reviews))
+  assert.ok(isReadonly(page.stateVersion))
+  assert.ok(isReadonly(page.storageError))
+  page.setStatus('hr-01', 'learning')
+  page.toggleReview('hr-01', 0)
+  await env.flush()
+  assert.ok(isReadonly(page.state.progress['hr-01'].reviews))
+  assert.ok(isReadonly(page.getProgress('hr-01').reviews))
+  assert.deepEqual(env.saved().progress['hr-01'].reviews, [true, false, false])
+})
+
+test('同时练习同一题会累计错误次数，重做满分可跨页累计移出', async t => {
   const env = browser(t)
   const a = await env.tab(), b = await env.tab()
   const id = 'm2:econ-02-q01'
-  const mistake = { chapter: 'econ-02', addedAt: '2026-11-30', wrong: 1, streak: 0, lastMode: 'chapter' }
-  a.state.mistakes[id] = { ...mistake }
-  b.state.mistakes[id] = { ...mistake }
-  a.state.quiz['econ-02'] = { best: 8, bestTotal: 8, total: 8, last: 8, at: '2026-11-30' }
-  b.state.quiz['econ-02'] = { best: 9, bestTotal: 15, total: 15, last: 9, at: '2026-11-30' }
+  gradeAnswer(a, 1)
+  gradeAnswer(b, 1)
   await env.flush()
   for (const page of [a, b]) env.notify(page)
   assert.equal(a.state.mistakes[id].wrong, 2)
-  assert.deepEqual(env.saved().quiz['econ-02'], { best: 8, bestTotal: 8, total: 15, last: 9, at: '2026-11-30' })
-  a.state.mistakes[id] = { ...a.state.mistakes[id], streak: 1, lastMode: 'chapter' }
-  b.state.mistakes[id] = { ...b.state.mistakes[id], streak: 1, lastMode: 'mistakes' }
+  gradeAnswer(a, 0)
+  gradeAnswer(b, 0, 'mistakes')
   await env.flush()
   assert.equal(env.saved().mistakes[id], undefined)
+})
+
+test('并发重做移出旧错题时，另一页的新错误会保留并重新累计连对', async t => {
+  const env = browser(t)
+  const a = await env.tab()
+  gradeAnswer(a, 1)
+  gradeAnswer(a, 0)
+  await env.flush()
+  const b = await env.tab()
+  const id = 'm2:econ-02-q01'
+  assert.equal(b.state.mistakes[id].streak, 1)
+
+  gradeAnswer(a, 1)
+  assert.equal(gradeAnswer(b, 0, 'mistakes').removedFromMistakes, true)
+  await env.flush()
+  const { wrong, streak, lastMode } = env.saved().mistakes[id]
+  assert.deepEqual({ wrong, streak, lastMode }, { wrong: 2, streak: 1, lastMode: 'mistakes' })
+})
+
+test('跨标签同时提交不同满分的试卷按得分率保留最佳，得分率相同采用当前成绩', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 10, 30) })
+  const env = browser(t)
+  const a = await env.tab(), b = await env.tab()
+  submitChapter(a, [single])
+  submitChapter(b, [single, multi], [multi])
+  await env.flush()
+  assert.deepEqual(env.saved().quiz['econ-02'], { best: 1, bestTotal: 1, total: 3, last: 2, at: '2026-11-30' })
+
+  for (const page of [a, b]) env.notify(page)
+  submitChapter(a, [single, multi])
+  submitChapter(b, [multi])
+  await env.flush()
+  assert.deepEqual(env.saved().quiz['econ-02'], { best: 2, bestTotal: 2, total: 2, last: 2, at: '2026-11-30' })
 })

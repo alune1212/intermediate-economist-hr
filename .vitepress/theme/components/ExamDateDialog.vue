@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { DEFAULT_EXAM_DATE } from '../../data/plan'
-import { isCalendarDate } from '../calendar'
-import { state } from '../store'
+import { setExamDate, state } from '../store'
 import {
   attachLightDismissFallback,
   closeModalDialog,
@@ -35,13 +34,12 @@ function onCancel() {
 function onSave() {
   const el = dialogEl.value
   if (!dialogArmed || !el || !el.open || el.hasAttribute('data-closing')) return
-  if (!isCalendarDate(draftDate.value)) {
+  if (!setExamDate(draftDate.value)) {
     errorText.value = '请选择有效的目标考试日期。'
     return
   }
   dialogArmed = false
   errorText.value = ''
-  state.examDate = draftDate.value === DEFAULT_EXAM_DATE ? undefined : draftDate.value
   closeModalDialog(el, 'save')
 }
 
@@ -51,7 +49,7 @@ function onResetDefault() {
   dialogArmed = false
   draftDate.value = DEFAULT_EXAM_DATE
   errorText.value = ''
-  state.examDate = undefined
+  setExamDate()
   closeModalDialog(el, 'reset')
 }
 

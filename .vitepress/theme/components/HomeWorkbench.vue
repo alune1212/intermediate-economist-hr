@@ -18,7 +18,7 @@ import {
   stateVersion,
   toggleReview
 } from '../store'
-import { DEFAULT_STATUS, STATUS_LABEL, emptyProgress } from '../study-state'
+import { DEFAULT_STATUS, STATUS_LABEL, bestScoreTotal, emptyProgress } from '../study-state'
 import {
   collectDueReviews,
   evaluatePhase,
@@ -314,7 +314,7 @@ function onOpenLegalQuick(e: Event) {
               </div>
               <span class="ehr-num">一轮完成 {{ totalDoneCount }} / {{ chapters.length }} 章</span>
               <span v-if="missionQuiz" class="ehr-mission-best ehr-num">
-                本章最佳 {{ missionQuiz.best }}/{{ missionQuiz.bestTotal ?? missionQuiz.total }}
+                本章最佳 {{ missionQuiz.best }}/{{ bestScoreTotal(missionQuiz) }}
               </span>
             </div>
 

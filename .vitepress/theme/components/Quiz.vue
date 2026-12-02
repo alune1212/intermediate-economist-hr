@@ -2,25 +2,23 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from 'vue'
 import { withBase } from 'vitepress'
 import { chapters, partOf, subjects } from '../../data/chapters'
-import { flatten, loadQuiz, ORIGIN_LABEL, type Unit } from '../quiz'
+import { loadQuiz } from '../quiz'
+import { flatten, ORIGIN_LABEL, type Unit } from '../quiz-core'
 import {
   createQuizRound,
   getRoundEarnedScore,
   getRoundTotalScore,
-  gradeSingleUnit,
   selectOptionInRound,
-  submitPaperRound,
   type GradedResult,
-  type QuizMode,
   type QuizRoundState
 } from '../quiz-session'
-import { today } from '../calendar'
-import { loadState, setQuizMode, state, stateVersion } from '../store'
+import { gradeQuizUnit, loadState, setQuizMode, state, stateVersion, submitQuizPaper } from '../store'
+import { DEFAULT_QUIZ_ROUND_MODE, type QuizRoundMode } from '../study-state'
 
 // 保持原有公开 Props 签名不变：<Quiz id="hr-03" /> 或 <Quiz :units="[...]" mode="mistakes" />
 const props = withDefaults(
-  defineProps<{ id?: string; units?: Unit[]; mode?: QuizMode }>(),
-  { mode: 'chapter' }
+  defineProps<{ id?: string; units?: Unit[]; mode?: QuizRoundMode }>(),
+  { mode: DEFAULT_QUIZ_ROUND_MODE }
 )
 
 type ViewMode = 'step' | 'paper'
@@ -242,7 +240,7 @@ function onCheckCurrent() {
   const u = currentUnit.value
   if (!u) return
   const pickedLen = (round.picked[u.key] ?? []).length
-  const res = gradeSingleUnit(round, u.key, state, today())
+  const res = gradeQuizUnit(round, u.key)
   if (!res) return
   const blankNote = pickedLen === 0 ? '（未选择选项）' : ''
   const removedNote = res.removedFromMistakes ? ' 已连续 2 次答对，已从错题本移出。' : ''
@@ -288,7 +286,7 @@ function onJumpSegment(idx: number) {
 
 function onSubmitPaper() {
   const wasCompleted = round.roundCompleted
-  const res = submitPaperRound(round, state, today())
+  const res = submitQuizPaper(round)
   if (!wasCompleted) {
     liveMessage.value = `整卷提交完成，本次判分 ${res.newlyGradedCount} 题，本轮总分 ${res.earned} / ${res.total}（正确率 ${accuracyPct.value}%）。`
   }

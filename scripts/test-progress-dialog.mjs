@@ -17,19 +17,14 @@ const flushMacrotask = () => new Promise((r) => setTimeout(r, 15))
 
 function seedAllSixStateDomains() {
   storeMod.loadState()
-  storeMod.resetState()
-  storeMod.setStatus('hr-01', 'done')
-  storeMod.toggleReview('hr-01', 0)
-  storeMod.state.quiz['hr-01'] = { best: 9, total: 10, last: 9, at: '2026-04-10' }
-  storeMod.state.mistakes['hr-01-q1'] = {
-    chapter: 'hr-01',
-    addedAt: '2026-04-10',
-    wrong: 1,
-    streak: 0
-  }
-  storeMod.state.examDate = '2026-11-08'
-  storeMod.setReadingMode('review')
-  storeMod.setQuizMode('exam')
+  return storeMod.importState(JSON.stringify({
+    progress: { 'hr-01': { status: 'done', firstDate: '2026-04-10', reviews: [true, false, false] } },
+    quiz: { 'hr-01': { best: 9, total: 10, last: 9, at: '2026-04-10' } },
+    mistakes: { 'hr-01-q1': { chapter: 'hr-01', addedAt: '2026-04-10', wrong: 1, streak: 0 } },
+    examDate: '2026-11-08',
+    readingMode: 'review',
+    quizMode: 'exam'
+  }))
 }
 
 test('ProgressIO 使用 closedby="closerequest" 原生弹窗，默认聚焦取消、完整列出 6 类状态、支持备份且遮罩点击不误关', async () => {
@@ -51,7 +46,7 @@ test('ProgressIO 使用 closedby="closerequest" 原生弹窗，默认聚焦取�
     return el
   }
 
-  seedAllSixStateDomains()
+  await seedAllSixStateDomains()
   const mounted = mountTestComponent(ProgressIO)
   await mounted.nextTick()
 
@@ -107,7 +102,7 @@ test('ProgressIO 使用 closedby="closerequest" 原生弹窗，默认聚焦取�
 
 test('ProgressIO 在旧 close 事件排队尚未派发前同步重开弹窗，旧 close 回调与旧 260ms 定时器均不抢焦点、不关新窗、不删数据', async () => {
   const { doc } = setupDomGlobals()
-  seedAllSixStateDomains()
+  await seedAllSixStateDomains()
 
   const mounted = mountTestComponent(ProgressIO)
   await mounted.nextTick()
@@ -187,6 +182,14 @@ test('ExamDateDialog 保存新日期后在旧 close 事件派发前立即重开�
   const dateInput = dialog.find((n) => n.tag === 'input' && n.props.type === 'date')
   const form = dialog.find((n) => n.tag === 'form')
   assert.ok(dialog && dateInput && form)
+
+  dateInput.value = '2027-02-29'
+  dateInput.dispatchEvent({ type: 'input', target: dateInput })
+  form.dispatchEvent({ type: 'submit', preventDefault() {} })
+  await mounted.nextTick()
+  assert.match(dialog.textContent(), /请选择有效的目标考试日期/)
+  assert.equal(dialog.open, true)
+  assert.equal(storeMod.state.examDate, undefined)
 
   // 修改草稿日期并提交保存（进入 260ms 关闭过渡）
   dateInput.value = '2027-11-20'

@@ -1,19 +1,25 @@
 // 浏览器本地存储的学习状态（进度、复习打卡、错题、自测成绩、考试日期、阅读与做题模式）
-import { effectScope, reactive, ref, watch } from 'vue'
-import { today } from './calendar.ts'
+import { effectScope, reactive, readonly, ref, watch } from 'vue'
+import { DEFAULT_EXAM_DATE } from '../data/plan.ts'
+import { isCalendarDate, today } from './calendar.ts'
+import { gradeSingleUnit, submitPaperRound, type QuizRoundState } from './quiz-session.ts'
 import { APP_ID, decodeState, mergeState, same } from './store-data.ts'
 import {
-  emptyProgress, emptyState, type ProgressRec, type QuizDisplayMode, type ReadingMode, type State, type Status
+  DEFAULT_STATUS, emptyProgress, emptyState,
+  type ProgressRec, type QuizDisplayMode, type ReadingMode, type State, type Status
 } from './study-state.ts'
 
 const KEY = 'ehr:v2'
 const LEGACY_KEY = 'ehr:v1'
 
-export const state = reactive<State>(emptyState())
+const current = reactive<State>(emptyState())
+const version = ref(0)
+const failed = ref(false)
 
+export const state = readonly(current)
 /** 整份导入或重置（含其他标签页）时递增，供视图结束旧轮次。 */
-export const stateVersion = ref(0)
-export const storageError = ref(false)
+export const stateVersion = readonly(version)
+export const storageError = readonly(failed)
 
 let listening = false
 let initialized = false
@@ -23,20 +29,20 @@ let replacement = ''
 let resetRequested = false
 
 function readStorage() {
-  const current = localStorage.getItem(KEY) ?? null
-  if (current !== null) return { ...decodeState(current), migrate: false }
+  const raw = localStorage.getItem(KEY) ?? null
+  if (raw !== null) return { ...decodeState(raw), migrate: false }
   const legacy = localStorage.getItem(LEGACY_KEY) ?? null
   if (legacy !== null) return { ...decodeState(legacy), clearLegacy: false, migrate: true }
   return { data: emptyState(), generation: '', clearLegacy: false, migrate: false }
 }
 
 function show(data: State) {
-  // 基线不得与响应式状态共享记录，否则直接修改成绩或复习数组时找不到差异。
-  if (!same(state, data)) Object.assign(state, JSON.parse(JSON.stringify(data)), { examDate: data.examDate })
+  // 基线不得与响应式状态共享记录，否则修改后无法比较差异。
+  if (!same(current, data)) Object.assign(current, JSON.parse(JSON.stringify(data)), { examDate: data.examDate })
 }
 
 function accept(data: State, nextGeneration: string) {
-  if (initialized && generation !== nextGeneration) stateVersion.value++
+  if (initialized && generation !== nextGeneration) version.value++
   generation = nextGeneration
   initialized = true
   baseline = data
@@ -44,7 +50,7 @@ function accept(data: State, nextGeneration: string) {
 }
 
 function commit() {
-  const local: State = JSON.parse(JSON.stringify(state))
+  const local: State = JSON.parse(JSON.stringify(current))
   if (replacement) {
     // 先持久化清空意图；若删除旧键时中断，刷新后也能完成清理。
     const clearLegacy = resetRequested
@@ -68,7 +74,7 @@ function commit() {
     }
     accept(latest, disk.generation)
   }
-  storageError.value = false
+  failed.value = false
 }
 
 // 非安全来源没有 Web Locks；同一对象仓库的 IndexedDB 读写事务也由浏览器跨标签串行调度。
@@ -91,22 +97,22 @@ async function withStorageLock(task: () => void): Promise<void> {
 }
 
 function save() {
-  return withStorageLock(commit).catch(() => { storageError.value = true })
+  return withStorageLock(commit).catch(() => { failed.value = true })
 }
 
 export function retryStorage() {
   if (replacement) return save()
   try {
     const disk = readStorage()
-    if ((initialized && disk.generation !== generation) || same(state, baseline)) {
+    if ((initialized && disk.generation !== generation) || same(current, baseline)) {
       accept(disk.data, disk.generation)
-      storageError.value = false
+      failed.value = false
       if (disk.migrate || disk.clearLegacy) return save()
     } else {
       save()
     }
   } catch {
-    storageError.value = true
+    failed.value = true
   }
 }
 
@@ -114,14 +120,14 @@ export function retryStorage() {
 export function loadState() {
   if (typeof window === 'undefined') return
   if (listening) {
-    if (storageError.value) retryStorage()
+    if (failed.value) retryStorage()
     return
   }
   listening = true
   retryStorage()
   effectScope(true).run(() => {
-    watch(state, () => {
-      if (replacement || !same(state, baseline)) save()
+    watch(current, () => {
+      if (replacement || !same(current, baseline)) save()
     }, { deep: true })
   })
   window.addEventListener('storage', (event) => {
@@ -130,40 +136,62 @@ export function loadState() {
   window.addEventListener('focus', retryStorage)
 }
 
-export function getProgress(id: string): ProgressRec {
-  return state.progress[id] ?? emptyProgress()
+function progressRecord(id: string): ProgressRec {
+  return current.progress[id] ?? emptyProgress()
+}
+
+export function getProgress(id: string): Readonly<ProgressRec> {
+  return readonly(progressRecord(id))
 }
 
 export function setStatus(id: string, status: Status) {
-  const rec = { ...getProgress(id), status }
-  if (status !== 'todo' && !rec.firstDate) rec.firstDate = today()
-  state.progress[id] = rec
+  const rec = { ...progressRecord(id), status }
+  if (status !== DEFAULT_STATUS && !rec.firstDate) rec.firstDate = today()
+  current.progress[id] = rec
 }
 
 export function toggleReview(id: string, i: number) {
-  const rec = getProgress(id)
+  const rec = progressRecord(id)
   const reviews = [...rec.reviews]
   reviews[i] = !reviews[i]
-  state.progress[id] = { ...rec, reviews, firstDate: rec.firstDate ?? today() }
+  current.progress[id] = { ...rec, reviews, firstDate: rec.firstDate ?? today() }
 }
 
 export function setReadingMode(mode: ReadingMode) {
-  state.readingMode = mode
+  current.readingMode = mode
 }
 
 export function setQuizMode(mode: QuizDisplayMode) {
-  state.quizMode = mode
+  current.quizMode = mode
+}
+
+export function setExamDate(date?: string): boolean {
+  if (date !== undefined && !isCalendarDate(date)) return false
+  current.examDate = date === DEFAULT_EXAM_DATE ? undefined : date
+  return true
+}
+
+export function removeMistake(key: string) {
+  delete current.mistakes[key]
+}
+
+export function gradeQuizUnit(round: QuizRoundState, unitKey: string) {
+  return gradeSingleUnit(round, unitKey, current, today())
+}
+
+export function submitQuizPaper(round: QuizRoundState) {
+  return submitPaperRound(round, current, today())
 }
 
 export function exportState(): string {
-  return JSON.stringify({ app: APP_ID, version: 1, exportedAt: new Date().toISOString(), ...state }, null, 2)
+  return JSON.stringify({ app: APP_ID, version: 1, exportedAt: new Date().toISOString(), ...current }, null, 2)
 }
 
 function replaceState(data: State, clearLegacy = false) {
   resetRequested = clearLegacy
   // 令旧标签页的待写数据失效，避免清空或恢复备份后被旧进度重新填入。
   replacement = typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : Math.random().toString(36).slice(2)
-  stateVersion.value++
+  version.value++
   show(data)
   if (listening) return save()
 }

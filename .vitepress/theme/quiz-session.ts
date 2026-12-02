@@ -1,8 +1,8 @@
 // 双模式自测共享的本轮作答与判分状态机（逐题闯关 / 整卷总览共用，每题每轮仅记一次，章节整轮仅存一次）
 import { fullScore, scoreUnit, type Unit } from './quiz-core.ts'
 import { mistakeKey } from './mistake-identity.ts'
+import { DEFAULT_QUIZ_ROUND_MODE, keepBestQuizScore, shouldRemoveMistake, type QuizRoundMode, type State } from './study-state.ts'
 
-export type QuizMode = 'chapter' | 'mistakes'
 export type GradeStatus = 'correct' | 'partial' | 'wrong'
 
 export interface GradedResult {
@@ -12,30 +12,11 @@ export interface GradedResult {
   removedFromMistakes: boolean
 }
 
-export interface MistakeEntry {
-  chapter: string
-  addedAt: string
-  wrong: number
-  streak: number
-  lastMode?: QuizMode
-}
-
-export interface QuizScoreEntry {
-  best: number
-  bestTotal?: number
-  total: number
-  last: number
-  at: string
-}
-
-export interface QuizPersistenceTarget {
-  mistakes: Record<string, MistakeEntry>
-  quiz: Record<string, QuizScoreEntry>
-}
+type QuizPersistenceTarget = Pick<State, 'mistakes' | 'quiz'>
 
 export interface QuizRoundState {
   units: Unit[]
-  mode: QuizMode
+  mode: QuizRoundMode
   chapterId?: string
   picked: Record<string, number[]>
   graded: Record<string, GradedResult>
@@ -47,7 +28,7 @@ export interface QuizRoundState {
 
 export function createQuizRound(
   units: Unit[],
-  mode: QuizMode = 'chapter',
+  mode: QuizRoundMode = DEFAULT_QUIZ_ROUND_MODE,
   chapterId?: string
 ): QuizRoundState {
   return {
@@ -118,11 +99,12 @@ function recordMistakeOnce(
   }
 
   if (existing) {
-    if (round.mode === 'mistakes' && existing.streak + 1 >= 2) {
+    const streak = existing.streak + 1
+    if (shouldRemoveMistake(round.mode, streak)) {
       delete store.mistakes[key]
       return true
     }
-    store.mistakes[key] = { ...existing, streak: existing.streak + 1, lastMode: round.mode }
+    store.mistakes[key] = { ...existing, streak, lastMode: round.mode }
   }
   return false
 }
@@ -140,16 +122,13 @@ function maybeFinalizeRound(
   if (round.mode === 'chapter' && round.chapterId && !round.roundSaved) {
     const earned = getRoundEarnedScore(round)
     const total = getRoundTotalScore(round)
-    const prev = store.quiz[round.chapterId]
-    const prevTotal = prev?.bestTotal ?? prev?.total ?? 0
-    const keepPreviousBest = prev && prev.best * total > earned * prevTotal
-    store.quiz[round.chapterId] = {
-      best: keepPreviousBest ? prev.best : earned,
-      bestTotal: keepPreviousBest ? prevTotal : total,
+    store.quiz[round.chapterId] = keepBestQuizScore({
+      best: earned,
+      bestTotal: total,
       total,
       last: earned,
       at: dateStr
-    }
+    }, store.quiz[round.chapterId])
     round.roundSaved = true
     round.quizSaveCount++
   }

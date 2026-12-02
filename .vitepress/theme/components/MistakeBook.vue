@@ -2,10 +2,11 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { withBase } from 'vitepress'
 import Quiz from './Quiz.vue'
-import { loadQuiz, quizIds, type Unit } from '../quiz'
+import { loadQuiz, quizIds } from '../quiz'
+import type { Unit } from '../quiz-core'
 import { useMistakeQuizzes } from '../mistake-quizzes'
 import { observeScrollableTables } from '../scrollable-tables'
-import { loadState, state, stateVersion } from '../store'
+import { loadState, removeMistake, state, stateVersion } from '../store'
 import { chapterLink, chapters, subjects } from '../../data/chapters'
 
 const ready = ref(false)
@@ -150,7 +151,7 @@ function start() {
         <ul>
           <li v-for="[key, record] in unmatched" :key="key">
             {{ record.chapter }} · {{ key }} · 错 {{ record.wrong }} 次
-            <button type="button" class="ehr-text-action" :aria-label="`移除历史错题 ${key}`" @click="delete state.mistakes[key]">移除</button>
+            <button type="button" class="ehr-text-action" :aria-label="`移除历史错题 ${key}`" @click="removeMistake(key)">移除</button>
           </li>
         </ul>
       </details>

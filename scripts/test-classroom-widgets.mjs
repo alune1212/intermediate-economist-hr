@@ -69,14 +69,18 @@ test('显式清空或导入结束旧错题重做轮次', async (t) => {
   const quizMod = loadVueModule(`${rootDir}/.vitepress/theme/quiz.ts`)
   const { mistakeKey } = loadVueModule(`${rootDir}/.vitepress/theme/mistake-identity.ts`)
   const MistakeBook = loadVueModule(`${rootDir}/.vitepress/theme/components/MistakeBook.vue`).default
+  const unit = quizCore.flatten(sampleQuizFile)[0]
+  const seedMistake = (key, wrong = 1) => storeMod.importState(JSON.stringify({
+    ...JSON.parse(emptyBackup),
+    mistakes: { [key]: { chapter: 'hr-01', addedAt: '2026-11-30', wrong, streak: 0 } }
+  }))
   quizMod.quizIds.push('hr-01')
   t.after(() => quizMod.quizIds.pop())
   t.mock.method(quizMod, 'loadQuiz', async () => sampleQuizFile)
   const mounted = mountTestComponent(MistakeBook)
   t.after(mounted.unmount)
   for (const replace of [() => storeMod.resetState(), () => storeMod.importState(emptyBackup)]) {
-    const key = mistakeKey(quizCore.flatten(sampleQuizFile)[0])
-    storeMod.state.mistakes[key] = { chapter: 'hr-01', addedAt: '2026-11-30', wrong: 1, streak: 0 }
+    await seedMistake(mistakeKey(unit))
     await setImmediate()
     mounted.root.find((n) => n.tag === 'button' && n.textContent().trim() === '开始重做').click()
     await mounted.nextTick()
@@ -86,7 +90,7 @@ test('显式清空或导入结束旧错题重做轮次', async (t) => {
     assert.doesNotMatch(mounted.root.textContent(), /检查答案|本轮重做共/)
     assert.equal(Object.keys(storeMod.state.mistakes).length, 0)
   }
-  storeMod.state.mistakes['hr-01-old'] = { chapter: 'hr-01', addedAt: '2026-11-30', wrong: 2, streak: 0 }
+  await seedMistake('hr-01-old', 2)
   await mounted.nextTick()
   assert.match(mounted.root.textContent(), /待核对的历史错题（1 条）/)
   assert.doesNotMatch(mounted.root.textContent(), /开始重做|错题本目前是空的/)

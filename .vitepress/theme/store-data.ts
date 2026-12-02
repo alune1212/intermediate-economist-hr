@@ -4,7 +4,8 @@ import { isCalendarDate } from './calendar.ts'
 import { migrateMistakes } from './mistake-identity.ts'
 import {
   DEFAULT_QUIZ_DISPLAY_MODE, DEFAULT_READING_MODE, DEFAULT_STATUS,
-  QUIZ_DISPLAY_MODES, READING_MODES, STATUSES, reviewFlags,
+  QUIZ_DISPLAY_MODES, QUIZ_ROUND_MODES, READING_MODES, STATUSES,
+  keepBestQuizScore, reviewFlags, shouldRemoveMistake,
   type State, type ProgressRec, type QuizRec, type MistakeRec
 } from './study-state.ts'
 
@@ -47,7 +48,7 @@ function mistake(item: Record<string, unknown>): MistakeRec {
   const { chapter, addedAt, wrong, streak, lastMode } = item
   if (typeof chapter !== 'string' || !chapter || !isCalendarDate(addedAt) ||
     !number(wrong) || !Number.isInteger(wrong) || !number(streak) || !Number.isInteger(streak)) invalid()
-  if (lastMode !== undefined && lastMode !== 'chapter' && lastMode !== 'mistakes') invalid()
+  if (lastMode !== undefined && !oneOf(QUIZ_ROUND_MODES, lastMode)) invalid()
   return { chapter, addedAt, wrong, streak, ...(lastMode && { lastMode }) }
 }
 
@@ -132,10 +133,7 @@ const mergeProgress: Conflict<ProgressRec> = (base, local, disk) => {
   }
 }
 
-const mergeQuiz: Conflict<QuizRec> = (_, local, disk) => {
-  if (!local || !disk || disk.best * (local.bestTotal ?? local.total) <= local.best * (disk.bestTotal ?? disk.total)) return local
-  return { ...local, best: disk.best, bestTotal: disk.bestTotal ?? disk.total }
-}
+const mergeQuiz: Conflict<QuizRec> = (_, local, disk) => local && keepBestQuizScore(local, disk)
 
 const mergeMistake: Conflict<MistakeRec> = (base, local, disk) => {
   if (!local) {
@@ -146,7 +144,7 @@ const mergeMistake: Conflict<MistakeRec> = (base, local, disk) => {
   const moreWrong = local.wrong - (base?.wrong ?? 0)
   if (!disk) return moreWrong > 0 ? { ...local, wrong: moreWrong } : undefined
   const streak = moreWrong > 0 ? local.streak : disk.streak + local.streak - (base?.streak ?? 0)
-  if (local.lastMode === 'mistakes' && streak >= 2) return undefined
+  if (shouldRemoveMistake(local.lastMode, streak)) return undefined
   return { ...local, wrong: disk.wrong + moreWrong, addedAt: disk.addedAt, streak }
 }
 

@@ -6,7 +6,7 @@ import { isActive } from 'vitepress/dist/client/shared.js'
 import { pushCatalogFilter, routeSearch } from '../.vitepress/theme/navigation.ts'
 import { daysToExam, startStudyClock, studyDate } from '../.vitepress/theme/study-clock.ts'
 import { today } from '../.vitepress/theme/calendar.ts'
-import { state } from '../.vitepress/theme/store.ts'
+import { setExamDate } from '../.vitepress/theme/store.ts'
 
 test('中文多词查询保留空格和标点边界，导航仅匹配所指页面', async () => {
   const [config] = await resolveUserConfig(process.cwd(), 'build', 'production')
@@ -55,14 +55,14 @@ test('考试时间到达和标签重新激活均会刷新共享时钟，卸载�
   t.after(() => {
     delete globalThis.window
     delete globalThis.document
-    state.examDate = undefined
+    setExamDate()
   })
-  state.examDate = '2028-11-04'
+  setExamDate('2028-11-04')
   const stop = startStudyClock()
   assert.equal(daysToExam.value, 1)
   t.mock.timers.tick(1000)
   assert.equal(daysToExam.value, 0)
-  state.examDate = '2028-11-05'
+  setExamDate('2028-11-05')
   assert.equal(daysToExam.value, 1)
   const later = new Date(2028, 10, 5, 10)
   t.mock.timers.setTime(later.getTime())

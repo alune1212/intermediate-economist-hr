@@ -5,7 +5,7 @@ import { chapters, partOf, subjects } from '../../data/chapters'
 import { REVIEW_DAYS } from '../../data/plan'
 import { addDays, today } from '../calendar'
 import { getProgress, loadState, setReadingMode, setStatus, state, toggleReview } from '../store'
-import { DEFAULT_READING_MODE, STATUS_LABEL, STATUSES, emptyProgress, type Status } from '../study-state'
+import { DEFAULT_READING_MODE, STATUS_LABEL, STATUSES, bestScoreTotal, emptyProgress, type Status } from '../study-state'
 
 const props = defineProps<{ id: string }>()
 
@@ -130,7 +130,7 @@ function onToggleReview(index: number, day: number) {
       </div>
       <div class="ehr-progress-meta ehr-num">
         <span v-if="rec.firstDate" class="ehr-muted">首学 {{ rec.firstDate }}</span>
-        <span v-if="quiz" class="ehr-progress-best">自测最佳 {{ quiz.best }}/{{ quiz.bestTotal ?? quiz.total }}</span>
+        <span v-if="quiz" class="ehr-progress-best">自测最佳 {{ quiz.best }}/{{ bestScoreTotal(quiz) }}</span>
       </div>
     </div>
   </section>
