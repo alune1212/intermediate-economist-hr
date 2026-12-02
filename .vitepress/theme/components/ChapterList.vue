@@ -4,26 +4,26 @@ import { withBase } from 'vitepress'
 import {
   chapters,
   chapterLink,
+  orderedChapters,
   orderedParts,
   partAnchorId,
-  subjectLink,
   subjects,
-  type Chapter,
   type HrOrderMode,
   type Subject
 } from '../../data/chapters'
-import { getProgress, loadState, state } from '../store'
-import { DEFAULT_STATUS, STATUS_LABEL, bestScoreTotal, type Status } from '../study-state'
 import {
   buildCatalogHref,
+  catalogFilterKeys,
+  catalogFilters,
   parseCatalogFilter,
-  pushCatalogFilter,
-  routeSearch,
-  syncRouteSearch,
   type CatalogFilter
-} from '../navigation'
+} from '../catalog'
+import { pushCatalogFilter, routeSearch, syncRouteSearch } from '../navigation'
+import { getProgress, loadState, state } from '../store'
+import { DEFAULT_STATUS, STATUS_LABEL, bestScoreTotal, isCompleted } from '../study-state'
 
 const props = defineProps<{ subject: Subject }>()
+const hrBookOrder = orderedChapters('hr', 'book')
 
 const mounted = ref(false)
 const hrOrder = ref<HrOrderMode>('recommended')
@@ -48,68 +48,39 @@ const activeFilter = computed<CatalogFilter>(() => {
 
 const otherSubject = computed<Subject>(() => (props.subject === 'hr' ? 'econ' : 'hr'))
 const otherSubjectHref = computed(() =>
-  buildCatalogHref(withBase(subjectLink(otherSubject.value)), activeFilter.value)
+  withBase(buildCatalogHref(otherSubject.value, activeFilter.value))
 )
 
-function statusOf(c: Chapter): Status {
-  if (!mounted.value) return DEFAULT_STATUS
-  return getProgress(c.id).status
-}
-
-function matchesFilter(c: Chapter, filter: CatalogFilter): boolean {
-  if (filter === 'all') return true
-  if (filter === 'star5') return c.stars === 5
-  if (filter === 'changed') return c.majorChange2026
-  const st = statusOf(c)
-  return st === 'todo' || st === 'learning'
-}
-
-const subjectChapters = computed(() => chapters.filter((c) => c.subject === props.subject))
-
-const filterCounts = computed(() => {
-  const list = subjectChapters.value
-  let star5 = 0
-  let changed = 0
-  let todo = 0
-  let done = 0
-  for (const c of list) {
-    if (c.stars === 5) star5++
-    if (c.majorChange2026) changed++
-    const st = statusOf(c)
-    if (st === 'todo' || st === 'learning') todo++
-    if (st === 'done' || st === 'solid') done++
-  }
-  return { all: list.length, star5, changed, todo, done }
-})
-
-const filterOptions: { key: CatalogFilter; label: string }[] = [
-  { key: 'all', label: '全部' },
-  { key: 'star5', label: '五星高频' },
-  { key: 'changed', label: '2026 变动' },
-  { key: 'todo', label: '未完成' }
-]
+const subjectChapters = computed(() => chapters
+  .filter((chapter) => chapter.subject === props.subject)
+  .map((chapter) => ({
+    chapter,
+    status: mounted.value ? getProgress(chapter.id).status : DEFAULT_STATUS
+  })))
+const doneCount = computed(() => subjectChapters.value.filter(({ status }) => isCompleted(status)).length)
+const filterOptions = computed(() => catalogFilterKeys.map((key) => {
+  const { label, matches } = catalogFilters[key]
+  const count = subjectChapters.value.filter(({ chapter, status }) => matches(chapter, status)).length
+  return { key, label, count }
+}))
 
 const groups = computed(() => {
   const partList = orderedParts(props.subject, props.subject === 'hr' ? hrOrder.value : 'book')
+  const { matches } = catalogFilters[activeFilter.value]
   return partList
     .map((p) => {
-      const partChapters = chapters.filter((c) => c.part === p.key)
-      const doneInPart = partChapters.filter((c) => {
-        const s = statusOf(c)
-        return s === 'done' || s === 'solid'
-      }).length
+      const partChapters = subjectChapters.value.filter(({ chapter }) => chapter.part === p.key)
       const matched = partChapters
-        .filter((c) => matchesFilter(c, activeFilter.value))
-        .map((c) => ({
-          chapter: c,
-          link: withBase(chapterLink(c)),
-          status: statusOf(c),
-          quiz: mounted.value ? state.quiz[c.id] : undefined
+        .filter(({ chapter, status }) => matches(chapter, status))
+        .map((row) => ({
+          ...row,
+          link: withBase(chapterLink(row.chapter)),
+          quiz: mounted.value ? state.quiz[row.chapter.id] : undefined
         }))
       return {
         part: p,
         total: partChapters.length,
-        doneCount: doneInPart,
+        doneCount: partChapters.filter(({ status }) => isCompleted(status)).length,
         rows: matched
       }
     })
@@ -137,7 +108,7 @@ function setHrOrder(mode: HrOrderMode) {
     <div class="ehr-catalog-toolbar">
       <div class="ehr-catalog-summary">
         <span class="ehr-catalog-count ehr-num">
-          共 {{ filterCounts.all }} 章，已完成 {{ filterCounts.done }} 章
+          共 {{ subjectChapters.length }} 章，已完成 {{ doneCount }} 章
         </span>
         <a :href="otherSubjectHref" class="ehr-text-action ehr-cross-subject">
           切换至{{ subjects[otherSubject].short }}目录
@@ -156,7 +127,7 @@ function setHrOrder(mode: HrOrderMode) {
             @click="selectFilter(opt.key)"
           >
             {{ opt.label }}
-            <span class="ehr-filter-num">{{ filterCounts[opt.key] }}</span>
+            <span class="ehr-filter-num">{{ opt.count }}</span>
           </button>
         </div>
 
@@ -180,7 +151,7 @@ function setHrOrder(mode: HrOrderMode) {
             :aria-pressed="hrOrder === 'book'"
             @click="setHrOrder('book')"
           >
-            教材章序（1 至 19）
+            教材章序（{{ hrBookOrder[0]?.no }} 至 {{ hrBookOrder.at(-1)?.no }}）
           </button>
         </div>
       </div>

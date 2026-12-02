@@ -9,6 +9,11 @@ export const STATUS_LABEL = {
 
 export type Status = keyof typeof STATUS_LABEL
 export const STATUSES = Object.keys(STATUS_LABEL) as readonly Status[]
+
+export function isCompleted(status: Status): boolean {
+  return status === 'done' || status === 'solid'
+}
+
 export const READING_MODES = ['guided', 'review'] as const
 export const QUIZ_DISPLAY_MODES = ['instant', 'exam'] as const
 export const QUIZ_ROUND_MODES = ['chapter', 'mistakes'] as const

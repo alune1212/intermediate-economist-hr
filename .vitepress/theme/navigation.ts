@@ -1,9 +1,7 @@
 // 客户端路由查询参数同步、畸形哈希防护、局部目录可见性标记与跨布局锚点稳定对齐
 import { nextTick, ref } from 'vue'
+import { writeCatalogFilter, type CatalogFilter } from './catalog.ts'
 
-export type CatalogFilter = 'all' | 'star5' | 'changed' | 'todo'
-
-const VALID_FILTERS = new Set<CatalogFilter>(['star5', 'changed', 'todo'])
 const HASH_OFFSET_PADDING = 24
 
 export const routeSearch = ref('')
@@ -212,22 +210,10 @@ export function scheduleHashAlignment(expectedHash?: string) {
   stopTimer = window.setTimeout(stop, 700)
 }
 
-export function parseCatalogFilter(search: string): CatalogFilter {
-  const raw = new URLSearchParams(search).get('filter')
-  if (raw && VALID_FILTERS.has(raw as CatalogFilter)) {
-    return raw as CatalogFilter
-  }
-  return 'all'
-}
-
 export function pushCatalogFilter(next: CatalogFilter) {
   if (typeof window === 'undefined') return
   const url = new URL(window.location.href)
-  if (next === 'all') {
-    url.searchParams.delete('filter')
-  } else {
-    url.searchParams.set('filter', next)
-  }
+  writeCatalogFilter(url.searchParams, next)
   const target = `${url.pathname}${url.search}${url.hash}`
   const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
   if (target !== current) {
@@ -236,10 +222,4 @@ export function pushCatalogFilter(next: CatalogFilter) {
     window.history.pushState({ scrollPosition }, '', target)
   }
   routeSearch.value = url.search
-}
-
-export function buildCatalogHref(basePath: string, filter: CatalogFilter, hash = ''): string {
-  const q = filter === 'all' ? '' : `?filter=${filter}`
-  const h = hash ? (hash.startsWith('#') ? hash : `#${hash}`) : ''
-  return `${basePath}${q}${h}`
 }

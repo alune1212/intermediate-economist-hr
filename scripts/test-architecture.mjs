@@ -9,7 +9,7 @@ import { parse } from 'vue/compiler-sfc'
 const root = fileURLToPath(new URL('../.vitepress/', import.meta.url))
 const dataDirectory = resolve(root, 'data') + sep
 const pureThemeFiles = new Set([
-  'calendar.ts', 'mistake-identity.ts', 'quiz-core.ts', 'quiz-session.ts',
+  'calendar.ts', 'catalog.ts', 'mistake-identity.ts', 'quiz-core.ts', 'quiz-session.ts',
   'store-data.ts', 'study-state.ts', 'study.ts'
 ].map((file) => resolve(root, 'theme', file)))
 const compilerOptions = { moduleResolution: ts.ModuleResolutionKind.Bundler }

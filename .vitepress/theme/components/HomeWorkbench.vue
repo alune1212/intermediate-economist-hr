@@ -7,7 +7,6 @@ import {
   orderedParts,
   partLink,
   partOf,
-  subjectLink,
   subjects,
   type Chapter,
   type Subject
@@ -20,7 +19,7 @@ import {
   stateVersion,
   toggleReview
 } from '../store'
-import { DEFAULT_STATUS, STATUS_LABEL, bestScoreTotal, emptyProgress } from '../study-state'
+import { DEFAULT_STATUS, STATUS_LABEL, bestScoreTotal, emptyProgress, isCompleted } from '../study-state'
 import {
   collectDueReviews,
   evaluatePhase,
@@ -30,7 +29,7 @@ import {
 } from '../study'
 import { daysToExam as daysLeft, refreshStudyClock, studyDate as nowDate } from '../study-clock'
 import { openExamDateDialog } from '../dialog'
-import { buildCatalogHref } from '../navigation'
+import { buildCatalogHref, catalogFilters } from '../catalog'
 import LegalQuickDialog from './LegalQuickDialog.vue'
 import ManualTabs from './ManualTabs.vue'
 import ProgressIO from './ProgressIO.vue'
@@ -40,13 +39,18 @@ const legalDialogRef = ref<InstanceType<typeof LegalQuickDialog> | null>(null)
 const sessionReviewedKeys = ref(new Set<string>())
 const liveNotice = ref('')
 
-const pathTabs = (['hr', 'econ'] as const).map((key) => ({
-  key,
-  label: subjects[key].short,
-  detail: key === 'hr' ? '（3 站 19 章）' : '（6 板块 37 章）',
-  id: `ehr-path-tab-${key}`,
-  panelId: `ehr-path-panel-${key}`
-}))
+const pathTabs = (['hr', 'econ'] as const).map((key) => {
+  const partCount = orderedParts(key).length
+  const partUnit = key === 'hr' ? '站' : '板块'
+  const chapterCount = chapters.filter((c) => c.subject === key).length
+  return {
+    key,
+    label: subjects[key].short,
+    detail: `（${partCount} ${partUnit} ${chapterCount} 章）`,
+    id: `ehr-path-tab-${key}`,
+    panelId: `ehr-path-panel-${key}`
+  }
+})
 const activePathSubject = ref<Subject>('hr')
 
 const HR_PART_GUIDE: Record<string, string> = {
@@ -64,9 +68,6 @@ const ECON_PART_GUIDE: Record<string, string> = {
   'econ-6': '物权、合同与新《公司法》核心数字，考前结合法条速记提分快。'
 }
 
-// 默认首章（人力第 7 章）用于 SSR 与客户端水合首帧，确保零水合不匹配
-const defaultStartChapter: Chapter = chapters.find((c) => c.id === 'hr-07') ?? chapters[0]
-
 onMounted(() => {
   loadState()
   mounted.value = true
@@ -79,10 +80,8 @@ watch(stateVersion, () => {
 const examDate = computed(() => (mounted.value && state.examDate ? state.examDate : DEFAULT_EXAM_DATE))
 const isEstimatedExamDate = computed(() => !mounted.value || !state.examDate)
 
-const missionChapter = computed<Chapter | null>(() => {
-  if (!mounted.value) return defaultStartChapter
-  return selectNextMissionChapter(getProgress)
-})
+// 首屏和水合前用空进度执行同一推荐规则。
+const missionChapter = computed(() => selectNextMissionChapter(mounted.value ? getProgress : emptyProgress))
 
 const missionProgress = computed(() => {
   if (!mounted.value || !missionChapter.value) return emptyProgress()
@@ -107,15 +106,7 @@ const missionQuizHref = computed(() =>
   missionChapter.value ? `${withBase(chapterLink(missionChapter.value))}#自测题` : withBase('/04-cheat-sheets/')
 )
 
-const totalDoneCount = computed(() => {
-  if (!mounted.value) return 0
-  let n = 0
-  for (const c of chapters) {
-    const s = getProgress(c.id).status
-    if (s === 'done' || s === 'solid') n++
-  }
-  return n
-})
+const totalDoneCount = computed(() => chapters.filter((c) => isCompleted(chapterStatus(c))).length)
 
 const totalSolidCount = computed(() => {
   if (!mounted.value) return 0
@@ -143,27 +134,23 @@ function buildSubjectStages(subject: Subject) {
   const partList = orderedParts(subject, subject === 'hr' ? 'recommended' : 'book')
   const guideMap = subject === 'hr' ? HR_PART_GUIDE : ECON_PART_GUIDE
   return partList.map((p, idx) => {
-    const list = chapters.filter((c) => c.part === p.key)
-    const done = list.filter((c) => {
-      const s = chapterStatus(c)
-      return s === 'done' || s === 'solid'
-    }).length
-    const firstNo = list[0]?.no ?? 0
-    const lastNo = list[list.length - 1]?.no ?? 0
+    const items = chapters.filter((c) => c.part === p.key).map((chapter) => ({
+      chapter,
+      status: chapterStatus(chapter),
+      href: withBase(chapterLink(chapter))
+    }))
+    const firstNo = items[0]?.chapter.no ?? 0
+    const lastNo = items.at(-1)?.chapter.no ?? 0
     return {
       part: p,
       orderLabel: subject === 'hr' ? `第 ${idx + 1} 站` : `板块 ${idx + 1}`,
       rangeLabel: `第 ${firstNo} 至 ${lastNo} 章`,
       guide: guideMap[p.key] ?? '',
-      done,
-      total: list.length,
+      done: items.filter(({ status }) => isCompleted(status)).length,
+      total: items.length,
       isCurrent: mounted.value && missionChapter.value?.part === p.key,
       catalogHref: withBase(partLink(p)),
-      items: list.map((c) => ({
-        chapter: c,
-        status: chapterStatus(c),
-        href: withBase(chapterLink(c))
-      }))
+      items
     }
   })
 }
@@ -172,17 +159,14 @@ const stagesBySubject = computed(() => ({ hr: buildSubjectStages('hr'), econ: bu
 
 // 工具卡随当前路径区所选科目联动
 const activeSubjectInfo = computed(() => subjects[activePathSubject.value])
-const activeChangedCount = computed(
-  () => chapters.filter((c) => c.subject === activePathSubject.value && c.majorChange2026).length
-)
-const activeStar5Count = computed(
-  () => chapters.filter((c) => c.subject === activePathSubject.value && c.stars === 5).length
-)
+const activeSubjectChapters = computed(() => chapters.filter((c) => c.subject === activePathSubject.value))
+const activeChangedCount = computed(() => activeSubjectChapters.value.filter(catalogFilters.changed.matches).length)
+const activeStar5Count = computed(() => activeSubjectChapters.value.filter(catalogFilters.star5.matches).length)
 const activeChangedHref = computed(() =>
-  buildCatalogHref(withBase(subjectLink(activePathSubject.value)), 'changed')
+  withBase(buildCatalogHref(activePathSubject.value, 'changed'))
 )
 const activeStar5Href = computed(() =>
-  buildCatalogHref(withBase(subjectLink(activePathSubject.value)), 'star5')
+  withBase(buildCatalogHref(activePathSubject.value, 'star5'))
 )
 
 // 五阶段备考路线状态

@@ -179,6 +179,13 @@ for (const [name, component, props] of [
 
     checkSelection(0, 0)
     if (component === HomeWorkbench) {
+      assert.match(tabs[0].textContent(), /人力实务（3 站 19 章）/)
+      assert.match(tabs[1].textContent(), /经济基础（6 板块 37 章）/)
+      const mission = mounted.root.find((n) => n.tag === 'a' && n.textContent() === '开始学习本章讲义')
+      assert.equal(mission.props.href, '/intermediate-economist-hr/02-hr-management/02-theory/ch07-motivation')
+      const changed = mounted.root.find((n) => n.tag === 'a' && n.props.href?.endsWith('?filter=changed'))
+      assert.equal(changed.props.href, '/intermediate-economist-hr/02-hr-management/?filter=changed')
+      assert.match(changed.textContent(), /筛选 8 章变动/)
       assert.equal(panels[0].findAll((n) => n.props.class?.includes('ehr-stage-card')).length, 3)
       assert.equal(panels[1].findAll((n) => n.props.class?.includes('ehr-stage-card')).length, 6)
       assert.match(panels[0].textContent(), /进入本部分目录/)
@@ -210,7 +217,11 @@ for (const [name, component, props] of [
     await press(0, 'ArrowRight')
     await press(1, 'Enter')
     checkSelection(1, 1)
-    if (component === Quiz) {
+    if (component === HomeWorkbench) {
+      const changed = mounted.root.find((n) => n.tag === 'a' && n.props.href?.endsWith('?filter=changed'))
+      assert.equal(changed.props.href, '/intermediate-economist-hr/01-economics-basics/?filter=changed')
+      assert.match(changed.textContent(), /筛选 13 章变动/)
+    } else {
       assert.equal(panels[1].find((n) => n.tag === 'input').props.checked, true)
       await setImmediate()
       assert.equal(JSON.parse(storage.get('ehr:v2')).quizMode, 'exam')
