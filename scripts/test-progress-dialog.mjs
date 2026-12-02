@@ -17,19 +17,14 @@ const flushMacrotask = () => new Promise((r) => setTimeout(r, 15))
 
 function seedAllSixStateDomains() {
   storeMod.loadState()
-  storeMod.resetState()
-  storeMod.setStatus('hr-01', 'done')
-  storeMod.toggleReview('hr-01', 0)
-  storeMod.state.quiz['hr-01'] = { best: 9, total: 10, last: 9, at: '2026-04-10' }
-  storeMod.state.mistakes['hr-01-q1'] = {
-    chapter: 'hr-01',
-    addedAt: '2026-04-10',
-    wrong: 1,
-    streak: 0
-  }
-  storeMod.state.examDate = '2026-11-08'
-  storeMod.setReadingMode('review')
-  storeMod.setQuizMode('exam')
+  return storeMod.importState(JSON.stringify({
+    progress: { 'hr-01': { status: 'done', firstDate: '2026-04-10', reviews: [true, false, false] } },
+    quiz: { 'hr-01': { best: 9, total: 10, last: 9, at: '2026-04-10' } },
+    mistakes: { 'hr-01-q1': { chapter: 'hr-01', addedAt: '2026-04-10', wrong: 1, streak: 0 } },
+    examDate: '2026-11-08',
+    readingMode: 'review',
+    quizMode: 'exam'
+  }))
 }
 
 test('ProgressIO 使用 closedby="closerequest" 原生弹窗，默认聚焦取消、完整列出 6 类状态、支持备份且遮罩点击不误关', async () => {
@@ -51,7 +46,7 @@ test('ProgressIO 使用 closedby="closerequest" 原生弹窗，默认聚焦取�
     return el
   }
 
-  seedAllSixStateDomains()
+  await seedAllSixStateDomains()
   const mounted = mountTestComponent(ProgressIO)
   await mounted.nextTick()
 
@@ -107,7 +102,7 @@ test('ProgressIO 使用 closedby="closerequest" 原生弹窗，默认聚焦取�
 
 test('ProgressIO 在旧 close 事件排队尚未派发前同步重开弹窗，旧 close 回调与旧 260ms 定时器均不抢焦点、不关新窗、不删数据', async () => {
   const { doc } = setupDomGlobals()
-  seedAllSixStateDomains()
+  await seedAllSixStateDomains()
 
   const mounted = mountTestComponent(ProgressIO)
   await mounted.nextTick()
@@ -188,6 +183,14 @@ test('ExamDateDialog 保存新日期后在旧 close 事件派发前立即重开�
   const form = dialog.find((n) => n.tag === 'form')
   assert.ok(dialog && dateInput && form)
 
+  dateInput.value = '2027-02-29'
+  dateInput.dispatchEvent({ type: 'input', target: dateInput })
+  form.dispatchEvent({ type: 'submit', preventDefault() {} })
+  await mounted.nextTick()
+  assert.match(dialog.textContent(), /请选择有效的目标考试日期/)
+  assert.equal(dialog.open, true)
+  assert.equal(storeMod.state.examDate, undefined)
+
   // 修改草稿日期并提交保存（进入 260ms 关闭过渡）
   dateInput.value = '2027-11-20'
   dateInput.dispatchEvent({ type: 'input', target: dateInput })
@@ -235,8 +238,10 @@ test('ProgressIO 导入缺失 reviews 数组的旧版备份时自动规范化且
   mounted.unmount()
 })
 
-test('LegalQuickDialog 在宽屏矮窗仅纵向溢出时同样设置 tabindex="0" 以支持键盘滚动', async () => {
+test('LegalQuickDialog 开窗重测纵向溢出，窗口缩放后更新停靠点，卸载时清理监听', async (t) => {
   setupDomGlobals()
+  const add = t.mock.method(window, 'addEventListener')
+  const remove = t.mock.method(window, 'removeEventListener')
   const mounted = mountTestComponent(LegalQuickDialog)
   await mounted.nextTick()
 
@@ -255,6 +260,13 @@ test('LegalQuickDialog 在宽屏矮窗仅纵向溢出时同样设置 tabindex="0
   mounted.vm.open()
   await mounted.nextTick()
   await mounted.nextTick()
-  assert.equal(wrap.props.tabindex, 0, '仅纵向溢出时也必须设置 tabindex=0 供键盘上下滚动')
+  assert.equal(wrap.getAttribute('tabindex'), '0', '仅纵向溢出时也必须设置 tabindex=0 供键盘上下滚动')
+
+  const listener = add.mock.calls.find(({ arguments: args }) => args[0] === 'resize')?.arguments[1]
+  assert.equal(typeof listener, 'function')
+  wrap.clientHeight = 640
+  listener()
+  assert.equal(wrap.getAttribute('tabindex'), null)
   mounted.unmount()
+  assert.deepEqual(remove.mock.calls.map(({ arguments: args }) => args), [['resize', listener]])
 })

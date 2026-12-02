@@ -4,34 +4,34 @@
 export type Subject = 'econ' | 'hr'
 
 export interface Part {
-  key: string
-  subject: Subject
-  name: string
-  dir: string
+  readonly key: string
+  readonly subject: Subject
+  readonly name: string
+  readonly dir: string
 }
 
 export interface Chapter {
-  id: string
-  subject: Subject
-  part: string
-  no: number
-  title: string
-  slug: string
-  sections: string[]
-  stars: number
-  syllabus: string
-  changes2026: string
-  majorChange2026: boolean
-  edition: number
+  readonly id: string
+  readonly subject: Subject
+  readonly part: string
+  readonly no: number
+  readonly title: string
+  readonly slug: string
+  readonly sections: readonly string[]
+  readonly stars: number
+  readonly syllabus: string
+  readonly changes2026: string
+  readonly majorChange2026: boolean
+  readonly edition: number
 }
 
 export type HrOrderMode = 'recommended' | 'book'
 
 /** 人力实务科学推荐学习顺序：先专业理论、再人力实务、最后政策与社保法规 */
-export const HR_RECOMMENDED_PART_ORDER: readonly string[] = ['hr-2', 'hr-3', 'hr-1']
+const HR_RECOMMENDED_PART_ORDER: readonly string[] = ['hr-2', 'hr-3', 'hr-1']
 
 /** 2026 版教材显式重点变动章节集合（依据教材版本变更记录与大纲核心新增/大幅改写） */
-export const MAJOR_CHANGE_2026_IDS: ReadonlySet<string> = new Set([
+const MAJOR_CHANGE_2026_IDS: ReadonlySet<string> = new Set([
   // 人力实务（8 章）
   'hr-01',
   'hr-03',
@@ -59,12 +59,12 @@ export const MAJOR_CHANGE_2026_IDS: ReadonlySet<string> = new Set([
 
 export const EDITION = 2026
 
-export const subjects: Record<Subject, { name: string; short: string; dir: string; total: string }> = {
-  econ: { name: '《经济基础知识》（中级）', short: '经济基础', dir: '01-economics-basics', total: '6 部分 37 章' },
-  hr: { name: '《人力资源管理专业知识和实务》（中级）', short: '人力实务', dir: '02-hr-management', total: '3 部分 19 章' }
-}
+export const subjects = {
+  econ: { name: '《经济基础知识》（中级）', short: '经济基础', dir: '01-economics-basics' },
+  hr: { name: '《人力资源管理专业知识和实务》（中级）', short: '人力实务', dir: '02-hr-management' }
+} as const satisfies Record<Subject, { name: string; short: string; dir: string }>
 
-export const parts: Part[] = [
+export const parts: readonly Part[] = [
   { key: 'econ-1', subject: 'econ', name: '第一部分 经济学基础', dir: '01-economics' },
   { key: 'econ-2', subject: 'econ', name: '第二部分 财政税收', dir: '02-public-finance' },
   { key: 'econ-3', subject: 'econ', name: '第三部分 货币与金融', dir: '03-money-and-finance' },
@@ -161,7 +161,7 @@ function build(subject: Subject, raw: Raw[]): Chapter[] {
   })
 }
 
-export const chapters: Chapter[] = [...build('econ', econRaw), ...build('hr', hrRaw)]
+export const chapters: readonly Chapter[] = [...build('econ', econRaw), ...build('hr', hrRaw)]
 
 export function partOf(c: Chapter): Part {
   return parts.find((p) => p.key === c.part)!
@@ -197,10 +197,27 @@ export function mergedRecommendedChapters(): Chapter[] {
 
 /** 站内链接（不含 base），如 /02-hr-management/01-policy/ch01-labor-contract */
 export function chapterLink(c: Chapter): string {
-  return `/${subjects[c.subject].dir}/${partOf(c).dir}/${c.slug}`
+  return `${subjectLink(c.subject)}${partOf(c).dir}/${c.slug}`
 }
 
 /** 仓库内相对文件路径 */
 export function chapterFile(c: Chapter): string {
-  return `${subjects[c.subject].dir}/${partOf(c).dir}/${c.slug}.md`
+  return `${chapterLink(c).slice(1)}.md`
+}
+
+/** 科目总览链接保留尾斜杠，以便直接访问目录入口。 */
+export function subjectLink(subject: Subject): string {
+  return `/${subjects[subject].dir}/`
+}
+
+export function subjectFile(subject: Subject): string {
+  return `${subjectLink(subject).slice(1)}index.md`
+}
+
+export function partAnchorId(part: Part): string {
+  return `part-${part.key}`
+}
+
+export function partLink(part: Part): string {
+  return `${subjectLink(part.subject)}#${partAnchorId(part)}`
 }

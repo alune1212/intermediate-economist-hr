@@ -5,8 +5,9 @@ import {
   subjects,
   type Chapter
 } from '../data/chapters.ts'
-import { DEFAULT_EXAM_DATE, type Phase } from '../data/plan.ts'
-import { REVIEW_DAYS, addDays, today, type ProgressRec } from './store.ts'
+import { DEFAULT_EXAM_DATE, REVIEW_DAYS, type Phase } from '../data/plan.ts'
+import { addDays, diffCalendarDays, today } from './calendar.ts'
+import type { ProgressRec } from './study-state.ts'
 
 export interface DueReviewItem {
   key: string
@@ -21,18 +22,6 @@ export interface DueReviewItem {
 
 export type PhaseState = 'past' | 'current' | 'future'
 export type PlanOverallState = 'pre-start' | 'in-progress' | 'ended'
-
-/** 解析 YYYY-MM-DD 为本地零点时间戳 */
-function parseLocalDate(dateStr: string): number {
-  const [y, m, d] = dateStr.split('-').map(Number)
-  return new Date(y, (m || 1) - 1, d || 1).getTime()
-}
-
-/** 计算两个 YYYY-MM-DD 本地自然日之间的天数差（a - b） */
-export function diffCalendarDays(a: string, b: string): number {
-  const ms = parseLocalDate(a) - parseLocalDate(b)
-  return Math.round(ms / 86400000)
-}
 
 /** 按本地自然日计算，考试当天及以后均显示 0 天。 */
 export function calcDaysLeft(examDate: string | undefined, nowMs = Date.now()): number {
@@ -68,11 +57,12 @@ export function collectDueReviews(
   const out: DueReviewItem[] = []
   for (const c of chapters) {
     const rec = getProgressFn(c.id)
-    if (!rec.firstDate) continue
+    const { firstDate, reviews } = rec
+    if (!firstDate) continue
     REVIEW_DAYS.forEach((d, idx) => {
       const key = `${c.id}::${idx}`
-      if (rec.reviews[idx] && !sessionReviewedKeys?.has(key)) return
-      const dueDate = addDays(rec.firstDate!, d)
+      if (reviews[idx] && !sessionReviewedKeys?.has(key)) return
+      const dueDate = addDays(firstDate, d)
       if (dueDate <= nowDate) {
         out.push({
           key,
@@ -99,11 +89,9 @@ export function evaluatePhase(phase: Phase, nowDate: string): { state: PhaseStat
   if (!nowDate) return { state: 'future', pct: 0 }
   if (nowDate > phase.end) return { state: 'past', pct: 100 }
   if (nowDate >= phase.start) {
-    const startMs = parseLocalDate(phase.start)
-    const endMs = parseLocalDate(phase.end)
-    const nowMs = parseLocalDate(nowDate)
-    const span = Math.max(1, endMs - startMs)
-    const pct = Math.min(100, Math.max(0, Math.round(((nowMs - startMs) / span) * 100)))
+    const span = Math.max(1, diffCalendarDays(phase.end, phase.start))
+    const elapsed = diffCalendarDays(nowDate, phase.start)
+    const pct = Math.min(100, Math.max(0, Math.round((elapsed / span) * 100)))
     return { state: 'current', pct }
   }
   return { state: 'future', pct: 0 }
@@ -111,7 +99,7 @@ export function evaluatePhase(phase: Phase, nowDate: string): { state: PhaseStat
 
 /** 计算整个五阶段计划的宏观时间状态：计划尚未开始 / 进行中 / 已结束 */
 export function evaluatePlanOverall(
-  phaseList: Phase[],
+  phaseList: readonly Phase[],
   nowDate: string
 ): {
   status: PlanOverallState

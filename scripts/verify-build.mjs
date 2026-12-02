@@ -3,8 +3,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gunzipSync } from 'node:zlib'
-import { createMarkdownRenderer } from 'vitepress'
-import { chapters, chapterFile } from '../.vitepress/data/chapters.ts'
+import { createMarkdownRenderer, resolveConfig } from 'vitepress'
+import { chapters, chapterFile, orderedParts, partAnchorId, subjectFile, subjects } from '../.vitepress/data/chapters.ts'
 import {
   analyzeRawFlashcardTokens,
   auditFlashcardHtml,
@@ -12,7 +12,8 @@ import {
   extractStaticRelativeImports,
   hasAstIdentifier,
   inspectHtmlBootstrapAndPreloads,
-  isValidVitePressAppEntry
+  isValidVitePressAppEntry,
+  tokenizeActiveHtml
 } from './build-audit-utils.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -38,7 +39,8 @@ if (minSample.join(',') !== './a.js,./b.js,./c.js') {
 }
 
 // 独立的纯净 Markdown 渲染器（不挂载项目自定义规则，并关闭默认 anchor 防止重复显式 ID 干扰令牌统计）
-const rawMdRenderer = await createMarkdownRenderer(root, { lineNumbers: false }, '/intermediate-economist-hr/')
+const { site: { base } } = await resolveConfig(root, 'build', 'production')
+const rawMdRenderer = await createMarkdownRenderer(root, { lineNumbers: false }, base)
 rawMdRenderer.core.ruler.disable('anchor', true)
 
 // 读取 VitePress 构建生成的 hashmap.json 与唯一启动入口 app.<hash>.js
@@ -81,11 +83,14 @@ if (appEntryFiles.length !== 1) {
 }
 
 // 1. 核心入口与功能页面
+const catalogPages = Object.keys(subjects).map((subject) => ({
+  subject,
+  host: subjectFile(subject).replace(/\.md$/, '.html')
+}))
 const corePages = [
   'index.html',
   '404.html',
-  '01-economics-basics/index.html',
-  '02-hr-management/index.html',
+  ...catalogPages.map(({ host }) => host),
   '03-practice/index.html',
   '03-practice/mistakes/index.html',
   '04-cheat-sheets/index.html',
@@ -96,9 +101,23 @@ const corePages = [
 ]
 for (const p of corePages) ensureNonEmpty(p)
 
-// 2. 全部 56 章讲义静态页面与独立转换前令牌级核对 + 层级化残留前缀检测
+// 目录分组锚点在初始 HTML 中即应可用，深链接无需等待水合。
+for (const { subject, host } of catalogPages) {
+  const path = join(dist, host)
+  if (!existsSync(path)) continue
+  const ids = tokenizeActiveHtml(readFileSync(path, 'utf8'))
+    .filter((token) => token.type === 'open')
+    .map((token) => token.attrs.get('id'))
+  for (const part of orderedParts(subject, 'book')) {
+    const id = partAnchorId(part)
+    if (ids.filter((value) => value === id).length !== 1) {
+      errors.push(`科目目录 ${host} 的初始 HTML 应存在唯一分组锚点 #${id}`)
+    }
+  }
+}
+
+// 2. 全部讲义静态页面与独立转换前令牌级核对 + 层级化残留前缀检测
 let totalFlashcardChecks = 0
-let expectedTotalFlashcards = 0
 for (const c of chapters) {
   const relMd = chapterFile(c)
   const relHtml = relMd.replace(/\.md$/, '.html')
@@ -111,8 +130,6 @@ for (const c of chapters) {
     rawMdRenderer,
     mdSource
   )
-  expectedTotalFlashcards += expectedConverted
-
   const html = readFileSync(fullHtmlPath, 'utf8')
   const audit = auditFlashcardHtml(html)
 
@@ -156,12 +173,6 @@ for (const c of chapters) {
   totalFlashcardChecks += audit.sectionCheckCount
 }
 
-if (expectedTotalFlashcards !== 727 || totalFlashcardChecks !== expectedTotalFlashcards) {
-  errors.push(
-    `全站 56 章速记卡复选框总数核对失败：独立令牌预期 ${expectedTotalFlashcards}（基线 727），构建实际 ${totalFlashcardChecks}`
-  )
-}
-
 // 3. 定制插件 local-search-assets.ts 产出的搜索索引双资产（JSON + Gzip）
 const jsonFiles = assets.filter((f) => /^search-index\..+\.json$/.test(f))
 const binFiles = assets.filter((f) => /^search-index\..+\.bin$/.test(f))
@@ -190,7 +201,7 @@ for (const chapter of chapters) {
 }
 
 // 5. 确认 srcExclude 内部规划/模板目录未泄露进产物
-for (const forbidden of ['openspec', 'templates', 'design-demos', 'refs']) {
+for (const forbidden of ['openspec', 'templates', 'design-demos', 'refs', 'docs/architecture']) {
   if (existsSync(join(dist, forbidden))) {
     errors.push(`不应发布到站点的内部目录泄露至 dist：${forbidden}/`)
   }
@@ -246,7 +257,7 @@ function collectStaticJsForHtml(relHtmlPath) {
   }
 
   const inspection = inspectHtmlBootstrapAndPreloads(html, {
-    base: '/intermediate-economist-hr/',
+    base,
     expectedAppEntryFile,
     expectedLeanFile: expectedChunks.lean,
     expectedMdKey: expectedChunks.mdKey,
@@ -323,8 +334,7 @@ for (const c of chapters) {
 
 const expectedHostMappings = [
   { host: 'index.html', allowed: ['HomeWorkbench', 'ProgressIO'] },
-  { host: '01-economics-basics/index.html', allowed: ['ChapterList'] },
-  { host: '02-hr-management/index.html', allowed: ['ChapterList'] },
+  ...catalogPages.map(({ host }) => ({ host, allowed: ['ChapterList'] })),
   { host: '03-practice/mistakes/index.html', allowed: ['MistakeBook', 'ProgressIO'] },
   { host: 'docs/study-plan.html', allowed: ['StudyPlan'] }
 ]

@@ -1,8 +1,8 @@
 // 双模式自测共享的本轮作答与判分状态机（逐题闯关 / 整卷总览共用，每题每轮仅记一次，章节整轮仅存一次）
 import { fullScore, scoreUnit, type Unit } from './quiz-core.ts'
 import { mistakeKey } from './mistake-identity.ts'
+import { DEFAULT_QUIZ_ROUND_MODE, keepBestQuizScore, shouldRemoveMistake, type QuizRoundMode, type State } from './study-state.ts'
 
-export type QuizMode = 'chapter' | 'mistakes'
 export type GradeStatus = 'correct' | 'partial' | 'wrong'
 
 export interface GradedResult {
@@ -12,42 +12,20 @@ export interface GradedResult {
   removedFromMistakes: boolean
 }
 
-export interface MistakeEntry {
-  chapter: string
-  addedAt: string
-  wrong: number
-  streak: number
-  lastMode?: QuizMode
-}
-
-export interface QuizScoreEntry {
-  best: number
-  bestTotal?: number
-  total: number
-  last: number
-  at: string
-}
-
-export interface QuizPersistenceTarget {
-  mistakes: Record<string, MistakeEntry>
-  quiz: Record<string, QuizScoreEntry>
-}
+type QuizPersistenceTarget = Pick<State, 'mistakes' | 'quiz'>
 
 export interface QuizRoundState {
   units: Unit[]
-  mode: QuizMode
+  mode: QuizRoundMode
   chapterId?: string
   picked: Record<string, number[]>
   graded: Record<string, GradedResult>
-  recordedKeys: Set<string>
-  roundSaved: boolean
   roundCompleted: boolean
-  quizSaveCount: number
 }
 
 export function createQuizRound(
   units: Unit[],
-  mode: QuizMode = 'chapter',
+  mode: QuizRoundMode = DEFAULT_QUIZ_ROUND_MODE,
   chapterId?: string
 ): QuizRoundState {
   return {
@@ -56,10 +34,7 @@ export function createQuizRound(
     chapterId,
     picked: {},
     graded: {},
-    recordedKeys: new Set<string>(),
-    roundSaved: false,
-    roundCompleted: false,
-    quizSaveCount: 0
+    roundCompleted: false
   }
 }
 
@@ -94,16 +69,13 @@ function classifyGrade(score: number, full: number): GradeStatus {
   return 'wrong'
 }
 
-function recordMistakeOnce(
+function recordMistake(
   round: QuizRoundState,
   unit: Unit,
   isFull: boolean,
   store: QuizPersistenceTarget,
   dateStr: string
 ): boolean {
-  if (round.recordedKeys.has(unit.key)) return false
-  round.recordedKeys.add(unit.key)
-
   const key = mistakeKey(unit)
   const existing = store.mistakes[key]
   if (!isFull) {
@@ -118,11 +90,12 @@ function recordMistakeOnce(
   }
 
   if (existing) {
-    if (round.mode === 'mistakes' && existing.streak + 1 >= 2) {
+    const streak = existing.streak + 1
+    if (shouldRemoveMistake(round.mode, streak)) {
       delete store.mistakes[key]
       return true
     }
-    store.mistakes[key] = { ...existing, streak: existing.streak + 1, lastMode: round.mode }
+    store.mistakes[key] = { ...existing, streak, lastMode: round.mode }
   }
   return false
 }
@@ -132,27 +105,20 @@ function maybeFinalizeRound(
   store: QuizPersistenceTarget,
   dateStr: string
 ) {
-  const allGraded =
-    round.units.length > 0 && round.units.every((u) => Boolean(round.graded[u.key]))
-  if (!allGraded) return
+  if (round.roundCompleted || !round.units.length || !round.units.every((u) => round.graded[u.key])) return
 
-  round.roundCompleted = true
-  if (round.mode === 'chapter' && round.chapterId && !round.roundSaved) {
+  if (round.mode === 'chapter' && round.chapterId) {
     const earned = getRoundEarnedScore(round)
     const total = getRoundTotalScore(round)
-    const prev = store.quiz[round.chapterId]
-    const prevTotal = prev?.bestTotal ?? prev?.total ?? 0
-    const keepPreviousBest = prev && prev.best * total > earned * prevTotal
-    store.quiz[round.chapterId] = {
-      best: keepPreviousBest ? prev.best : earned,
-      bestTotal: keepPreviousBest ? prevTotal : total,
+    store.quiz[round.chapterId] = keepBestQuizScore({
+      best: earned,
+      bestTotal: total,
       total,
       last: earned,
       at: dateStr
-    }
-    round.roundSaved = true
-    round.quizSaveCount++
+    }, store.quiz[round.chapterId])
   }
+  round.roundCompleted = true
 }
 
 function gradeUnansweredUnit(
@@ -164,7 +130,7 @@ function gradeUnansweredUnit(
   const picked = round.picked[unit.key] ?? []
   const score = scoreUnit(unit, picked)
   const full = fullScore(unit)
-  const removed = recordMistakeOnce(round, unit, score === full, store, dateStr)
+  const removed = recordMistake(round, unit, score === full, store, dateStr)
 
   const result: GradedResult = {
     score,

@@ -8,6 +8,7 @@ import {
   openModalDialog,
   restoreOpenerFocus
 } from '../dialog'
+import { observeScrollableTables } from '../scrollable-tables'
 
 interface QuickLegalRow {
   topic: string
@@ -82,17 +83,9 @@ const QUICK_LEGAL_ROWS: QuickLegalRow[] = [
 
 const dialogEl = ref<HTMLDialogElement | null>(null)
 const tableWrapEl = ref<HTMLDivElement | null>(null)
-const tableOverflows = ref(false)
 let openerEl: HTMLElement | null = null
 let detachFallback: (() => void) | null = null
-let resizeObserver: ResizeObserver | null = null
-
-function updateOverflow() {
-  const wrap = tableWrapEl.value
-  if (!wrap) return
-  tableOverflows.value =
-    wrap.scrollWidth > wrap.clientWidth + 1 || wrap.scrollHeight > wrap.clientHeight + 1
-}
+let tableRegions: ReturnType<typeof observeScrollableTables> | undefined
 
 function open(opener?: HTMLElement | null) {
   const el = dialogEl.value
@@ -100,7 +93,7 @@ function open(opener?: HTMLElement | null) {
   openerEl = opener ?? (typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null)
   openModalDialog(el)
   nextTick(() => {
-    updateOverflow()
+    tableRegions?.refresh()
   })
 }
 
@@ -129,20 +122,16 @@ onMounted(() => {
   if (el) {
     detachFallback = attachLightDismissFallback(el, close)
   }
-  if (typeof ResizeObserver !== 'undefined' && tableWrapEl.value) {
-    resizeObserver = new ResizeObserver(updateOverflow)
-    resizeObserver.observe(tableWrapEl.value)
-    if (tableWrapEl.value.firstElementChild) {
-      resizeObserver.observe(tableWrapEl.value.firstElementChild)
-    }
+  if (tableWrapEl.value) {
+    tableRegions = observeScrollableTables([tableWrapEl.value])
   }
 })
 
 onBeforeUnmount(() => {
   detachFallback?.()
   detachFallback = null
-  resizeObserver?.disconnect()
-  resizeObserver = null
+  tableRegions?.disconnect()
+  tableRegions = undefined
 })
 
 defineExpose({ open, close })
@@ -173,7 +162,6 @@ defineExpose({ open, close })
         class="ehr-table-wrap ehr-legal-table-wrap"
         role="region"
         aria-label="法条数字高频速览表"
-        :tabindex="tableOverflows ? 0 : undefined"
       >
         <table>
           <thead>

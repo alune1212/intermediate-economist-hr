@@ -8,6 +8,7 @@ import { loadState, retryStorage, state, storageError } from './store'
 import { daysToExam as daysLeft, startStudyClock } from './study-clock'
 import { openExamDateDialog } from './dialog'
 import { syncLocalNavVisibility, syncRouteSearch } from './navigation'
+import { observeScrollableTables } from './scrollable-tables'
 import ExamDateDialog from './components/ExamDateDialog.vue'
 
 const { Layout } = DefaultTheme
@@ -15,13 +16,10 @@ const { isDark } = useData()
 const route = useRoute()
 const { closeScreen, isScreenOpen } = useNav()
 
-const LIGHT_THEME_COLOR = '#1E4EC7'
-const DARK_THEME_COLOR = '#0E1522'
-
 const mounted = ref(false)
 const examDate = computed(() => (mounted.value && state.examDate ? state.examDate : DEFAULT_EXAM_DATE))
 let stopClock: (() => void) | undefined
-let tableResizeObserver: ResizeObserver | null = null
+let stopObservingTables: (() => void) | undefined
 let localNavObserver: ResizeObserver | null = null
 
 function observeLocalNav() {
@@ -41,52 +39,19 @@ onContentUpdated(() => {
   observeDocTables()
 })
 
-function updateWrapFocusable(el: HTMLElement) {
-  if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) {
-    el.setAttribute('tabindex', '0')
-  } else {
-    el.removeAttribute('tabindex')
-  }
-}
-
 function observeDocTables() {
-  if (typeof document === 'undefined') return
-  tableResizeObserver?.disconnect()
-  tableResizeObserver = null
-
+  if (!mounted.value) return
+  stopObservingTables?.()
   const wraps = Array.from(document.querySelectorAll<HTMLElement>('.vp-doc .ehr-table-wrap:not([data-ehr-self-managed])'))
-  if (!wraps.length) return
-
-  for (const w of wraps) {
-    updateWrapFocusable(w)
-  }
-
-  if (typeof ResizeObserver !== 'undefined') {
-    tableResizeObserver = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        const el = entry.target as HTMLElement
-        const wrap = el.classList.contains('ehr-table-wrap') ? el : el.closest<HTMLElement>('.ehr-table-wrap')
-        if (wrap) updateWrapFocusable(wrap)
-      }
-    })
-    for (const w of wraps) {
-      tableResizeObserver.observe(w)
-      if (w.firstElementChild) {
-        tableResizeObserver.observe(w.firstElementChild)
-      }
-    }
-  }
+  stopObservingTables = wraps.length ? observeScrollableTables(wraps).disconnect : undefined
 }
 
-function syncDocumentTheme(dark: boolean) {
+function syncBrowserThemeColor(dark: boolean) {
   if (typeof document === 'undefined') return
-  document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
-  const meta =
-    document.querySelector<HTMLMetaElement>('meta[name="theme-color"][data-ehr-theme-color]') ??
-    document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
-  if (meta) {
-    meta.setAttribute('content', dark ? DARK_THEME_COLOR : LIGHT_THEME_COLOR)
-  }
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"][data-ehr-theme-light]')
+  if (!meta) return
+  const color = dark ? meta.dataset.ehrThemeDark : meta.dataset.ehrThemeLight
+  if (color) meta.content = color
 }
 
 function onOpenExamDate(e: Event) {
@@ -111,7 +76,7 @@ onMounted(() => {
   observeLocalNav()
   window.addEventListener('resize', onResize)
   mounted.value = true
-  syncDocumentTheme(isDark.value)
+  syncBrowserThemeColor(isDark.value)
   nextTick(() => {
     observeLocalNav()
     observeDocTables()
@@ -119,21 +84,23 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  mounted.value = false
   stopClock?.()
   window.removeEventListener('resize', onResize)
   localNavObserver?.disconnect()
   localNavObserver = null
-  tableResizeObserver?.disconnect()
-  tableResizeObserver = null
+  stopObservingTables?.()
 })
 
-watch(isDark, (dark) => {
-  syncDocumentTheme(dark)
-})
+// VitePress 会在站内换页时重建页头，待更新后重新应用当前主题色。
+watch([isDark, () => route.data], ([dark]) => {
+  syncBrowserThemeColor(dark)
+}, { flush: 'post' })
 
 watch(
   () => route.path,
   () => {
+    if (mounted.value && storageError.value) retryStorage()
     observeLocalNav()
     nextTick(() => {
       observeLocalNav()

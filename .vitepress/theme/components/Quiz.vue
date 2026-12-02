@@ -1,65 +1,64 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from 'vue'
 import { withBase } from 'vitepress'
-import { chapters, partOf, subjects } from '../../data/chapters'
-import { flatten, loadQuiz, ORIGIN_LABEL, type Unit } from '../quiz'
+import { chapters, partLink, partOf, subjects } from '../../data/chapters'
+import { loadQuiz } from '../quiz'
+import { flatten, fullScore, ORIGIN_LABEL, PARTIAL_OPTION_SCORE, type Unit } from '../quiz-core'
 import {
   createQuizRound,
   getRoundEarnedScore,
   getRoundTotalScore,
-  gradeSingleUnit,
   selectOptionInRound,
-  submitPaperRound,
   type GradedResult,
-  type QuizMode,
   type QuizRoundState
 } from '../quiz-session'
-import { loadState, setQuizMode, state, stateVersion, today } from '../store'
+import { gradeQuizUnit, setQuizMode, state, stateVersion, submitQuizPaper } from '../store'
+import { DEFAULT_QUIZ_ROUND_MODE, type QuizRoundMode } from '../study-state'
+import ManualTabs from './ManualTabs.vue'
+import QuizExplanation from './QuizExplanation.vue'
+import QuizOptions from './QuizOptions.vue'
+import { formatAnswer, gradeVerdict } from './quiz-presentation'
 
 // 保持原有公开 Props 签名不变：<Quiz id="hr-03" /> 或 <Quiz :units="[...]" mode="mistakes" />
 const props = withDefaults(
-  defineProps<{ id?: string; units?: Unit[]; mode?: QuizMode }>(),
-  { mode: 'chapter' }
+  defineProps<{ id?: string; units?: Unit[]; mode?: QuizRoundMode }>(),
+  { mode: DEFAULT_QUIZ_ROUND_MODE }
 )
 
 type ViewMode = 'step' | 'paper'
 
 const uid = useId()
-const letters = 'ABCDE'
 const loading = ref(true)
 const loadFailed = ref(false)
 let request: AbortController | undefined
-const viewMode = computed<ViewMode>(() => state.quizMode === 'exam' ? 'paper' : 'step')
-const focusedMode = ref<ViewMode>(viewMode.value)
+const viewMode = computed<ViewMode>({
+  get: () => state.quizMode === 'exam' ? 'paper' : 'step',
+  set: (mode) => setQuizMode(mode === 'paper' ? 'exam' : 'instant')
+})
 const currentIndex = ref(0)
 const liveMessage = ref('')
 const stepMaterialRef = ref<HTMLElement | null>(null)
 const stepQuestionRef = ref<HTMLElement | null>(null)
-const stepExplanationRef = ref<HTMLElement | null>(null)
+const stepExplanationRef = ref<InstanceType<typeof QuizExplanation> | null>(null)
 const summaryCardRef = ref<HTMLElement | null>(null)
-const modeTabRefs = ref<Record<ViewMode, HTMLButtonElement | null>>({
-  step: null,
-  paper: null
-})
-
-const modeTabs: { key: ViewMode; label: string }[] = [
-  { key: 'step', label: '逐题闯关' },
-  { key: 'paper', label: '整卷总览' }
-]
+const stepTab = {
+  key: 'step' as const,
+  label: '逐题闯关',
+  id: `ehr-quiz-tab-${uid}-step`,
+  panelId: `ehr-quiz-panel-${uid}-step`
+}
+const paperTab = {
+  key: 'paper' as const,
+  label: '整卷总览',
+  id: `ehr-quiz-tab-${uid}-paper`,
+  panelId: `ehr-quiz-panel-${uid}-paper`
+}
+const modeTabs = [stepTab, paperTab]
 
 const round = reactive<QuizRoundState>(createQuizRound([], props.mode, props.id))
 
 function resetRoundWith(units: Unit[]) {
-  const fresh = createQuizRound(units, props.mode, props.id)
-  round.units = fresh.units
-  round.mode = fresh.mode
-  round.chapterId = fresh.chapterId
-  round.picked = fresh.picked
-  round.graded = fresh.graded
-  round.recordedKeys = fresh.recordedKeys
-  round.roundSaved = fresh.roundSaved
-  round.roundCompleted = fresh.roundCompleted
-  round.quizSaveCount = fresh.quizSaveCount
+  Object.assign(round, createQuizRound(units, props.mode, props.id))
   currentIndex.value = 0
   liveMessage.value = ''
 }
@@ -88,24 +87,14 @@ async function init(cache: RequestCache = 'default') {
 
 onBeforeUnmount(() => request?.abort())
 onMounted(() => {
-  loadState()
   watch([() => props.id, () => props.units, () => props.mode, stateVersion], () => init(), { immediate: true })
-})
-
-watch(viewMode, (mode) => {
-  focusedMode.value = mode
 })
 
 const chapterMeta = computed(() =>
   props.mode === 'chapter' && props.id ? chapters.find((c) => c.id === props.id) ?? null : null
 )
 
-const catalogHref = computed(() => {
-  if (!chapterMeta.value) return withBase('/')
-  const s = subjects[chapterMeta.value.subject]
-  const p = partOf(chapterMeta.value)
-  return withBase(`/${s.dir}/#part-${p.key}`)
-})
+const catalogHref = computed(() => withBase(chapterMeta.value ? partLink(partOf(chapterMeta.value)) : '/'))
 
 const subjectShort = computed(() =>
   chapterMeta.value ? subjects[chapterMeta.value.subject].short : '科目'
@@ -151,30 +140,13 @@ const nextUngradedIndex = computed(() => {
   return -1
 })
 
-function isGraded(key: string): boolean {
-  return Boolean(round.graded[key])
-}
-
-function isPicked(key: string, optIndex: number): boolean {
-  return (round.picked[key] ?? []).includes(optIndex)
-}
-
 function kindLabel(u: Unit): string {
   return u.kind === 'single' ? '单选' : u.kind === 'multi' ? '多选' : '案例·不定项'
 }
 
 function kindScoreTip(u: Unit): string {
-  return u.kind === 'single' ? '1 分' : '2 分，少选每项 0.5 分'
-}
-
-function formatAnswer(u: Unit): string {
-  return u.answer.map((a) => letters[a]).join('')
-}
-
-function gradeVerdict(g: GradedResult): string {
-  if (g.status === 'correct') return `正确，得 ${g.score} 分`
-  if (g.status === 'partial') return `少选，得 ${g.score} 分（满分 ${g.full} 分）`
-  return `错误，得 0 分（满分 ${g.full} 分）`
+  const full = `${fullScore(u)} 分`
+  return u.kind === 'single' ? full : `${full}，少选每项 ${PARTIAL_OPTION_SCORE} 分`
 }
 
 function segmentStatusText(u: Unit, idx: number): string {
@@ -207,20 +179,6 @@ function segmentClass(u: Unit, idx: number) {
   }
 }
 
-function optClass(u: Unit, i: number) {
-  const sel = isPicked(u.key, i)
-  const g = round.graded[u.key]
-  if (!g) return { selected: sel, locked: false }
-  const right = u.answer.includes(i)
-  return {
-    selected: sel,
-    locked: true,
-    right,
-    wrong: sel && !right,
-    missed: !sel && right
-  }
-}
-
 function showMaterialInPaper(idx: number): boolean {
   const u = round.units[idx]
   return Boolean(u?.material && (idx === 0 || round.units[idx - 1].caseId !== u.caseId))
@@ -241,7 +199,7 @@ function onCheckCurrent() {
   const u = currentUnit.value
   if (!u) return
   const pickedLen = (round.picked[u.key] ?? []).length
-  const res = gradeSingleUnit(round, u.key, state, today())
+  const res = gradeQuizUnit(round, u.key)
   if (!res) return
   const blankNote = pickedLen === 0 ? '（未选择选项）' : ''
   const removedNote = res.removedFromMistakes ? ' 已连续 2 次答对，已从错题本移出。' : ''
@@ -287,7 +245,7 @@ function onJumpSegment(idx: number) {
 
 function onSubmitPaper() {
   const wasCompleted = round.roundCompleted
-  const res = submitPaperRound(round, state, today())
+  const res = submitQuizPaper(round)
   if (!wasCompleted) {
     liveMessage.value = `整卷提交完成，本次判分 ${res.newlyGradedCount} 题，本轮总分 ${res.earned} / ${res.total}（正确率 ${accuracyPct.value}%）。`
   }
@@ -297,49 +255,6 @@ function onSubmitPaper() {
 function onRestart() {
   resetRoundWith(round.units)
   liveMessage.value = '已重置，开始新一轮自测。'
-}
-
-// 选项卡手动激活模式（现代 Web Tabs 指南 + Spec 键盘要求）
-function setModeTabRef(key: ViewMode, el: unknown) {
-  modeTabRefs.value[key] = el as HTMLButtonElement | null
-}
-
-function activateViewMode(mode: ViewMode) {
-  setQuizMode(mode === 'paper' ? 'exam' : 'instant')
-  focusedMode.value = mode
-}
-
-function focusModeTabByIndex(nextIdx: number) {
-  const target = modeTabs[(nextIdx + modeTabs.length) % modeTabs.length]
-  focusedMode.value = target.key
-  modeTabRefs.value[target.key]?.focus()
-}
-
-function onModeTabKeydown(e: KeyboardEvent, idx: number, key: ViewMode) {
-  if (e.key === 'ArrowRight') {
-    e.preventDefault()
-    focusModeTabByIndex(idx + 1)
-  } else if (e.key === 'ArrowLeft') {
-    e.preventDefault()
-    focusModeTabByIndex(idx - 1)
-  } else if (e.key === 'Home') {
-    e.preventDefault()
-    focusModeTabByIndex(0)
-  } else if (e.key === 'End') {
-    e.preventDefault()
-    focusModeTabByIndex(modeTabs.length - 1)
-  } else if (e.key === 'Enter' || e.key === ' ') {
-    e.preventDefault()
-    activateViewMode(key)
-  }
-}
-
-function onModeTablistFocusout(e: FocusEvent) {
-  const listEl = e.currentTarget as HTMLElement | null
-  const nextTarget = e.relatedTarget as Node | null
-  if (listEl && (!nextTarget || !listEl.contains(nextTarget))) {
-    focusedMode.value = viewMode.value
-  }
 }
 </script>
 
@@ -360,29 +275,7 @@ function onModeTablistFocusout(e: FocusEvent) {
     <template v-else>
       <!-- 顶部控制栏：模式切换 + 实时状态汇总 + 返回讲义/目录 -->
       <div class="ehr-quiz-header">
-        <div
-          class="ehr-tablist"
-          role="tablist"
-          aria-label="切换自测作答模式"
-          @focusout="onModeTablistFocusout"
-        >
-          <button
-            v-for="(tab, idx) in modeTabs"
-            :key="tab.key"
-            :id="`ehr-quiz-tab-${uid}-${tab.key}`"
-            :ref="(el) => setModeTabRef(tab.key, el)"
-            type="button"
-            role="tab"
-            class="ehr-tab"
-            :aria-selected="viewMode === tab.key"
-            :aria-controls="`ehr-quiz-panel-${uid}-${tab.key}`"
-            :tabindex="focusedMode === tab.key ? 0 : -1"
-            @click="activateViewMode(tab.key)"
-            @keydown="onModeTabKeydown($event, idx, tab.key)"
-          >
-            {{ tab.label }}
-          </button>
-        </div>
+        <ManualTabs v-model="viewMode" :tabs="modeTabs" label="切换自测作答模式" />
 
         <div class="ehr-quiz-stats ehr-num" aria-label="本轮作答汇总">
           <span>共 {{ round.units.length }} 题（满分 {{ totalScore }} 分）</span>
@@ -418,9 +311,9 @@ function onModeTablistFocusout(e: FocusEvent) {
 
       <!-- 模式一：逐题闯关（默认） -->
       <div
-        :id="`ehr-quiz-panel-${uid}-step`"
+        :id="stepTab.panelId"
         role="tabpanel"
-        :aria-labelledby="`ehr-quiz-tab-${uid}-step`"
+        :aria-labelledby="stepTab.id"
         :hidden="viewMode !== 'step'"
         class="ehr-quiz-panel"
       >
@@ -453,56 +346,25 @@ function onModeTablistFocusout(e: FocusEvent) {
               <span class="ehr-q-stem-text">{{ currentUnit.stem }}</span>
             </legend>
 
-            <div class="ehr-opt-list">
-              <div
-                v-for="(opt, i) in currentUnit.options"
-                :key="i"
-                class="ehr-opt-item"
-                :class="optClass(currentUnit, i)"
-              >
-                <input
-                  :id="`ehr-opt-${uid}-step-${currentUnit.key}-${i}`"
-                  :type="currentUnit.kind === 'single' ? 'radio' : 'checkbox'"
-                  :name="`ehr-name-${uid}-step-${currentUnit.key}`"
-                  class="ehr-opt-input"
-                  :checked="isPicked(currentUnit.key, i)"
-                  :disabled="isGraded(currentUnit.key)"
-                  @change="onSelect(currentUnit, i)"
-                />
-                <label :for="`ehr-opt-${uid}-step-${currentUnit.key}-${i}`" class="ehr-opt-label">
-                  <span class="ehr-opt-letter">{{ letters[i] }}</span>
-                  <span class="ehr-opt-text">{{ opt }}</span>
-                </label>
-              </div>
-            </div>
+            <QuizOptions
+              :unit="currentUnit"
+              :id-scope="`${uid}-step`"
+              :picked="round.picked[currentUnit.key]"
+              :graded="Boolean(currentGrade)"
+              @select="onSelect(currentUnit, $event)"
+            />
           </fieldset>
 
           <!-- 本题解析与得分反馈 -->
-          <div
+          <QuizExplanation
             v-if="currentGrade"
             ref="stepExplanationRef"
-            class="ehr-explain"
-            :class="[currentGrade.status]"
+            :unit="currentUnit"
+            :grade="currentGrade"
             role="region"
             :aria-label="`第 ${currentIndex + 1} 题判分与解析`"
             tabindex="-1"
-          >
-            <div class="ehr-explain-head ehr-num">
-              <strong>{{ gradeVerdict(currentGrade) }}</strong>
-              <span>标准答案：{{ formatAnswer(currentUnit) }}</span>
-              <span v-if="currentUnit.point" class="ehr-explain-point">考点：{{ currentUnit.point }}</span>
-              <span v-if="currentUnit.origin" class="ehr-tag small" :class="currentUnit.origin === 'past-exam-adapted' ? 'exam-origin' : 'ghost'">
-                {{ ORIGIN_LABEL[currentUnit.origin] }}
-              </span>
-            </div>
-            <p v-if="currentGrade.removedFromMistakes" class="ehr-explain-removed">
-              已连续 2 次答对本题，已自动从错题本移出（本轮解析仍保留供复盘）。
-            </p>
-            <p class="ehr-explain-body">{{ currentUnit.explain }}</p>
-            <p v-if="currentUnit.basis" class="ehr-explain-basis">
-              <strong>依据：</strong>{{ currentUnit.basis }}
-            </p>
-          </div>
+          />
 
           <!-- 逐题闯关操作栏 -->
           <div class="ehr-step-actions">
@@ -554,9 +416,9 @@ function onModeTablistFocusout(e: FocusEvent) {
 
       <!-- 模式二：整卷总览 -->
       <div
-        :id="`ehr-quiz-panel-${uid}-paper`"
+        :id="paperTab.panelId"
         role="tabpanel"
-        :aria-labelledby="`ehr-quiz-tab-${uid}-paper`"
+        :aria-labelledby="paperTab.id"
         :hidden="viewMode !== 'paper'"
         class="ehr-quiz-panel"
       >
@@ -593,51 +455,16 @@ function onModeTablistFocusout(e: FocusEvent) {
                 <span class="ehr-q-stem-text">{{ u.stem }}</span>
               </legend>
 
-              <div class="ehr-opt-list">
-                <div
-                  v-for="(opt, i) in u.options"
-                  :key="i"
-                  class="ehr-opt-item"
-                  :class="optClass(u, i)"
-                >
-                  <input
-                    :id="`ehr-opt-${uid}-paper-${u.key}-${i}`"
-                    :type="u.kind === 'single' ? 'radio' : 'checkbox'"
-                    :name="`ehr-name-${uid}-paper-${u.key}`"
-                    class="ehr-opt-input"
-                    :checked="isPicked(u.key, i)"
-                    :disabled="isGraded(u.key)"
-                    @change="onSelect(u, i)"
-                  />
-                  <label :for="`ehr-opt-${uid}-paper-${u.key}-${i}`" class="ehr-opt-label">
-                    <span class="ehr-opt-letter">{{ letters[i] }}</span>
-                    <span class="ehr-opt-text">{{ opt }}</span>
-                  </label>
-                </div>
-              </div>
+              <QuizOptions
+                :unit="u"
+                :id-scope="`${uid}-paper`"
+                :picked="round.picked[u.key]"
+                :graded="Boolean(round.graded[u.key])"
+                @select="onSelect(u, $event)"
+              />
             </fieldset>
 
-            <div
-              v-if="round.graded[u.key]"
-              class="ehr-explain"
-              :class="[round.graded[u.key].status]"
-            >
-              <div class="ehr-explain-head ehr-num">
-                <strong>{{ gradeVerdict(round.graded[u.key]) }}</strong>
-                <span>标准答案：{{ formatAnswer(u) }}</span>
-                <span v-if="u.point" class="ehr-explain-point">考点：{{ u.point }}</span>
-                <span v-if="u.origin" class="ehr-tag small" :class="u.origin === 'past-exam-adapted' ? 'exam-origin' : 'ghost'">
-                  {{ ORIGIN_LABEL[u.origin] }}
-                </span>
-              </div>
-              <p v-if="round.graded[u.key].removedFromMistakes" class="ehr-explain-removed">
-                已连续 2 次答对本题，已自动从错题本移出（本轮解析仍保留供复盘）。
-              </p>
-              <p class="ehr-explain-body">{{ u.explain }}</p>
-              <p v-if="u.basis" class="ehr-explain-basis">
-                <strong>依据：</strong>{{ u.basis }}
-              </p>
-            </div>
+            <QuizExplanation v-if="round.graded[u.key]" :unit="u" :grade="round.graded[u.key]" />
           </div>
         </div>
 
@@ -910,129 +737,6 @@ function onModeTablistFocusout(e: FocusEvent) {
   font-size: 16px;
   font-weight: 600;
   line-height: 1.65;
-  color: var(--ehr-ink);
-}
-
-.ehr-opt-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ehr-s-3);
-}
-
-.ehr-opt-item {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--ehr-s-3);
-  padding: var(--ehr-s-3) var(--ehr-s-4);
-  border: 1.5px solid var(--ehr-border);
-  border-radius: var(--ehr-r-md);
-  background-color: var(--ehr-surface);
-  transition: border-color 0.14s ease, background-color 0.14s ease;
-}
-
-.ehr-opt-item:not(.locked):hover {
-  border-color: var(--ehr-brand);
-  background-color: var(--ehr-surface-hover);
-}
-
-.ehr-opt-item.selected:not(.locked) {
-  border-color: var(--ehr-brand);
-  background-color: var(--ehr-brand-soft);
-}
-
-.ehr-opt-item.right {
-  border-color: var(--ehr-ok-border);
-  background-color: var(--ehr-ok-soft);
-}
-
-.ehr-opt-item.wrong {
-  border-color: var(--ehr-bad-border);
-  background-color: var(--ehr-bad-soft);
-}
-
-.ehr-opt-item.missed {
-  border-style: dashed;
-  border-color: var(--ehr-ok);
-  background-color: var(--ehr-ok-soft);
-}
-
-.ehr-opt-input {
-  width: 18px;
-  height: 18px;
-  margin-top: var(--ehr-s-1);
-  flex-shrink: 0;
-  cursor: pointer;
-}
-
-.ehr-opt-input:disabled {
-  cursor: default;
-}
-
-.ehr-opt-label {
-  flex: 1;
-  display: flex;
-  align-items: baseline;
-  gap: var(--ehr-s-2);
-  font-size: 15px;
-  line-height: 1.6;
-  color: var(--ehr-ink);
-  cursor: pointer;
-}
-
-.ehr-opt-item.locked .ehr-opt-label {
-  cursor: default;
-}
-
-.ehr-opt-letter {
-  font-weight: 700;
-  color: var(--ehr-brand);
-  min-width: 18px;
-}
-
-.ehr-explain {
-  margin-top: var(--ehr-s-5);
-  padding: var(--ehr-s-4) var(--ehr-s-5);
-  border-radius: var(--ehr-r-md);
-  border: 1px solid var(--ehr-bad-border);
-  background-color: var(--ehr-bad-soft);
-}
-
-.ehr-explain.correct {
-  border-color: var(--ehr-ok-border);
-  background-color: var(--ehr-ok-soft);
-}
-
-.ehr-explain.partial {
-  border-color: var(--ehr-warn-border);
-  background-color: var(--ehr-warn-soft);
-}
-
-.ehr-explain-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--ehr-s-3);
-  margin-bottom: var(--ehr-s-2);
-  font-size: 14px;
-  color: var(--ehr-ink);
-}
-
-.ehr-explain-point {
-  color: var(--ehr-ink-2);
-  font-size: 13.5px;
-}
-
-.ehr-explain-removed {
-  margin: 0 0 var(--ehr-s-2) !important;
-  font-size: 13.5px;
-  font-weight: 700;
-  color: var(--ehr-ok);
-}
-
-.ehr-explain-body {
-  margin: 0 !important;
-  font-size: 14.5px;
-  line-height: 1.75;
   color: var(--ehr-ink);
 }
 

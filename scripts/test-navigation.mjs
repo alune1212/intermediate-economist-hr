@@ -3,9 +3,11 @@ import test from 'node:test'
 import MiniSearch from 'minisearch'
 import { resolveUserConfig } from 'vitepress'
 import { isActive } from 'vitepress/dist/client/shared.js'
-import { pushCatalogFilter, routeSearch } from '../.vitepress/theme/navigation.ts'
+import { parseCatalogFilter } from '../.vitepress/theme/catalog.ts'
+import { pushCatalogFilter, routeSearch, syncRouteSearch } from '../.vitepress/theme/navigation.ts'
 import { daysToExam, startStudyClock, studyDate } from '../.vitepress/theme/study-clock.ts'
-import { state, today } from '../.vitepress/theme/store.ts'
+import { today } from '../.vitepress/theme/calendar.ts'
+import { setExamDate } from '../.vitepress/theme/store.ts'
 
 test('中文多词查询保留空格和标点边界，导航仅匹配所指页面', async () => {
   const [config] = await resolveUserConfig(process.cwd(), 'build', 'production')
@@ -26,7 +28,7 @@ test('中文多词查询保留空格和标点边界，导航仅匹配所指页�
 })
 
 test('切换目录筛选时，前后两条历史记录均保留当前位置', (t) => {
-  const location = new URL('https://example.test/hr/?page=1#part-hr-1')
+  const location = new URL('https://example.test/hr/?page=1&filter=changed#part-hr-1')
   const entries = [{ state: { extra: 1 }, url: location.href }]
   const history = {
     get state() { return entries.at(-1).state },
@@ -44,6 +46,16 @@ test('切换目录筛选时，前后两条历史记录均保留当前位置', (t
   assert.equal(location.hash, '#part-hr-1')
   pushCatalogFilter('star5')
   assert.equal(entries.length, 2)
+
+  for (const [entry, expected] of [[entries[0], 'changed'], [entries[1], 'star5']]) {
+    location.href = entry.url
+    syncRouteSearch()
+    assert.equal(parseCatalogFilter(routeSearch.value), expected)
+  }
+
+  pushCatalogFilter('all')
+  assert.equal(routeSearch.value, '?page=1')
+  assert.equal(location.hash, '#part-hr-1')
 })
 
 test('考试时间到达和标签重新激活均会刷新共享时钟，卸载后停止', (t) => {
@@ -54,14 +66,14 @@ test('考试时间到达和标签重新激活均会刷新共享时钟，卸载�
   t.after(() => {
     delete globalThis.window
     delete globalThis.document
-    state.examDate = undefined
+    setExamDate()
   })
-  state.examDate = '2028-11-04'
+  setExamDate('2028-11-04')
   const stop = startStudyClock()
   assert.equal(daysToExam.value, 1)
   t.mock.timers.tick(1000)
   assert.equal(daysToExam.value, 0)
-  state.examDate = '2028-11-05'
+  setExamDate('2028-11-05')
   assert.equal(daysToExam.value, 1)
   const later = new Date(2028, 10, 5, 10)
   t.mock.timers.setTime(later.getTime())

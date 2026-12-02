@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { DEFAULT_EXAM_DATE } from '../../data/plan'
-import { state } from '../store'
+import { setExamDate, state } from '../store'
 import {
   attachLightDismissFallback,
   closeModalDialog,
@@ -16,13 +16,6 @@ const draftDate = ref(DEFAULT_EXAM_DATE)
 const errorText = ref('')
 let detachFallback: (() => void) | null = null
 let dialogArmed = false
-
-function isValidIsoDate(val: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) return false
-  const [y, m, d] = val.split('-').map(Number)
-  const dt = new Date(y, m - 1, d)
-  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d
-}
 
 function openDialog() {
   const el = dialogEl.value
@@ -41,13 +34,12 @@ function onCancel() {
 function onSave() {
   const el = dialogEl.value
   if (!dialogArmed || !el || !el.open || el.hasAttribute('data-closing')) return
-  if (!isValidIsoDate(draftDate.value)) {
+  if (!setExamDate(draftDate.value)) {
     errorText.value = '请选择有效的目标考试日期。'
     return
   }
   dialogArmed = false
   errorText.value = ''
-  state.examDate = draftDate.value === DEFAULT_EXAM_DATE ? undefined : draftDate.value
   closeModalDialog(el, 'save')
 }
 
@@ -57,7 +49,7 @@ function onResetDefault() {
   dialogArmed = false
   draftDate.value = DEFAULT_EXAM_DATE
   errorText.value = ''
-  state.examDate = undefined
+  setExamDate()
   closeModalDialog(el, 'reset')
 }
 

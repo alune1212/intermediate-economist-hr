@@ -13,6 +13,7 @@ setupDomGlobals()
 
 const storeMod = loadVueModule(`${rootDir}/.vitepress/theme/store.ts`)
 const quizCore = loadVueModule(`${rootDir}/.vitepress/theme/quiz-core.ts`)
+const HomeWorkbench = loadVueModule(`${rootDir}/.vitepress/theme/components/HomeWorkbench.vue`).default
 const Quiz = loadVueModule(`${rootDir}/.vitepress/theme/components/Quiz.vue`).default
 const QuickCheck = loadVueModule(`${rootDir}/.vitepress/theme/components/QuickCheck.vue`).default
 const GuidedBlock = loadVueModule(`${rootDir}/.vitepress/theme/components/GuidedBlock.vue`).default
@@ -27,6 +28,31 @@ function isVisibleNode(node) {
   }
   return true
 }
+
+test('壳层挂载后才读取存档，已经挂载的大纲跟随恢复的阅读模式', async (t) => {
+  const { storage } = setupDomGlobals()
+  const backup = JSON.parse(storeMod.exportState())
+  storage.set('ehr:v2', JSON.stringify({ ...backup, readingMode: 'review' }))
+  let modeBeforeShellLoad
+  const mounted = mountTestComponent({
+    setup() {
+      Vue.onMounted(() => {
+        modeBeforeShellLoad = storeMod.state.readingMode
+        storeMod.loadState()
+      })
+      return () => h(SyllabusBox, { id: 'hr-01' })
+    }
+  })
+  t.after(async () => {
+    mounted.unmount()
+    await storeMod.resetState()
+  })
+  await mounted.nextTick()
+  assert.equal(modeBeforeShellLoad, 'guided')
+  assert.equal(storeMod.state.readingMode, 'review')
+  const toggle = mounted.root.find((node) => node.tag === 'button' && node.props.class === 'ehr-syllabus-toggle')
+  assert.equal(toggle?.props['aria-expanded'], 'true')
+})
 
 test('章节题库失败时可重试，切章后旧请求不能覆盖新题或错误状态', async (t) => {
   setupDomGlobals()
@@ -69,14 +95,18 @@ test('显式清空或导入结束旧错题重做轮次', async (t) => {
   const quizMod = loadVueModule(`${rootDir}/.vitepress/theme/quiz.ts`)
   const { mistakeKey } = loadVueModule(`${rootDir}/.vitepress/theme/mistake-identity.ts`)
   const MistakeBook = loadVueModule(`${rootDir}/.vitepress/theme/components/MistakeBook.vue`).default
+  const unit = quizCore.flatten(sampleQuizFile)[0]
+  const seedMistake = (key, wrong = 1) => storeMod.importState(JSON.stringify({
+    ...JSON.parse(emptyBackup),
+    mistakes: { [key]: { chapter: 'hr-01', addedAt: '2026-11-30', wrong, streak: 0 } }
+  }))
   quizMod.quizIds.push('hr-01')
   t.after(() => quizMod.quizIds.pop())
   t.mock.method(quizMod, 'loadQuiz', async () => sampleQuizFile)
   const mounted = mountTestComponent(MistakeBook)
   t.after(mounted.unmount)
   for (const replace of [() => storeMod.resetState(), () => storeMod.importState(emptyBackup)]) {
-    const key = mistakeKey(quizCore.flatten(sampleQuizFile)[0])
-    storeMod.state.mistakes[key] = { chapter: 'hr-01', addedAt: '2026-11-30', wrong: 1, streak: 0 }
+    await seedMistake(mistakeKey(unit))
     await setImmediate()
     mounted.root.find((n) => n.tag === 'button' && n.textContent().trim() === '开始重做').click()
     await mounted.nextTick()
@@ -86,7 +116,7 @@ test('显式清空或导入结束旧错题重做轮次', async (t) => {
     assert.doesNotMatch(mounted.root.textContent(), /检查答案|本轮重做共/)
     assert.equal(Object.keys(storeMod.state.mistakes).length, 0)
   }
-  storeMod.state.mistakes['hr-01-old'] = { chapter: 'hr-01', addedAt: '2026-11-30', wrong: 2, streak: 0 }
+  await seedMistake('hr-01-old', 2)
   await mounted.nextTick()
   assert.match(mounted.root.textContent(), /待核对的历史错题（1 条）/)
   assert.doesNotMatch(mounted.root.textContent(), /开始重做|错题本目前是空的/)
@@ -133,6 +163,103 @@ const sampleQuizFile = {
       ]
     }
   ]
+}
+
+for (const [name, component, props] of [
+  ['首页学习路径', HomeWorkbench, {}],
+  ['章节自测', Quiz, { units: quizCore.flatten(sampleQuizFile), id: 'hr-01' }]
+]) {
+  test(`${name}的方向键仅移焦，激活后更新选中面板`, async (t) => {
+    const { doc, storage } = setupDomGlobals()
+    storeMod.loadState()
+    await storeMod.resetState()
+    const mounted = mountTestComponent(component, props)
+    t.after(mounted.unmount)
+    await mounted.nextTick()
+
+    const tablist = mounted.root.find((n) => n.props.role === 'tablist')
+    const tabs = tablist.findAll((n) => n.props.role === 'tab')
+    const panels = mounted.root.findAll((n) => n.props.role === 'tabpanel')
+    assert.equal(tabs.length, 2)
+    assert.equal(panels.length, 2)
+    for (const [index, tab] of tabs.entries()) {
+      assert.equal(tab.props['aria-controls'], panels[index].props.id)
+      assert.equal(panels[index].props['aria-labelledby'], tab.props.id)
+    }
+
+    function checkSelection(focused, selected) {
+      for (const [index, tab] of tabs.entries()) {
+        assert.equal(tab.props.tabindex, index === focused ? 0 : -1)
+        assert.equal(tab.props['aria-selected'], String(index === selected))
+        assert.equal(Boolean(panels[index].props.hidden), index !== selected)
+      }
+    }
+
+    async function press(tab, key, handled = true) {
+      let prevented = false
+      tabs[tab].dispatchEvent({ type: 'keydown', key, preventDefault() { prevented = true } })
+      assert.equal(prevented, handled)
+      await mounted.nextTick()
+    }
+
+    checkSelection(0, 0)
+    if (component === HomeWorkbench) {
+      assert.match(tabs[0].textContent(), /人力实务（3 站 19 章）/)
+      assert.match(tabs[1].textContent(), /经济基础（6 板块 37 章）/)
+      const mission = mounted.root.find((n) => n.tag === 'a' && n.textContent() === '开始学习本章讲义')
+      assert.equal(mission.props.href, '/intermediate-economist-hr/02-hr-management/02-theory/ch07-motivation')
+      const changed = mounted.root.find((n) => n.tag === 'a' && n.props.href?.endsWith('?filter=changed'))
+      assert.equal(changed.props.href, '/intermediate-economist-hr/02-hr-management/?filter=changed')
+      assert.match(changed.textContent(), /筛选 8 章变动/)
+      assert.equal(panels[0].findAll((n) => n.props.class?.includes('ehr-stage-card')).length, 3)
+      assert.equal(panels[1].findAll((n) => n.props.class?.includes('ehr-stage-card')).length, 6)
+      assert.match(panels[0].textContent(), /进入本部分目录/)
+      assert.match(panels[1].textContent(), /进入本板块目录/)
+    } else {
+      const answer = panels[0].find((n) => n.tag === 'input')
+      answer.dispatchEvent({ type: 'change', target: answer })
+      await mounted.nextTick()
+    }
+
+    tabs[0].focus()
+    await press(0, 'ArrowLeft')
+    assert.equal(doc.activeElement, tabs[1])
+    checkSelection(1, 0)
+    await press(1, 'Home')
+    assert.equal(doc.activeElement, tabs[0])
+    await press(0, 'End')
+    assert.equal(doc.activeElement, tabs[1])
+    await press(1, 'Escape', false)
+    checkSelection(1, 0)
+    tablist.contains = (node) => tabs.includes(node)
+    tablist.dispatchEvent({ type: 'focusout', currentTarget: tablist, relatedTarget: tabs[1] })
+    await mounted.nextTick()
+    checkSelection(1, 0)
+    tablist.dispatchEvent({ type: 'focusout', currentTarget: tablist, relatedTarget: null })
+    await mounted.nextTick()
+    checkSelection(0, 0)
+
+    await press(0, 'ArrowRight')
+    await press(1, 'Enter')
+    checkSelection(1, 1)
+    if (component === HomeWorkbench) {
+      const changed = mounted.root.find((n) => n.tag === 'a' && n.props.href?.endsWith('?filter=changed'))
+      assert.equal(changed.props.href, '/intermediate-economist-hr/01-economics-basics/?filter=changed')
+      assert.match(changed.textContent(), /筛选 13 章变动/)
+    } else {
+      assert.equal(panels[1].find((n) => n.tag === 'input').props.checked, true)
+      await setImmediate()
+      assert.equal(JSON.parse(storage.get('ehr:v2')).quizMode, 'exam')
+    }
+    await press(1, 'ArrowLeft')
+    await press(0, ' ')
+    checkSelection(0, 0)
+    if (component === Quiz) {
+      storeMod.setQuizMode('exam')
+      await mounted.nextTick()
+      checkSelection(1, 1)
+    }
+  })
 }
 
 test('Quiz 在可见活动面板内分别精确渲染逐题闯关、整卷总览（含案例继承与覆盖）及错题重做的来源与依据', async () => {
@@ -188,6 +315,71 @@ test('Quiz 在可见活动面板内分别精确渲染逐题闯关、整卷总览
   )
   assert.match(mistakeExplain.textContent(), /依据：《最高人民法院关于审理劳动争议案件适用法律问题的解释（一）》第43条/)
   mistakesMount.unmount()
+})
+
+test('Quiz 两模式共享选择与解析，保留独立控件关联和逐题解析焦点', async (t) => {
+  const { doc } = setupDomGlobals()
+  storeMod.loadState()
+  await storeMod.resetState()
+  const units = quizCore.flatten(sampleQuizFile)
+  units[1].answer = [0, 2]
+  const mounted = mountTestComponent(Quiz, { units, mode: 'mistakes' })
+  t.after(mounted.unmount)
+  await mounted.nextTick()
+
+  const tabs = mounted.root.findAll((n) => n.props.role === 'tab')
+  const [step, paper] = mounted.root.findAll((n) => n.props.role === 'tabpanel')
+  const radios = mounted.root.findAll((n) => n.tag === 'input' && n.props.type === 'radio')
+  assert.equal(new Set(radios.map((n) => n.props.name)).size, 2)
+  assert.equal(new Set(radios.map((n) => n.props.id)).size, 8)
+  for (const radio of radios) {
+    assert.ok(mounted.root.find((n) => n.tag === 'label' && n.props.for === radio.props.id))
+  }
+
+  const segments = mounted.root.findAll((n) => n.props.class?.includes('ehr-seg-pill'))
+  segments[1].click()
+  await mounted.nextTick()
+  const inputs = (panel) => panel.findAll((n) => n.tag === 'input' && n.props.name?.endsWith(units[1].key))
+  const stepInputs = inputs(step)
+  const paperInputs = inputs(paper)
+  assert.equal(stepInputs.length, 4)
+  assert.equal(paperInputs.length, 4)
+  assert.ok([...stepInputs, ...paperInputs].every((n) => n.props.type === 'checkbox'))
+  assert.equal(paper.findAll((n) => n.props.class === 'ehr-material').length, 1)
+
+  function pick(input) {
+    input.dispatchEvent({ type: 'change', target: input })
+  }
+
+  pick(stepInputs[0])
+  await mounted.nextTick()
+  assert.equal(paperInputs[0].props.checked, true)
+  tabs[1].click()
+  await mounted.nextTick()
+  pick(paperInputs[1])
+  await mounted.nextTick()
+  assert.equal(stepInputs[1].props.checked, true)
+  pick(paperInputs[1])
+  tabs[0].click()
+  await mounted.nextTick()
+  assert.equal(stepInputs[1].props.checked, undefined)
+
+  step.find((n) => n.tag === 'button' && n.textContent().includes('检查答案')).click()
+  await mounted.nextTick()
+  assert.ok([...stepInputs, ...paperInputs].every((n) => n.props.disabled))
+  assert.match(stepInputs[2].parent.props.class, /\bmissed\b/)
+  assert.match(paperInputs[2].parent.props.class, /\bmissed\b/)
+  const explanation = (panel) => panel.find((n) => (n.props.class ?? '').split(' ').includes('ehr-explain'))
+  const stepExplanation = explanation(step)
+  const paperExplanation = explanation(paper)
+  assert.equal(doc.activeElement, stepExplanation)
+  assert.equal(stepExplanation.props.role, 'region')
+  assert.equal(stepExplanation.props['aria-label'], '第 2 题判分与解析')
+  assert.equal(stepExplanation.props.tabindex, '-1')
+  assert.equal(paperExplanation.props.role, undefined)
+  assert.equal(paperExplanation.props.tabindex, undefined)
+  assert.equal(stepExplanation.textContent(), paperExplanation.textContent())
+  assert.match(stepExplanation.textContent(), /少选，得 0.5 分（满分 2 分）/)
 })
 
 test('QuickCheck 使用原生按钮支持直接改选、稳定可访问名称、状态播报、依据展示与重选回焦且不写错题本', async () => {

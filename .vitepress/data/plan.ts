@@ -2,19 +2,22 @@
 
 /** 目标考试日期：2028 年具体日期尚未公布，暂按 11 月首个周六估算。可在首页覆盖。 */
 export const DEFAULT_EXAM_DATE = '2028-11-04'
-export const TARGET_YEAR = 2028
+
+// 位置对应本地进度与历史备份中的打卡标记。
+export const REVIEW_DAYS = [2, 7, 21] as const
+export const REVIEW_LABELS: readonly string[] = REVIEW_DAYS.map(day => `D+${day}`)
 
 export interface Phase {
-  key: string
-  name: string
-  start: string // YYYY-MM-DD
-  end: string
-  goal: string
-  tasks: string[]
-  milestone: string
+  readonly key: string
+  readonly name: string
+  readonly start: string // YYYY-MM-DD
+  readonly end: string
+  readonly goal: string
+  readonly tasks: readonly string[]
+  readonly milestone: string
 }
 
-export const phases: Phase[] = [
+export const phases: readonly Phase[] = [
   {
     key: 'p1',
     name: '一轮精读（基础期）',
@@ -24,7 +27,7 @@ export const phases: Phase[] = [
     tasks: [
       '人力实务与经济基础交替推进：工作日每天 1–1.5 小时，周末做复盘',
       '每学完 1 章就做本章自测题，错题加入错题本',
-      '按 D+2 / D+7 / D+21 打卡复习',
+      `按 ${REVIEW_LABELS.join(' / ')} 打卡复习`,
       '边学边整理公式、易混对比和法条数字'
     ],
     milestone: '56 章全部标记为“一轮完成”，章节自测正确率 ≥ 70%'

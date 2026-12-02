@@ -719,7 +719,7 @@ export function extractExecutableHashMaps(scriptCode) {
  */
 export function inspectHtmlBootstrapAndPreloads(
   html,
-  { base = '/intermediate-economist-hr/', expectedAppEntryFile, expectedLeanFile, expectedMdKey, expectedHash, metadata }
+  { base, expectedAppEntryFile, expectedLeanFile, expectedMdKey, expectedHash, metadata }
 ) {
   const tokens = tokenizeActiveHtml(html)
   const moduleScriptFiles = []

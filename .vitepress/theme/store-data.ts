@@ -1,12 +1,15 @@
 // 先校验完整备份，再把当前标签页实际改动的记录合并到最新存档。
+import { REVIEW_DAYS } from '../data/plan.ts'
+import { isCalendarDate } from './calendar.ts'
 import { migrateMistakes } from './mistake-identity.ts'
-import type { State, ProgressRec, QuizRec, MistakeRec } from './store.ts'
+import {
+  DEFAULT_QUIZ_DISPLAY_MODE, DEFAULT_READING_MODE, DEFAULT_STATUS,
+  QUIZ_DISPLAY_MODES, QUIZ_ROUND_MODES, READING_MODES, STATUSES,
+  keepBestQuizScore, reviewFlags, shouldRemoveMistake,
+  type State, type ProgressRec, type QuizRec, type MistakeRec
+} from './study-state.ts'
 
 export const APP_ID = 'intermediate-economist-hr'
-
-export function emptyState(): State {
-  return { progress: {}, mistakes: {}, quiz: {}, readingMode: 'guided', quizMode: 'instant' }
-}
 
 function invalid(): never {
   throw new Error('学习备份格式无效或版本不受支持')
@@ -17,10 +20,8 @@ function object(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>
 }
 
-function validDate(value: unknown): value is string {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
-  const stamp = Date.parse(value + 'T00:00:00Z')
-  return Number.isFinite(stamp) && new Date(stamp).toISOString().slice(0, 10) === value
+function oneOf<T>(options: readonly T[], value: unknown): value is T {
+  return options.some(option => option === value)
 }
 
 function number(value: unknown): value is number {
@@ -37,23 +38,23 @@ function records<T>(value: unknown, read: (item: Record<string, unknown>) => T):
 
 function progress(item: Record<string, unknown>): ProgressRec {
   const { status, firstDate, reviews } = item
-  if (status !== 'todo' && status !== 'learning' && status !== 'done' && status !== 'solid') invalid()
-  if (firstDate !== undefined && !validDate(firstDate)) invalid()
-  if (reviews !== undefined && (!Array.isArray(reviews) || reviews.length > 3 || !reviews.every(v => typeof v === 'boolean'))) invalid()
-  return { status, reviews: [0, 1, 2].map(i => reviews?.[i] ?? false), ...(firstDate && { firstDate }) }
+  if (!oneOf(STATUSES, status)) invalid()
+  if (firstDate !== undefined && !isCalendarDate(firstDate)) invalid()
+  if (reviews !== undefined && (!Array.isArray(reviews) || reviews.length > REVIEW_DAYS.length || !reviews.every(v => typeof v === 'boolean'))) invalid()
+  return { status, reviews: reviewFlags(reviews), ...(firstDate && { firstDate }) }
 }
 
 function mistake(item: Record<string, unknown>): MistakeRec {
   const { chapter, addedAt, wrong, streak, lastMode } = item
-  if (typeof chapter !== 'string' || !chapter || !validDate(addedAt) ||
+  if (typeof chapter !== 'string' || !chapter || !isCalendarDate(addedAt) ||
     !number(wrong) || !Number.isInteger(wrong) || !number(streak) || !Number.isInteger(streak)) invalid()
-  if (lastMode !== undefined && lastMode !== 'chapter' && lastMode !== 'mistakes') invalid()
+  if (lastMode !== undefined && !oneOf(QUIZ_ROUND_MODES, lastMode)) invalid()
   return { chapter, addedAt, wrong, streak, ...(lastMode && { lastMode }) }
 }
 
 function quiz(item: Record<string, unknown>): QuizRec {
   const { best, bestTotal, total, last, at } = item
-  if (!number(total) || !total || !number(last) || last > total || !number(best) || !validDate(at)) invalid()
+  if (!number(total) || !total || !number(last) || last > total || !number(best) || !isCalendarDate(at)) invalid()
   if (bestTotal !== undefined && (!number(bestTotal) || !bestTotal || best > bestTotal)) invalid()
   // 旧版可能把不同满分的成绩拼在一起；此时最近一轮是唯一分母可核实的成绩。
   return { best: bestTotal === undefined && best > total ? last : best, total, last, at, ...(bestTotal !== undefined && { bestTotal }) }
@@ -83,17 +84,17 @@ export function decodeState(raw: string, importing = false): { data: State; gene
   if (importing) validateBackup(value)
   if (value.generation !== undefined && typeof value.generation !== 'string') invalid()
   const { examDate, readingMode, quizMode } = value
-  if (examDate !== undefined && !validDate(examDate)) invalid()
-  if (readingMode !== undefined && readingMode !== 'guided' && readingMode !== 'review') invalid()
-  if (quizMode !== undefined && quizMode !== 'instant' && quizMode !== 'exam') invalid()
+  if (examDate !== undefined && !isCalendarDate(examDate)) invalid()
+  if (readingMode !== undefined && !oneOf(READING_MODES, readingMode)) invalid()
+  if (quizMode !== undefined && !oneOf(QUIZ_DISPLAY_MODES, quizMode)) invalid()
   return {
     data: {
       progress: records(value.progress, progress),
       mistakes: migrateMistakes(records(value.mistakes, mistake), typeof value.exportedAt === 'string' ? value.exportedAt : undefined),
       quiz: records(value.quiz, quiz),
       examDate,
-      readingMode: readingMode ?? 'guided',
-      quizMode: quizMode ?? 'instant'
+      readingMode: readingMode ?? DEFAULT_READING_MODE,
+      quizMode: quizMode ?? DEFAULT_QUIZ_DISPLAY_MODE
     },
     generation: typeof value.generation === 'string' ? value.generation : '',
     clearLegacy: value.clearLegacy === true
@@ -126,16 +127,13 @@ function mergeRecords<T>(base: Record<string, T>, local: Record<string, T>, disk
 const mergeProgress: Conflict<ProgressRec> = (base, local, disk) => {
   if (!local || !disk) return local
   return {
-    status: local.status !== (base?.status ?? 'todo') ? local.status : disk.status,
+    status: local.status !== (base?.status ?? DEFAULT_STATUS) ? local.status : disk.status,
     reviews: local.reviews.map((yes, i) => yes !== (base?.reviews[i] ?? false) ? yes : disk.reviews[i]),
     firstDate: disk.firstDate ?? local.firstDate
   }
 }
 
-const mergeQuiz: Conflict<QuizRec> = (_, local, disk) => {
-  if (!local || !disk || disk.best * (local.bestTotal ?? local.total) <= local.best * (disk.bestTotal ?? disk.total)) return local
-  return { ...local, best: disk.best, bestTotal: disk.bestTotal ?? disk.total }
-}
+const mergeQuiz: Conflict<QuizRec> = (_, local, disk) => local && keepBestQuizScore(local, disk)
 
 const mergeMistake: Conflict<MistakeRec> = (base, local, disk) => {
   if (!local) {
@@ -146,7 +144,7 @@ const mergeMistake: Conflict<MistakeRec> = (base, local, disk) => {
   const moreWrong = local.wrong - (base?.wrong ?? 0)
   if (!disk) return moreWrong > 0 ? { ...local, wrong: moreWrong } : undefined
   const streak = moreWrong > 0 ? local.streak : disk.streak + local.streak - (base?.streak ?? 0)
-  if (local.lastMode === 'mistakes' && streak >= 2) return undefined
+  if (shouldRemoveMistake(local.lastMode, streak)) return undefined
   return { ...local, wrong: disk.wrong + moreWrong, addedAt: disk.addedAt, streak }
 }
 

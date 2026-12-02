@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useId, watch } from 'vue'
-import { state, loadState } from '../store'
+import { state } from '../store'
 
 withDefaults(defineProps<{ title: string; tag?: string }>(), { tag: '情景推演' })
 
@@ -9,7 +9,6 @@ const mounted = ref(false)
 const peekOpen = ref(false)
 
 onMounted(() => {
-  loadState()
   mounted.value = true
 })
 

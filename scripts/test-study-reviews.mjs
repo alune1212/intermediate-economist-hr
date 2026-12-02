@@ -1,8 +1,35 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { effectScope, nextTick } from 'vue'
-import { collectDueReviews } from '../.vitepress/theme/study.ts'
+import { addDays, diffCalendarDays, isCalendarDate, today } from '../.vitepress/theme/calendar.ts'
+import { collectDueReviews, calcDaysLeft, evaluatePhase } from '../.vitepress/theme/study.ts'
 import { loadState, setStatus } from '../.vitepress/theme/store.ts'
+
+test('按本地日期选择今天，跨夏令时仍按自然日计算复习和阶段进度', (t) => {
+  const previousTimeZone = process.env.TZ
+  process.env.TZ = 'America/Los_Angeles'
+  t.after(() => {
+    if (previousTimeZone === undefined) delete process.env.TZ
+    else process.env.TZ = previousTimeZone
+  })
+
+  const time = new Date('2028-03-12T07:30:00Z')
+  assert.equal(today(time), '2028-03-11')
+  assert.equal(calcDaysLeft('2028-03-13', time.getTime()), 2)
+  assert.equal(addDays('2028-03-11', 2), '2028-03-13')
+  assert.equal(diffCalendarDays('2028-03-13', '2028-03-12'), 1)
+  assert.equal(diffCalendarDays('2028-11-05', '2028-11-06'), -1)
+  assert.deepEqual(evaluatePhase({ start: '2028-03-11', end: '2028-03-13' }, '2028-03-12'), { state: 'current', pct: 50 })
+})
+
+test('日期契约接受闰日并拒绝会被 Date 自动进位的值', () => {
+  assert.equal(isCalendarDate('2028-02-29'), true)
+  assert.equal(isCalendarDate('2027-02-29'), false)
+  assert.equal(isCalendarDate('2028-02-30'), false)
+  assert.equal(isCalendarDate('2028-2-9'), false)
+  assert.equal(isCalendarDate('2028-02-09T00:00:00Z'), false)
+  assert.equal(addDays('2028-02-28', 2), '2028-03-01')
+})
 
 test('跨日追加新到期节点，保留本次打卡可供撤销，重新进入时只显示待办', () => {
   const reviews = {
