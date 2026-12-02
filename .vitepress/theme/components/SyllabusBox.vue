@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, useId, watch } from 'vue'
 import { withBase } from 'vitepress'
 import { chapters, partLink, partOf } from '../../data/chapters'
-import { loadState, state } from '../store'
+import { state } from '../store'
 
 const props = defineProps<{ id: string }>()
 const bodyId = useId()
@@ -10,7 +10,6 @@ const mounted = ref(false)
 const manualOpen = ref(false)
 
 onMounted(() => {
-  loadState()
   mounted.value = true
   manualOpen.value = state.readingMode === 'review'
 })

@@ -6,7 +6,7 @@ import { loadQuiz, quizIds } from '../quiz'
 import type { Unit } from '../quiz-core'
 import { useMistakeQuizzes } from '../mistake-quizzes'
 import { observeScrollableTables } from '../scrollable-tables'
-import { loadState, removeMistake, state, stateVersion } from '../store'
+import { removeMistake, state, stateVersion } from '../store'
 import { chapterLink, chapters, subjects } from '../../data/chapters'
 
 const ready = ref(false)
@@ -25,7 +25,6 @@ const { mistakes, unmatched, loading, failed, retryFailed } = useMistakeQuizzes(
 )
 
 onMounted(() => {
-  loadState()
   ready.value = true
 })
 

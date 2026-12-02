@@ -14,7 +14,6 @@ import {
 import { DEFAULT_EXAM_DATE, REVIEW_LABELS, phases } from '../../data/plan'
 import {
   getProgress,
-  loadState,
   state,
   stateVersion,
   toggleReview
@@ -69,7 +68,6 @@ const ECON_PART_GUIDE: Record<string, string> = {
 }
 
 onMounted(() => {
-  loadState()
   mounted.value = true
 })
 

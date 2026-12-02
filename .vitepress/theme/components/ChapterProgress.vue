@@ -4,7 +4,7 @@ import { withBase } from 'vitepress'
 import { chapters, partLink, partOf, subjects } from '../../data/chapters'
 import { REVIEW_DAYS } from '../../data/plan'
 import { addDays, today } from '../calendar'
-import { getProgress, loadState, setReadingMode, setStatus, state, toggleReview } from '../store'
+import { getProgress, setReadingMode, setStatus, state, toggleReview } from '../store'
 import { DEFAULT_READING_MODE, STATUS_LABEL, STATUSES, bestScoreTotal, emptyProgress, type Status } from '../study-state'
 
 const props = defineProps<{ id: string }>()
@@ -13,7 +13,6 @@ const mounted = ref(false)
 const liveStatus = ref('')
 
 onMounted(() => {
-  loadState()
   mounted.value = true
 })
 

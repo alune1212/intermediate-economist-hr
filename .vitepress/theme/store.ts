@@ -126,7 +126,7 @@ export function retryStorage() {
   }
 }
 
-/** 只在客户端 onMounted 中调用 */
+/** 由站点 Layout 挂载时启动标签页的存档读写。 */
 export function loadState() {
   if (typeof window === 'undefined') return
   if (listening) {

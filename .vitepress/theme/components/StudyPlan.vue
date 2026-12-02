@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { DEFAULT_EXAM_DATE, phases } from '../../data/plan'
-import { loadState, state } from '../store'
+import { state } from '../store'
 import { evaluatePhase, evaluatePlanOverall } from '../study'
 import { daysToExam as daysLeft, studyDate as now } from '../study-clock'
 import { openExamDateDialog } from '../dialog'
@@ -9,7 +9,6 @@ import { openExamDateDialog } from '../dialog'
 const mounted = ref(false)
 
 onMounted(() => {
-  loadState()
   mounted.value = true
 })
 

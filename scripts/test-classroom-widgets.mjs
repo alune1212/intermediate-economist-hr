@@ -29,6 +29,31 @@ function isVisibleNode(node) {
   return true
 }
 
+test('壳层挂载后才读取存档，已经挂载的大纲跟随恢复的阅读模式', async (t) => {
+  const { storage } = setupDomGlobals()
+  const backup = JSON.parse(storeMod.exportState())
+  storage.set('ehr:v2', JSON.stringify({ ...backup, readingMode: 'review' }))
+  let modeBeforeShellLoad
+  const mounted = mountTestComponent({
+    setup() {
+      Vue.onMounted(() => {
+        modeBeforeShellLoad = storeMod.state.readingMode
+        storeMod.loadState()
+      })
+      return () => h(SyllabusBox, { id: 'hr-01' })
+    }
+  })
+  t.after(async () => {
+    mounted.unmount()
+    await storeMod.resetState()
+  })
+  await mounted.nextTick()
+  assert.equal(modeBeforeShellLoad, 'guided')
+  assert.equal(storeMod.state.readingMode, 'review')
+  const toggle = mounted.root.find((node) => node.tag === 'button' && node.props.class === 'ehr-syllabus-toggle')
+  assert.equal(toggle?.props['aria-expanded'], 'true')
+})
+
 test('章节题库失败时可重试，切章后旧请求不能覆盖新题或错误状态', async (t) => {
   setupDomGlobals()
   const quizMod = loadVueModule(`${rootDir}/.vitepress/theme/quiz.ts`)

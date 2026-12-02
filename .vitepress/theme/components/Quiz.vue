@@ -12,7 +12,7 @@ import {
   type GradedResult,
   type QuizRoundState
 } from '../quiz-session'
-import { gradeQuizUnit, loadState, setQuizMode, state, stateVersion, submitQuizPaper } from '../store'
+import { gradeQuizUnit, setQuizMode, state, stateVersion, submitQuizPaper } from '../store'
 import { DEFAULT_QUIZ_ROUND_MODE, type QuizRoundMode } from '../study-state'
 import ManualTabs from './ManualTabs.vue'
 import QuizExplanation from './QuizExplanation.vue'
@@ -87,7 +87,6 @@ async function init(cache: RequestCache = 'default') {
 
 onBeforeUnmount(() => request?.abort())
 onMounted(() => {
-  loadState()
   watch([() => props.id, () => props.units, () => props.mode, stateVersion], () => init(), { immediate: true })
 })
 

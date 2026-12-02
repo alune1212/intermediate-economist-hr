@@ -19,7 +19,7 @@ import {
   type CatalogFilter
 } from '../catalog'
 import { pushCatalogFilter, routeSearch, syncRouteSearch } from '../navigation'
-import { getProgress, loadState, state } from '../store'
+import { getProgress, state } from '../store'
 import { DEFAULT_STATUS, STATUS_LABEL, bestScoreTotal, isCompleted } from '../study-state'
 
 const props = defineProps<{ subject: Subject }>()
@@ -29,7 +29,6 @@ const mounted = ref(false)
 const hrOrder = ref<HrOrderMode>('recommended')
 
 onMounted(() => {
-  loadState()
   syncRouteSearch()
   mounted.value = true
 })

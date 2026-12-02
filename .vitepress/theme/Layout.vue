@@ -100,6 +100,7 @@ watch([isDark, () => route.data], ([dark]) => {
 watch(
   () => route.path,
   () => {
+    if (mounted.value && storageError.value) retryStorage()
     observeLocalNav()
     nextTick(() => {
       observeLocalNav()

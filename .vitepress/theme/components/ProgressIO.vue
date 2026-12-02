@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, useId } from 'vue'
+import { computed, ref, useId } from 'vue'
 import { cancelPendingDialogClose, closeModalDialog, openModalDialog, restoreOpenerFocus } from '../dialog'
-import { exportState, importState, loadState, resetState, state, storageError } from '../store'
+import { exportState, importState, resetState, state, storageError } from '../store'
 
 const confirmTitleId = useId()
 const msg = ref('')
@@ -22,8 +22,6 @@ const reviewedCount = computed(() =>
 )
 const quizCount = computed(() => Object.keys(state.quiz).length)
 const mistakeCount = computed(() => Object.keys(state.mistakes).length)
-
-onMounted(loadState)
 
 function doExport() {
   const blob = new Blob([exportState()], { type: 'application/json' })

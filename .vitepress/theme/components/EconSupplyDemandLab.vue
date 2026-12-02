@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useId } from 'vue'
-import { state, loadState } from '../store'
+import { state } from '../store'
 import SourceBadge from './SourceBadge.vue'
 
 const uid = useId()
@@ -11,7 +11,6 @@ const mounted = ref(false)
 const tab = ref<'shift' | 'elasticity'>('shift')
 
 onMounted(() => {
-  loadState()
   mounted.value = true
 })
 

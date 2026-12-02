@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
-import { state, loadState } from '../store'
+import { state } from '../store'
 
 const props = withDefaults(
   defineProps<{
@@ -21,7 +21,6 @@ const optionRefs = ref<(HTMLButtonElement | null)[]>([])
 const letters = 'ABCDE'
 
 onMounted(() => {
-  loadState()
   mounted.value = true
 })
 
