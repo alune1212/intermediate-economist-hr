@@ -78,6 +78,7 @@ export default defineConfig({
     'templates/**',
     'node_modules/**',
     'openspec/**',
+    'docs/architecture/**',
     'design-demos/**',
     'refs/**',
     'design-spec.md',

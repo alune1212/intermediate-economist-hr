@@ -190,7 +190,7 @@ for (const chapter of chapters) {
 }
 
 // 5. 确认 srcExclude 内部规划/模板目录未泄露进产物
-for (const forbidden of ['openspec', 'templates', 'design-demos', 'refs']) {
+for (const forbidden of ['openspec', 'templates', 'design-demos', 'refs', 'docs/architecture']) {
   if (existsSync(join(dist, forbidden))) {
     errors.push(`不应发布到站点的内部目录泄露至 dist：${forbidden}/`)
   }
