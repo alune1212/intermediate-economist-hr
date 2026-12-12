@@ -31,15 +31,18 @@ export function calcDaysLeft(examDate: string | undefined, nowMs = Date.now()): 
 /**
  * 选择首页「下一站学习任务」章节：
  * 1. 按人力实务推荐章序（7-19, 1-6）与经济基础教材章序（1-37）交替合并；
- * 2. 先找首个状态为 learning 的章节；
+ * 2. 在学习中的章节里优先取最近一次明确保存的有效书签，同时间或无书签时按原顺序；
  * 3. 若无 learning，再找首个状态为 todo 的章节；
  * 4. 若 56 章均已 done 或 solid，返回 null（由界面展示全通关态）。
  */
 export function selectNextMissionChapter(
-  getProgressFn: (id: string) => ProgressRec
+  getProgressFn: (id: string) => ProgressRec,
+  merged: readonly Chapter[] = mergedRecommendedChapters()
 ): Chapter | null {
-  const merged = mergedRecommendedChapters()
-  const learning = merged.find((c) => getProgressFn(c.id).status === 'learning')
+  const learning = merged
+    .filter((c) => getProgressFn(c.id).status === 'learning')
+    .sort((a, b) => (validBookmark(b, getProgressFn(b.id))?.at ?? 0) -
+      (validBookmark(a, getProgressFn(a.id))?.at ?? 0))[0]
   if (learning) return learning
   const todo = merged.find((c) => getProgressFn(c.id).status === 'todo')
   if (todo) return todo
@@ -120,4 +123,36 @@ export function evaluatePlanOverall(
   }
   const idx = phaseList.findIndex((p) => nowDate >= p.start && nowDate <= p.end)
   return { status: 'in-progress', currentIndex: idx, firstStart, lastEnd }
+}
+
+export function validBookmark(chapter: Chapter, rec: ProgressRec) {
+  const mark = rec.bookmark
+  return mark && chapter.sections[mark.section - 1] ? mark : undefined
+}
+
+export function nextReviewDate(rec: ProgressRec): string | undefined {
+  const day = REVIEW_DAYS.find((_, i) => !rec.reviews[i])
+  return rec.firstDate && day ? addDays(rec.firstDate, day) : undefined
+}
+
+// 旧备份无节记录时仍可按章复习。有逐节记录时，只取明确学过的节。
+export function reviewSection(chapter: Chapter, rec: ProgressRec, entry: number, index = 0) {
+  const studied = rec.studied?.filter(n => chapter.sections[n - 1]) ?? []
+  if (!studied.length) return entry
+  const last = validBookmark(chapter, rec)?.section
+  const recent = last && studied.includes(last) ? last : studied[0]
+  // 先回忆上次读的节，后两次优先换题和迁移。未读过入口节时按已学范围轮换。
+  if (!index) return recent
+  if (studied.includes(entry)) return entry
+  return studied[(studied.indexOf(recent) + index) % studied.length]
+}
+
+export function sectionRevisits(revisit: Readonly<Record<string, string>> = {}) {
+  return Object.entries(revisit).flatMap(([key, date]) => {
+    const [id, number] = key.split(':')
+    const chapter = chapters.find(c => c.id === id)
+    const section = Number(number)
+    if (!chapter?.sections[section - 1]) return []
+    return [{ key, date, chapter, section }]
+  }).sort((a, b) => a.date.localeCompare(b.date))
 }

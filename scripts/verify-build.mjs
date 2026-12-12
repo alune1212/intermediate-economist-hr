@@ -4,6 +4,7 @@ import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gunzipSync } from 'node:zlib'
 import { createMarkdownRenderer, resolveConfig } from 'vitepress'
+import { flatten } from '../.vitepress/theme/quiz-core.ts'
 import { chapters, chapterFile, orderedParts, partAnchorId, subjectFile, subjects } from '../.vitepress/data/chapters.ts'
 import {
   analyzeRawFlashcardTokens,
@@ -116,6 +117,25 @@ for (const { subject, host } of catalogPages) {
   }
 }
 
+function checkStudyAnchors(html, file, anchors) {
+  const ids = tokenizeActiveHtml(html)
+    .filter(t => t.type === 'open')
+    .map(t => t.attrs.get('id'))
+  for (const anchor of anchors) {
+    if (ids.filter(id => id === anchor).length !== 1) errors.push(`${file} 应有唯一学习锚点 #${anchor}`)
+  }
+}
+
+const comparisonPage = '04-cheat-sheets/comparison-tables.html'
+const comparisonAnchors = new Set(Array.from({ length: 36 }, (_, i) => 'compare-' + (i + 1)))
+for (const c of chapters) {
+  const file = JSON.parse(readFileSync(join(root, 'data/quizzes', c.id + '.json'), 'utf8'))
+  for (const unit of flatten(file)) {
+    if (unit.referenceRow) comparisonAnchors.add(`compare-${unit.reference}-row-${unit.referenceRow}`)
+  }
+}
+checkStudyAnchors(readFileSync(join(dist, comparisonPage), 'utf8'), comparisonPage, comparisonAnchors)
+
 // 2. 全部讲义静态页面与独立转换前令牌级核对 + 层级化残留前缀检测
 let totalFlashcardChecks = 0
 for (const c of chapters) {
@@ -131,6 +151,13 @@ for (const c of chapters) {
     mdSource
   )
   const html = readFileSync(fullHtmlPath, 'utf8')
+  checkStudyAnchors(html, relHtml, [
+    'first-question',
+    ...c.sections.map((_, i) => 'section-' + (i + 1)),
+    ...Array.from({ length: expectedConverted }, (_, i) => 'recall-' + (i + 1))
+  ])
+  const finishes = html.match(/class="ehr-stop"/g)?.length ?? 0
+  if (finishes !== c.sections.length) errors.push(`${c.id} 节末保存点有 ${finishes} 处，预期 ${c.sections.length} 处`)
   const audit = auditFlashcardHtml(html)
 
   if (!audit.topLevelHeadingFound) {
@@ -314,10 +341,10 @@ function collectStaticJsForHtml(relHtmlPath) {
 }
 
 const isolatedComponents = [
-  { name: 'HomeWorkbench', marker: '今日学习行动舱' },
+  { name: 'HomeWorkbench', marker: 'ehr-hero-grid' },
   { name: 'ChapterList', marker: 'ehr-catalog-toolbar' },
   { name: 'MistakeBook', marker: 'ehr-mistakes' },
-  { name: 'ProgressIO', marker: '确认清空本地学习数据' },
+  { name: 'ProgressIO', marker: 'ehr-io-head' },
   { name: 'StudyPlan', marker: '五阶段备考计划看板' },
   { name: 'Dashboard', marker: 'ehr-dash-grid' }
 ]

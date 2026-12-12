@@ -4,6 +4,8 @@ import { defineAsyncComponent, nextTick } from 'vue'
 import './tokens.css'
 import './custom.css'
 import Layout from './Layout.vue'
+import SectionFinish from './components/SectionFinish.vue'
+import RecallCard from './components/RecallCard.vue'
 import ChapterProgress from './components/ChapterProgress.vue'
 import SyllabusBox from './components/SyllabusBox.vue'
 import Quiz from './components/Quiz.vue'
@@ -94,6 +96,9 @@ export default {
   extends: DefaultTheme,
   Layout,
   enhanceApp({ app, router }) {
+    app.component('SectionFinish', SectionFinish)
+    app.component('RecallCard', RecallCard)
+    app.component('SubjectLab', defineAsyncComponent(() => import('./components/SubjectLab.vue')))
     app.component('ChapterProgress', ChapterProgress)
     app.component('SyllabusBox', SyllabusBox)
     app.component('Quiz', Quiz)

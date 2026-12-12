@@ -4,13 +4,16 @@ import { withBase } from 'vitepress'
 import Quiz from './Quiz.vue'
 import { loadQuiz, quizIds } from '../quiz'
 import type { Unit } from '../quiz-core'
+import { mistakeKey } from '../mistake-identity'
 import { useMistakeQuizzes } from '../mistake-quizzes'
+import { routeSearch } from '../navigation'
 import { observeScrollableTables } from '../scrollable-tables'
 import { removeMistake, state, stateVersion } from '../store'
 import { chapterLink, chapters, subjects } from '../../data/chapters'
 
 const ready = ref(false)
 const filter = ref('all')
+const showAllPoints = ref(false)
 const session = ref<Unit[] | null>(null)
 const sessionSeed = ref(0)
 watch(stateVersion, () => { session.value = null })
@@ -26,6 +29,10 @@ const { mistakes, unmatched, loading, failed, retryFailed } = useMistakeQuizzes(
 
 onMounted(() => {
   ready.value = true
+  watch(routeSearch, (search) => {
+    const id = new URLSearchParams(search || window.location.search).get('chapter')
+    filter.value = id && chapters.some((c) => c.id === id) ? id : 'all'
+  }, { immediate: true })
 })
 
 const groups = computed(() => {
@@ -43,11 +50,13 @@ const groups = computed(() => {
     }))
 })
 
-watch(groups, (availableGroups) => {
+watch([groups, loading, failed, filter], ([availableGroups]) => {
   if (!loading.value && !failed.value && filter.value !== 'all' && !availableGroups.some((group) => group.id === filter.value)) {
     filter.value = 'all'
   }
 })
+
+watch(filter, () => { showAllPoints.value = false })
 
 watch(
   [tableWrapEl, groups],
@@ -62,6 +71,39 @@ const nextUnits = computed(() => {
   return mistakes.value.filter((unit) => filter.value === 'all' || unit.chapter === filter.value)
 })
 
+const weakPoints = computed(() => {
+  const points = new Map<string, {
+    id: string
+    title: string
+    chapter: string
+    units: Unit[]
+    wrong: number
+    reasons: Set<string>
+  }>()
+  for (const unit of nextUnits.value) {
+    const id = `${unit.chapter}:${unit.point || unit.key}`
+    const chapter = chapters.find((c) => c.id === unit.chapter)
+    const point = points.get(id) ?? {
+      id,
+      title: unit.point || unit.stem,
+      chapter: chapter ? `${subjects[chapter.subject].short} 第 ${chapter.no} 章` : unit.chapter,
+      units: [] as Unit[],
+      wrong: 0,
+      reasons: new Set<string>()
+    }
+    const rec = state.mistakes[mistakeKey(unit)]
+    point.units.push(unit)
+    point.wrong += rec.wrong
+    if (rec.reason) point.reasons.add(rec.reason)
+    points.set(id, point)
+  }
+  return [...points.values()].sort((a, b) => b.wrong - a.wrong)
+})
+
+const remaining = computed(() =>
+  session.value?.filter((unit) => state.mistakes[mistakeKey(unit)]) ?? []
+)
+
 async function retry() {
   if (loading.value) return
   const trigger = retryButton.value
@@ -71,10 +113,10 @@ async function retry() {
   }
 }
 
-function start() {
-  if (!nextUnits.value.length) return
+function start(units = nextUnits.value) {
+  if (!units.length) return
   // 冻结本轮题目快照，确保重做中某题连对两次移出后本轮题单与解析保持稳定
-  session.value = nextUnits.value.map((unit) => ({ ...unit }))
+  session.value = units.map((unit) => ({ ...unit }))
   sessionSeed.value++
   nextTick(() => sessionNote.value?.focus())
 }
@@ -96,13 +138,51 @@ function start() {
     </div>
     <p v-if="loading" class="ehr-muted" role="status">正在加载错题库…</p>
     <section v-else-if="!failed" ref="overview" class="ehr-card ehr-mistake-summary" tabindex="-1" aria-label="错题本概览">
-      <div class="ehr-subject-head">
-        <div class="ehr-mistake-title">
-          <strong class="ehr-num">可重做错题 {{ mistakes.length }} 题</strong>
-          <span class="ehr-tag small ghost">重做答对且累计连对满 2 次移出</span>
+      <template v-if="mistakes.length">
+        <strong class="ehr-mistake-title ehr-num">还有 {{ mistakes.length }} 题可以重做</strong>
+        <div class="ehr-quiz-actions">
+          <label for="ehr-mistake-filter" class="ehr-filter-label">重做范围</label>
+          <select id="ehr-mistake-filter" v-model="filter">
+            <option value="all">全部章节（{{ mistakes.length }} 题）</option>
+            <option v-for="g in groups" :key="g.id" :value="g.id">
+              {{ g.name }}（{{ g.count }} 题）
+            </option>
+          </select>
+          <button type="button" class="ehr-btn-primary ehr-btn-compact" @click="start()">
+            {{ session ? '按所选范围重做' : '开始重做' }}
+          </button>
         </div>
-        <span class="ehr-muted">章节自测中未满分的题目会自动收录至此，可按章或全量重做</span>
-      </div>
+
+        <h3>先练最常出错的考点</h3>
+        <ol class="ehr-point-list">
+          <li v-for="point in showAllPoints ? weakPoints : weakPoints.slice(0, 3)" :key="point.id">
+            <div>
+              <strong>{{ point.title }}</strong>
+              <div class="ehr-muted ehr-num">
+                {{ point.chapter }}，累计失分 {{ point.wrong }} 次
+                <span v-if="point.reasons.size">，{{ [...point.reasons].join('、') }}</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="ehr-btn-outline ehr-btn-compact"
+              :aria-label="`重练${point.title}，共 ${point.units.length} 题`"
+              @click="start(point.units)"
+            >
+              重练 {{ point.units.length }} 题
+            </button>
+          </li>
+        </ol>
+        <button
+          v-if="weakPoints.length > 3"
+          type="button"
+          class="ehr-text-action"
+          :aria-expanded="showAllPoints"
+          @click="showAllPoints = !showAllPoints"
+        >
+          {{ showAllPoints ? '收起其余考点' : `查看全部 ${weakPoints.length} 个考点` }}
+        </button>
+      </template>
 
       <div
         v-if="groups.length"
@@ -117,33 +197,20 @@ function start() {
           <thead>
             <tr>
               <th scope="col">章节</th>
-              <th scope="col">待消灭错题数</th>
+              <th scope="col">待重做</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="g in groups" :key="g.id">
-              <td><a :href="g.link">{{ g.name }}</a></td>
+              <td><a :href="g.link" target="_blank" rel="noopener">{{ g.name }}<span class="ehr-sr-only">（新标签页）</span></a></td>
               <td class="ehr-num">{{ g.count }} 题</td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <div v-if="mistakes.length" class="ehr-quiz-actions">
-        <label for="ehr-mistake-filter" class="ehr-filter-label">重做范围</label>
-        <select id="ehr-mistake-filter" v-model="filter">
-          <option value="all">全部章节（{{ mistakes.length }} 题）</option>
-          <option v-for="g in groups" :key="g.id" :value="g.id">
-            {{ g.name }}（{{ g.count }} 题）
-          </option>
-        </select>
-        <button type="button" class="ehr-btn-primary ehr-btn-compact" @click="start">
-          {{ session ? '开启新一轮重做' : '开始重做' }}
-        </button>
-      </div>
-
       <p v-else-if="!unmatched.length" class="ehr-mistake-empty">
-        错题本目前是空的。前往任意章节讲义完成随堂自测后，未满分的题目会自动汇总到这里。
+        错题本目前是空的。<a :href="withBase('/')">回首页选一章做自测</a>。
       </p>
       <details v-if="unmatched.length" class="ehr-unmatched-box">
         <summary>待核对的历史错题（{{ unmatched.length }} 条）</summary>
@@ -161,13 +228,15 @@ function start() {
 
     <div v-if="session && session.length" class="ehr-mistake-session">
       <p ref="sessionNote" class="ehr-session-note ehr-num" tabindex="-1">
-        本轮重做共 {{ session.length }} 题。章节自测与错题重做均累计连对，未满分会清零。重做答对且累计连对达到 2 次时移出，本轮解析仍可查看。
+        本轮重做共 {{ session.length }} 题。
       </p>
       <Quiz :key="sessionSeed" :units="session" mode="mistakes">
-        <template v-if="nextUnits.length" #summary-actions>
-          <button type="button" class="ehr-btn-primary ehr-btn-compact" @click="start">
-            开启新一轮重做
+        <template #summary-actions>
+          <button v-if="remaining.length" type="button" class="ehr-btn-primary ehr-btn-compact" @click="start(remaining)">
+            再练本轮剩余 {{ remaining.length }} 题
           </button>
+          <button v-if="mistakes.length" type="button" class="ehr-text-action" @click="overview?.focus()">选其他考点</button>
+          <a v-else :href="withBase('/')" class="ehr-text-action">回首页继续学习</a>
         </template>
       </Quiz>
     </div>
@@ -187,6 +256,30 @@ function start() {
   align-items: center;
   gap: var(--ehr-s-2);
   font-size: var(--ehr-fs-lg);
+}
+
+.ehr-quiz-actions select {
+  max-width: 100%;
+}
+
+.ehr-point-list {
+  list-style: none;
+  padding: 0;
+}
+
+.ehr-point-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ehr-s-2);
+  padding-block: var(--ehr-s-3);
+  border-bottom: 1px solid var(--ehr-border);
+  overflow-wrap: anywhere;
+}
+
+.ehr-point-list li > div {
+  flex: 1 1 14rem;
 }
 
 .ehr-filter-label {

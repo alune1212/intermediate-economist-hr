@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { selectNextMissionChapter, validBookmark } from '../study'
 import { computed, onMounted, ref, watch } from 'vue'
 import { withBase } from 'vitepress'
 import {
@@ -20,7 +21,7 @@ import {
 } from '../catalog'
 import { pushCatalogFilter, routeSearch, syncRouteSearch } from '../navigation'
 import { getProgress, state } from '../store'
-import { DEFAULT_STATUS, STATUS_LABEL, bestScoreTotal, isCompleted } from '../study-state'
+import { DEFAULT_STATUS, STATUS_LABEL, bestScoreTotal, emptyProgress, isCompleted } from '../study-state'
 
 const props = defineProps<{ subject: Subject }>()
 const hrBookOrder = orderedChapters('hr', 'book')
@@ -83,12 +84,13 @@ const masterySummaryLabel = computed(() => {
 })
 const nextSubjectChapter = computed(() => {
   const ordered = orderedChapters(props.subject, props.subject === 'hr' ? hrOrder.value : 'book')
-  const statusMap = new Map(subjectChapters.value.map((row) => [row.chapter.id, row.status]))
-  const learning = ordered.find((chapter) => statusMap.get(chapter.id) === 'learning')
-  if (learning) return { chapter: learning, status: 'learning' as const, href: withBase(chapterLink(learning)) }
-  const todo = ordered.find((chapter) => statusMap.get(chapter.id) === 'todo')
-  if (todo) return { chapter: todo, status: 'todo' as const, href: withBase(chapterLink(todo)) }
-  return null
+  const read = mounted.value ? getProgress : emptyProgress
+  const chapter = selectNextMissionChapter(read, ordered)
+  if (!chapter) return null
+  const progress = read(chapter.id)
+  const saved = progress.status === 'learning' && validBookmark(chapter, progress)
+  const anchor = saved ? '#section-' + saved.section : '#first-question'
+  return { chapter, status: progress.status, href: withBase(chapterLink(chapter)) + anchor, saved }
 })
 const filterOptions = computed(() => catalogFilterKeys.map((key) => {
   const { label, matches } = catalogFilters[key]
@@ -148,7 +150,7 @@ function setHrOrder(mode: HrOrderMode) {
             :href="nextSubjectChapter.href"
             class="ehr-text-action ehr-continue-action ehr-num"
           >
-            {{ nextSubjectChapter.status === 'learning' ? '继续学习' : '开始学习' }}：第 {{ nextSubjectChapter.chapter.no }} 章
+            {{ nextSubjectChapter.status === 'learning' ? '继续学习' : '从这节开始' }} · 第 {{ nextSubjectChapter.chapter.no }} 章<span v-if="nextSubjectChapter.saved"> 第 {{ nextSubjectChapter.saved.section }} 节</span>
           </a>
           <a :href="otherSubjectHref" class="ehr-text-action ehr-cross-subject">
             切换至{{ subjects[otherSubject].short }}目录
@@ -275,7 +277,9 @@ function setHrOrder(mode: HrOrderMode) {
             >
               <span aria-hidden="true">{{ '★'.repeat(row.chapter.stars) }}{{ '☆'.repeat(5 - row.chapter.stars) }}</span>
             </span>
-            <span :class="['ehr-status', row.status]">{{ STATUS_LABEL[row.status] }}</span>
+            <span :class="['ehr-status', row.status]">
+              {{ row.quiz && row.status === 'todo' ? '已自测' : STATUS_LABEL[row.status] }}
+            </span>
           </div>
 
           <h3 class="ehr-ch-title">
@@ -289,6 +293,7 @@ function setHrOrder(mode: HrOrderMode) {
 
           <div class="ehr-ch-foot ehr-num">
             <span class="ehr-ch-sections">共 {{ row.chapter.sections.length }} 节</span>
+            <span v-if="row.quiz && !getProgress(row.chapter.id).firstDate">尚未安排复习</span>
             <span v-if="row.quiz" class="ehr-ch-score">
               最佳 {{ row.quiz.best }}/{{ bestScoreTotal(row.quiz) }}
             </span>

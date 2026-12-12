@@ -4,6 +4,8 @@ import test from 'node:test'
 import { setImmediate } from 'node:timers/promises'
 import { isReadonly, nextTick } from 'vue'
 import { createQuizRound, selectOptionInRound } from '../.vitepress/theme/quiz-session.ts'
+import { chapters } from '../.vitepress/data/chapters.ts'
+import { reviewSection, sectionRevisits, validBookmark } from '../.vitepress/theme/study.ts'
 
 let moduleId = 0
 const key = 'ehr:v2'
@@ -331,4 +333,267 @@ test('跨标签同时提交不同满分的试卷按得分率保留最佳，得�
   submitChapter(b, [multi])
   await env.flush()
   assert.deepEqual(env.saved().quiz['econ-02'], { best: 2, bestTotal: 2, total: 2, last: 2, at: '2026-11-30' })
+})
+
+const mock = {
+  date: '2026-12-08', subject: 'hr', title: '模拟卷一',
+  single: 46, multi: 24.5, cases: 27, minutes: 86, notes: '复习案例中的时限'
+}
+const week = {
+  week: '2026-12-07', hours: 4.5, summary: '做完一套卷', difficulty: '记混了天数', next: '重做两题'
+}
+
+test('首答不启动学习，重答保留首答日和对错，记下小节不降级，待练预约按本地日期跨年', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 31, 23, 59) })
+  const env = browser(t)
+  const page = await env.tab()
+  const id = 'hr-07'
+  page.addEvidence(id, 'open', 'wrong')
+  page.addEvidence(id, 'recall', 'unsure')
+  page.rateCard('hr-07:1', 'again')
+  page.setRevisit(id, 1, true)
+  await env.flush()
+  assert.equal(page.getProgress(id).status, 'todo')
+  assert.equal(page.getProgress(id).firstDate, undefined)
+  assert.deepEqual(env.saved().ratings['hr-07:1'], { at: '2026-12-31', level: 'again' })
+  assert.equal(env.saved().revisit['hr-07:1'], '2027-01-01')
+  page.saveSection(id, 2)
+  assert.equal(page.getProgress(id).status, 'learning')
+  page.setStatus(id, 'solid')
+  t.mock.timers.tick(120_000)
+  page.addEvidence(id, 'open', 'correct')
+  page.addEvidence(id, 'recall', 'recalled')
+  page.saveSection(id, 2)
+  page.saveSection(id, 1)
+  page.setRevisit(id, 1, false)
+  await env.flush()
+  const reloaded = await env.tab()
+  const rec = reloaded.getProgress(id)
+  assert.equal(rec.status, 'solid')
+  assert.equal(rec.firstDate, '2026-12-31')
+  assert.deepEqual(rec.studied, [1, 2])
+  assert.deepEqual(rec.bookmark, { section: 1, at: Date.now() })
+  assert.deepEqual(rec.evidence.open, { at: '2027-01-01', result: 'correct', firstAt: '2026-12-31', firstCorrect: false })
+  assert.deepEqual(rec.evidence.recall, { at: '2027-01-01', result: 'recalled' })
+  assert.ok(isReadonly(rec.evidence.open))
+  assert.deepEqual(reloaded.state.revisit, {})
+  assert.equal(reloaded.state.ratings['hr-07:1'].level, 'again')
+})
+
+test('同章两页的标记、节号、最近书签和不同练习合并，同题保留先写入的独立首答', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 11) })
+  const env = browser(t)
+  const a = await env.tab(), b = await env.tab()
+  const id = 'hr-07'
+  a.saveSection(id, 2)
+  a.setStatus(id, 'done')
+  a.addEvidence(id, 'variant', 'wrong')
+  a.addEvidence(id, 'open', 'correct')
+  a.setRevisit(id, 1, true)
+  a.rateCard('hr-07:1', 'known')
+  t.mock.timers.tick(500)
+  b.saveSection(id, 1)
+  b.addEvidence(id, 'variant', 'correct')
+  b.addEvidence(id, 'transfer', 'wrong')
+  b.setRevisit(id, 2, true)
+  b.rateCard('hr-07:2', 'unsure')
+  await env.flush()
+  env.notify(a)
+  const rec = a.getProgress(id)
+  assert.equal(rec.status, 'done')
+  assert.deepEqual(rec.studied, [1, 2])
+  assert.deepEqual(rec.bookmark, { section: 1, at: Date.now() })
+  assert.deepEqual(rec.evidence.variant, { at: '2026-12-11', result: 'correct', firstAt: '2026-12-11', firstCorrect: false })
+  assert.equal(rec.evidence.open.firstCorrect, true)
+  assert.equal(rec.evidence.transfer.firstCorrect, false)
+  assert.deepEqual(a.state.revisit, { 'hr-07:1': '2026-12-12', 'hr-07:2': '2026-12-12' })
+  assert.deepEqual(Object.keys(a.state.ratings).sort(), ['hr-07:1', 'hr-07:2'])
+  // 相同毫秒内另一个标签修改书签，本页只打卡，不能把书签改回去。
+  b.saveSection(id, 3)
+  a.toggleReview(id, 0)
+  await env.flush()
+  assert.equal(env.saved().progress[id].bookmark.section, 3)
+  assert.deepEqual(env.saved().progress[id].studied, [1, 2, 3])
+})
+
+test('并发修改错因不影响连对和错题模式，不恢复已移出的题', async t => {
+  const env = browser(t)
+  const a = await env.tab()
+  const id = 'm2:econ-02-q01'
+  gradeAnswer(a, 1)
+  await env.flush()
+  const b = await env.tab()
+  gradeAnswer(a, 0, 'mistakes')
+  b.setMistakeReason(id, '审题失误')
+  await env.flush()
+  env.notify(a)
+  assert.equal(a.state.mistakes[id].streak, 1)
+  assert.equal(a.state.mistakes[id].lastMode, 'mistakes')
+  assert.equal(a.state.mistakes[id].reason, '审题失误')
+  gradeAnswer(a, 1)
+  await env.flush()
+  env.notify(b)
+  assert.equal(b.state.mistakes[id].reason, '审题失误')
+  a.setMistakeReason(id, '')
+  gradeAnswer(b, 1)
+  await env.flush()
+  assert.equal(env.saved().mistakes[id].wrong, 3)
+  assert.equal(env.saved().mistakes[id].reason, undefined)
+  a.removeMistake(id)
+  b.setMistakeReason(id, '概念混淆')
+  await env.flush()
+  assert.equal(env.saved().mistakes[id], undefined)
+})
+
+test('延后写入时，首答取最早一次，最近答题和速记卡自评保留较新一次', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 9) })
+  const env = browser(t)
+  const offline = await env.tab(), online = await env.tab()
+  env.access.writable = false
+  offline.saveSection('hr-07', 1)
+  offline.addEvidence('hr-07', 'open', 'wrong')
+  offline.rateCard('hr-07:1', 'again')
+  await env.flush()
+  assert.equal(offline.storageError.value, true)
+  env.access.writable = true
+  t.mock.timers.tick(86_400_000)
+  online.saveSection('hr-07', 2)
+  online.addEvidence('hr-07', 'open', 'correct')
+  online.rateCard('hr-07:1', 'known')
+  await env.flush()
+  t.mock.timers.tick(86_400_000)
+  offline.addEvidence('hr-07', 'open', 'correct')
+  await env.flush()
+  const rec = env.saved().progress['hr-07']
+  assert.equal(rec.firstDate, '2026-12-09')
+  assert.equal(rec.bookmark.section, 2)
+  assert.deepEqual(rec.evidence.open, { at: '2026-12-11', result: 'correct', firstAt: '2026-12-09', firstCorrect: false })
+  assert.equal(env.saved().ratings['hr-07:1'].level, 'known')
+})
+
+test('跨页编辑同一份模考或周复盘时合并不同字段，不让过期编辑恢复已删除的记录', async t => {
+  const env = browser(t)
+  const a = await env.tab()
+  a.setMock('exam', mock)
+  a.setWeek(week.week, week)
+  await env.flush()
+  const b = await env.tab()
+  a.setMock('exam', { ...mock, minutes: 78 })
+  b.setMock('exam', { ...mock, notes: '重练多选' })
+  a.setWeek(week.week, { ...week, summary: '练了两次' })
+  b.setWeek(week.week, { ...week, hours: 6 })
+  await env.flush()
+  env.notify(a)
+  assert.deepEqual(a.state.mocks.exam, { ...mock, minutes: 78, notes: '重练多选' })
+  assert.deepEqual(a.state.weeks[week.week], { ...week, summary: '练了两次', hours: 6 })
+  a.setMock('exam', undefined)
+  a.setWeek(week.week, undefined)
+  b.setMock('exam', { ...mock, minutes: 80 })
+  b.setWeek(week.week, { ...week, hours: 8 })
+  await env.flush()
+  assert.deepEqual(env.saved().mocks, {})
+  assert.deepEqual(env.saved().weeks, {})
+})
+
+test('多个标签页的模考和周复盘可独立增删，旧备份替换与清空不残留新增数据', async t => {
+  const env = browser(t)
+  const a = await env.tab(), b = await env.tab()
+  const otherWeek = { ...week, week: '2026-12-14' }
+  assert.ok(a.setMock('exam1', mock))
+  assert.ok(a.setWeek(week.week, week))
+  assert.ok(b.setMock('exam2', { ...mock, title: '模拟卷二' }))
+  assert.ok(b.setWeek(otherWeek.week, otherWeek))
+  b.rateCard('hr-07:1', 'known')
+  b.setRevisit('hr-07', 1, true)
+  b.saveSection('hr-07', 2)
+  b.addEvidence('hr-07', 'open', 'correct')
+  await env.flush()
+  env.notify(a)
+  assert.deepEqual(a.state.mocks.exam1, mock)
+  assert.equal(a.state.mocks.exam2.title, '模拟卷二')
+  assert.deepEqual(a.state.weeks, { [week.week]: week, [otherWeek.week]: otherWeek })
+  a.setWeek(otherWeek.week, undefined)
+  b.setMock('exam2', undefined)
+  await env.flush()
+  env.notify(a)
+  const backup = a.exportState()
+  assert.deepEqual(JSON.parse(backup).mocks, { exam1: mock })
+  assert.deepEqual(JSON.parse(backup).weeks, { [week.week]: week })
+  a.importState(JSON.stringify({ progress: { 'hr-07': { status: 'learning' } } }))
+  b.rateCard('hr-07:2', 'again')
+  await env.flush()
+  env.notify(b)
+  for (const domain of ['ratings', 'revisit', 'weeks', 'mocks']) {
+    assert.deepEqual(a.state[domain], {})
+    assert.deepEqual(b.state[domain], {})
+    assert.deepEqual(env.saved()[domain], {})
+  }
+  assert.deepEqual(a.getProgress('hr-07'), { status: 'learning', reviews: [false, false, false] })
+  a.importState(backup)
+  await env.flush()
+  const reloaded = await env.tab()
+  for (const domain of ['progress', 'ratings', 'revisit', 'weeks', 'mocks']) {
+    assert.deepEqual(reloaded.state[domain], JSON.parse(backup)[domain])
+  }
+  reloaded.resetState()
+  await env.flush()
+  for (const domain of ['progress', 'ratings', 'revisit', 'weeks', 'mocks']) assert.deepEqual(env.saved()[domain], {})
+})
+
+test('拒绝无效的节号、答题记录、自评、错因和复盘备份，保留旧记录', async t => {
+  const env = browser(t)
+  const page = await env.tab()
+  page.setStatus('hr-01', 'solid')
+  await env.flush()
+  const original = env.disk.get(key)
+  const valid = JSON.parse(page.exportState())
+  const progress = fields => ({ progress: { 'hr-07': { status: 'learning', ...fields } } })
+  const check = { at: '2026-12-12', result: 'correct' }
+  for (const data of [
+    progress({ bookmark: { section: 0, at: 10 } }),
+    progress({ bookmark: { section: 1, at: -1 } }),
+    progress({ studied: [1, 1] }), progress({ studied: [1.5] }),
+    progress({ evidence: { other: check } }),
+    progress({ evidence: { variant: { ...check, result: 'unknown' } } }),
+    progress({ evidence: { variant: { ...check, firstCorrect: 'false' } } }),
+    progress({ evidence: { open: { ...check, firstAt: '2026-02-30' } } }),
+    { ratings: { 'hr-07:0': { at: check.at, level: 'known' } } },
+    { ratings: { 'hr-07:1': { at: check.at, level: 'unknown' } } },
+    { revisit: { 'hr-07:2': '2026-02-30' } },
+    { revisit: { 'hr-99:1': check.at } },
+    { mistakes: { bad: { chapter: 'hr-01', addedAt: check.at, wrong: 1, streak: 0, reason: [] } } },
+    { mocks: { exam1: { ...mock, single: 98 } } },
+    { weeks: { '2026-12-14': week } }
+  ]) assert.throws(() => page.importState(JSON.stringify({ ...valid, ...data })))
+  page.saveSection('hr-07', 0)
+  page.saveSection('hr-07', 999)
+  page.setRevisit('hr-07', -1, true)
+  page.addEvidence('unknown', 'open', 'correct')
+  page.rateCard('hr-07:0', 'again')
+  assert.equal(page.setMock('exam', { ...mock, single: -1 }), false)
+  assert.equal(page.setWeek(week.week, { ...week, hours: 500 }), false)
+  await env.flush()
+  assert.equal(env.disk.get(key), original)
+  assert.equal(page.stateVersion.value, 0)
+})
+
+test('教材改版导致书签和待练节号超出目录时，保留原存档并回退到有效小节', async t => {
+  const chapter = chapters.find(item => item.id === 'hr-07')
+  const env = browser(t)
+  const page = await env.tab()
+  const legacy = {
+    progress: {
+      'hr-01': { status: 'done' },
+      'hr-07': { status: 'learning', bookmark: { section: 99, at: 1000 }, studied: [2, 99] }
+    },
+    quiz: {}, mistakes: {}, revisit: { 'hr-07:99': '2026-12-20', 'hr-07:2': '2026-12-21' }
+  }
+  page.importState(JSON.stringify(legacy))
+  await env.flush()
+  const rec = page.getProgress(chapter.id)
+  assert.equal(validBookmark(chapter, rec), undefined)
+  assert.equal(reviewSection(chapter, rec, 1), 2)
+  assert.deepEqual(sectionRevisits(page.state.revisit).map(item => item.section), [2])
+  assert.equal(page.getProgress('hr-01').status, 'done')
+  assert.deepEqual(JSON.parse(page.exportState()).progress['hr-07'].bookmark, legacy.progress['hr-07'].bookmark)
 })

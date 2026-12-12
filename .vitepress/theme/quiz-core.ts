@@ -7,7 +7,15 @@ export const ORIGIN_LABEL = {
 
 export type QuestionOrigin = keyof typeof ORIGIN_LABEL
 
-export interface BaseQ {
+interface ReviewGuide {
+  section?: number // 讲义中主考点所在的节号，从 1 开始
+  reference?: number // 对应《易混对比表》的表号
+  referenceRow?: number // 表内正文行号，从 1 开始。跨行比较时省略
+  shortWhy?: string
+  revision?: number // 缺省为初版，选项改写时递增
+}
+
+export interface BaseQ extends ReviewGuide {
   id: string
   stem: string
   options: string[]
@@ -44,7 +52,7 @@ export interface QuizFile {
 }
 
 /** 渲染与计分的最小单元：单选、多选，或案例题中的一小题 */
-export interface Unit {
+export interface Unit extends ReviewGuide {
   key: string
   chapter: string
   kind: 'single' | 'multi' | 'case'
@@ -95,6 +103,24 @@ function checkAnswerable(value: Record<string, unknown>, path: string, kind: Uni
   const rule = OPTION_RULES[kind]
   requireQuizField(typeof value.stem === 'string', `${path}.stem`, '应为字符串')
   requireQuizField(typeof value.explain === 'string', `${path}.explain`, '应为字符串')
+  for (const field of ['section', 'reference', 'referenceRow', 'revision']) {
+    const number = value[field]
+    requireQuizField(
+      number === undefined || (typeof number === 'number' && Number.isSafeInteger(number) && number > 0),
+      `${path}.${field}`,
+      '应为从 1 开始的正整数'
+    )
+  }
+  requireQuizField(
+    value.referenceRow === undefined || value.reference !== undefined,
+    `${path}.referenceRow`,
+    '指定正文行号时必须同时提供表号 reference'
+  )
+  requireQuizField(
+    value.shortWhy === undefined || (typeof value.shortWhy === 'string' && value.shortWhy.trim().length > 0),
+    `${path}.shortWhy`,
+    '应为非空字符串'
+  )
   const { options, answer } = value
   requireQuizField(
     Array.isArray(options) && options.length === rule.options && options.every((option) => typeof option === 'string' && option.length > 0),
@@ -156,6 +182,11 @@ export function flatten(file: QuizFile): Unit[] {
           answer: it.answer,
           explain: it.explain,
           point: it.point ?? q.point,
+          section: it.section,
+          reference: it.reference,
+          referenceRow: it.referenceRow,
+          shortWhy: it.shortWhy,
+          revision: it.revision,
           origin: it.origin ?? q.origin,
           basis: it.basis ?? q.basis,
           material: q.material,
@@ -172,6 +203,11 @@ export function flatten(file: QuizFile): Unit[] {
         answer: q.answer,
         explain: q.explain,
         point: q.point,
+        section: q.section,
+        reference: q.reference,
+        referenceRow: q.referenceRow,
+        shortWhy: q.shortWhy,
+        revision: q.revision,
         origin: q.origin,
         basis: q.basis
       })

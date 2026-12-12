@@ -1,0 +1,115 @@
+.ehr-journal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ehr-s-4);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.ehr-journal :is(form, .journal-entry) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ehr-s-3);
+  margin: 0;
+}
+
+.ehr-journal .journal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--ehr-s-3);
+}
+
+.ehr-journal .journal-scores {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.75rem), 1fr));
+}
+
+.ehr-journal label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ehr-s-1);
+  color: var(--ehr-ink-2);
+  font-size: var(--ehr-fs-sm);
+  font-weight: 600;
+}
+
+.ehr-journal :is(input, textarea, select) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--ehr-s-2) var(--ehr-s-3);
+  border: 1px solid var(--ehr-border-strong);
+  border-radius: var(--ehr-r-sm);
+  background: var(--ehr-surface);
+  color: var(--ehr-ink);
+  font: inherit;
+  font-size: var(--ehr-fs-md);
+  font-weight: 400;
+  line-height: 1.6;
+}
+
+.ehr-journal select {
+  appearance: auto;
+}
+
+.ehr-journal textarea {
+  resize: vertical;
+}
+
+.ehr-journal :is(input, textarea)::placeholder {
+  color: var(--ehr-ink-3);
+  opacity: 1;
+}
+
+.ehr-journal .journal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ehr-s-2);
+}
+
+.ehr-journal .journal-entry {
+  border-top: 1px solid var(--ehr-border);
+  padding-block: var(--ehr-s-3);
+  gap: var(--ehr-s-1);
+}
+
+.ehr-journal .journal-entry:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.ehr-journal .journal-score {
+  white-space: nowrap;
+}
+
+.ehr-journal .journal-prompt {
+  padding: var(--ehr-s-3) var(--ehr-s-4);
+  border-radius: var(--ehr-r-sm);
+  background: var(--ehr-brand-soft);
+  color: var(--ehr-ink);
+  white-space: pre-wrap;
+}
+
+.ehr-journal .journal-error {
+  color: var(--ehr-bad);
+}
+
+.ehr-journal :is(form, [tabindex]) {
+  scroll-margin-top: var(--ehr-sticky-offset);
+}
+
+.ehr-journal button:active {
+  color: var(--ehr-brand-deep);
+  background-color: var(--ehr-brand-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ehr-journal :is(button, input, select, textarea) { transition: none; }
+}
+
+@media (max-width: 32em) {
+  .ehr-journal .ehr-card {
+    padding: var(--ehr-s-3);
+  }
+}

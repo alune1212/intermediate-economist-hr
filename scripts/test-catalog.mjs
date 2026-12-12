@@ -87,7 +87,8 @@ test('目录从 URL 水合筛选，分组、计数和跨科链接随当前筛选
   assert.equal(masteryBar.props.role, 'img')
   assert.match(masteryBar.props['aria-label'], /已巩固 1 章、一轮完成 1 章、学习中 1 章、未开始 16 章/)
   const continueLink = mounted.root.find((node) => (node.props.class ?? '').includes('ehr-continue-action'))
-  assert.match(continueLink.textContent(), /继续学习：第 3 章/)
+  assert.match(continueLink.textContent(), /继续学习 · 第 3 章/)
+  assert.ok(continueLink.props.href.endsWith('#first-question'))
   assert.ok(mounted.root.find((node) => node.props.href === '/intermediate-economist-hr/01-economics-basics/?filter=todo'))
   assert.deepEqual(groups(), ['part-hr-2', 'part-hr-3', 'part-hr-1'])
 

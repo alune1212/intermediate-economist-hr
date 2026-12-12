@@ -1,62 +1,80 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue'
+import { computed, nextTick, ref, shallowRef, useId } from 'vue'
+import { today } from '../calendar'
 import { cancelPendingDialogClose, closeModalDialog, openModalDialog, restoreOpenerFocus } from '../dialog'
 import { exportState, importState, resetState, state, storageError } from '../store'
+import { decodeState } from '../store-data'
+import type { State } from '../study-state'
 
 const confirmTitleId = useId()
+const confirmDescId = useId()
 const msg = ref('')
 const isError = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
+const importButton = ref<HTMLButtonElement | null>(null)
 const confirmDialogEl = ref<HTMLDialogElement | null>(null)
 const openerEl = ref<HTMLElement | null>(null)
+const backup = shallowRef<{ text: string; data: State } | null>(null)
 let confirmArmed = false
+let readId = 0
 
-const studiedCount = computed(
-  () => Object.values(state.progress).filter((rec) => rec.status !== 'todo').length
-)
-const reviewedCount = computed(() =>
-  Object.values(state.progress).reduce(
-    (sum, rec) => sum + (Array.isArray(rec.reviews) ? rec.reviews.filter(Boolean).length : 0),
-    0
-  )
-)
-const quizCount = computed(() => Object.keys(state.quiz).length)
-const mistakeCount = computed(() => Object.keys(state.mistakes).length)
+const counts = computed(() => {
+  const data = backup.value?.data ?? state
+  const chapters = Object.values(data.progress)
+  return {
+    studied: chapters.filter(rec => rec.status !== 'todo').length,
+    reviewed: chapters.reduce((sum, rec) => sum + rec.reviews.filter(Boolean).length, 0),
+    quiz: Object.keys(data.quiz).length,
+    mistakes: Object.keys(data.mistakes).length,
+    ratings: Object.keys(data.ratings ?? {}).length,
+    revisit: Object.keys(data.revisit ?? {}).length,
+    mocks: Object.keys(data.mocks ?? {}).length,
+    weeks: Object.keys(data.weeks ?? {}).length
+  }
+})
 
 function doExport() {
   const blob = new Blob([exportState()], { type: 'application/json' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
-  a.download = `economist-progress-${new Date().toISOString().slice(0, 10)}.json`
+  a.download = `economist-progress-${today()}.json`
   a.click()
   URL.revokeObjectURL(a.href)
   isError.value = false
-  msg.value = '已导出本地学习进度 JSON 文件。'
+  msg.value = '已生成学习备份，请在下载列表中查看 JSON 文件。'
 }
 
 function triggerImport() {
   fileInput.value?.click()
 }
 
-async function doImport(e: Event) {
+async function previewImport(e: Event) {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]
   if (!file) return
+  input.value = ''
+  const request = ++readId
   try {
-    await importState(await file.text())
-    isError.value = storageError.value
-    msg.value = storageError.value ? '备份已在本页恢复，浏览器暂未保存。' : '已恢复并保存备份中的学习记录与设置。'
-  } catch (err) {
+    const text = await file.text()
+    if (request !== readId || !confirmDialogEl.value) return
+    backup.value = { text, data: decodeState(text, true).data }
+    openerEl.value = importButton.value
+    await nextTick()
+    if (request !== readId) return
+    confirmArmed = true
+    openModalDialog(confirmDialogEl.value)
+  } catch {
+    if (request !== readId) return
     isError.value = true
-    msg.value = '导入失败：' + (err as Error).message
-  } finally {
-    input.value = ''
+    msg.value = '无法读取这份备份，当前记录没有改动。请选用本站导出的完整 JSON 文件。'
   }
 }
 
 function openResetConfirm(e: Event) {
   const el = confirmDialogEl.value
   if (!el) return
+  readId++
+  backup.value = null
   openerEl.value =
     (e.currentTarget as HTMLElement | null) ??
     (typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null)
@@ -64,26 +82,33 @@ function openResetConfirm(e: Event) {
   openModalDialog(el)
 }
 
-function onCancelReset() {
+function onCancel() {
   confirmArmed = false
   closeModalDialog(confirmDialogEl.value, 'cancel')
 }
 
-function onConfirmReset() {
+async function onConfirm() {
   const el = confirmDialogEl.value
   if (!confirmArmed || !el || !el.open || el.hasAttribute('data-closing')) return
   confirmArmed = false
   cancelPendingDialogClose(el)
-  resetState()
-  isError.value = false
-  msg.value = '已清空本页学习进度与错题记录。'
+  const selected = backup.value
+  const saving = selected ? importState(selected.text) : resetState()
   el.close('confirm')
+  await saving
+  isError.value = storageError.value
+  if (selected) {
+    msg.value = isError.value ? '本页已恢复备份，浏览器暂未保存。请保留备份文件。' : '已恢复备份中的学习记录与设置。'
+  } else {
+    msg.value = isError.value ? '本页已清空，浏览器未能完成清理，请重试。' : '已清空本地学习记录与设置。'
+  }
 }
 
 function handleConfirmClose() {
   const el = confirmDialogEl.value
   if (!el || el.open) return
   confirmArmed = false
+  backup.value = null
   el.returnValue = ''
   restoreOpenerFocus(openerEl.value)
 }
@@ -93,14 +118,14 @@ function handleConfirmClose() {
   <section class="ehr-io" aria-label="本地学习进度备份与恢复">
     <div class="ehr-io-head">
       <strong>本地进度备份与恢复</strong>
-      <span class="ehr-muted">学习记录保存在当前浏览器。新版会自动迁移旧进度，请刷新其他已打开的学习页后继续。换设备或清理缓存前可导出 JSON 备份。</span>
+      <span class="ehr-muted">学习记录只保存在这个浏览器里。升级后请刷新已打开的学习页。换设备或清理浏览器数据前，先导出 JSON 备份。</span>
     </div>
 
     <div class="ehr-quiz-actions">
       <button type="button" class="ehr-btn-outline ehr-btn-compact" @click="doExport">
         导出 JSON
       </button>
-      <button type="button" class="ehr-btn-outline ehr-btn-compact" @click="triggerImport">
+      <button ref="importButton" type="button" class="ehr-btn-outline ehr-btn-compact" @click="triggerImport">
         导入 JSON
       </button>
       <input
@@ -110,7 +135,7 @@ function handleConfirmClose() {
         class="ehr-sr-only"
         tabindex="-1"
         aria-hidden="true"
-        @change="doImport"
+        @change="previewImport"
       />
       <button type="button" class="ehr-btn danger ehr-btn-compact" @click="openResetConfirm">
         清空本地数据
@@ -126,46 +151,52 @@ function handleConfirmClose() {
       class="ehr-dialog compact"
       closedby="closerequest"
       :aria-labelledby="confirmTitleId"
+      :aria-describedby="confirmDescId"
       @close="handleConfirmClose"
     >
       <div class="ehr-dialog-inner">
         <div class="ehr-dialog-head">
-          <p :id="confirmTitleId" role="heading" aria-level="2" class="ehr-dialog-title">确认清空本地学习数据？</p>
-          <button type="button" class="ehr-dialog-close" aria-label="关闭确认弹窗" @click="onCancelReset">
+          <p :id="confirmTitleId" role="heading" aria-level="2" class="ehr-dialog-title">
+            {{ backup ? '用备份替换当前记录？' : '清空本地学习数据？' }}
+          </p>
+          <button type="button" class="ehr-dialog-close" aria-label="关闭确认弹窗" @click="onCancel">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
             </svg>
           </button>
         </div>
 
-        <p class="ehr-dialog-desc">
-          此操作不可恢复，将清除当前浏览器保存的全部本地学习状态：
+        <p :id="confirmDescId" class="ehr-dialog-desc">
+          {{ backup
+            ? '导入下方备份会覆盖本地数据。只保存在本地的记录会丢失。'
+            : '将删除这个浏览器里的全部学习记录与设置。清空后只能用备份恢复。' }}
         </p>
 
         <ul class="ehr-confirm-list">
-          <li>章节学习进度（已标记 <span class="ehr-num">{{ studiedCount }}</span> 章）</li>
-          <li>复习打卡记录（已完成 <span class="ehr-num">{{ reviewedCount }}</span> 次打卡）</li>
-          <li>自测成绩记录（已保存 <span class="ehr-num">{{ quizCount }}</span> 章）</li>
-          <li>错题本记录（当前共 <span class="ehr-num">{{ mistakeCount }}</span> 题）</li>
-          <li>自定义考试日期设置</li>
-          <li>阅读模式与做题模式偏好</li>
+          <li>章节学习进度（已标记 <span class="ehr-num">{{ counts.studied }}</span> 章）、书签与练习</li>
+          <li>复习打卡记录（已完成 <span class="ehr-num">{{ counts.reviewed }}</span> 次打卡）</li>
+          <li>自测成绩记录（已保存 <span class="ehr-num">{{ counts.quiz }}</span> 章）</li>
+          <li>错题本记录（当前共 <span class="ehr-num">{{ counts.mistakes }}</span> 题），含错因</li>
+          <li>速记卡自评 <span class="ehr-num">{{ counts.ratings }}</span> 张，待练小节 <span class="ehr-num">{{ counts.revisit }}</span> 节</li>
+          <li>模考 <span class="ehr-num">{{ counts.mocks }}</span> 次，周复盘 <span class="ehr-num">{{ counts.weeks }}</span> 篇</li>
+          <li>自定义考试日期设置、阅读模式与做题模式偏好</li>
         </ul>
 
         <div class="ehr-confirm-actions">
           <button type="button" class="ehr-text-action" @click="doExport">
-            先导出 JSON 备份
+            {{ backup ? '先备份当前记录' : '先导出 JSON 备份' }}
           </button>
           <div class="ehr-confirm-actions-end">
             <button
               type="button"
               autofocus
               class="ehr-btn-outline ehr-btn-compact"
-              @click="onCancelReset"
+              @click="onCancel"
             >
               取消
             </button>
-            <button type="button" class="ehr-btn danger ehr-btn-compact" @click="onConfirmReset">
-              确认清空
+            <button type="button" class="ehr-btn danger ehr-btn-compact" @click="onConfirm">
+              {{ backup ? '确认替换' : '确认清空' }}
             </button>
           </div>
         </div>
@@ -216,7 +247,8 @@ function handleConfirmClose() {
 
 .ehr-confirm-list {
   margin: 0 0 var(--ehr-s-5);
-  padding-left: var(--ehr-s-5);
+  padding: 0;
+  list-style: none;
   display: flex;
   flex-direction: column;
   gap: var(--ehr-s-1);
@@ -240,5 +272,18 @@ function handleConfirmClose() {
   align-items: center;
   gap: var(--ehr-s-2);
   margin-left: auto;
+}
+
+@media (max-width: 420px) {
+  .ehr-dialog-inner { padding: var(--ehr-s-4); }
+  .ehr-dialog-head { margin-bottom: var(--ehr-s-2); }
+  .ehr-dialog-head .ehr-dialog-title { font-size: var(--ehr-fs-lg); }
+  .ehr-confirm-actions { gap: var(--ehr-s-2); }
+  .ehr-confirm-actions .ehr-text-action { padding-inline: 0; }
+  .ehr-confirm-actions .ehr-btn-compact { padding-inline: var(--ehr-s-2); }
+}
+
+@media (pointer: coarse) {
+  .ehr-io button { min-block-size: 44px; }
 }
 </style>

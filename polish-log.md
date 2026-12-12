@@ -74,3 +74,16 @@
 ### Round 4（2026-11-30，终审微调）
 - **审图发现与修正**：消除主卡导读行尾「封顶计算。」及路径第 3 站卡片行尾「突破。」两个短尾行。
 - **验证结果**：`hallmark/scripts/sloplint.mjs --genre modern-minimal --scope app` 返回 **`0 FAIL, 0 REFLEX`**（exit 0，仅 1 条 JS 字段名 `done` 静态误报）；JS 语法 `node --check` 零报错；逐屏原尺寸图 `polish/dir-2/round-4/d-01.png`、`d-02.png` 确认完好。
+
+## 2026 年 12 月 12 日　把第一道判断放到首屏
+
+沿用方向二的钴蓝、浅灰蓝背景和双主题。第一轮先对照主分支 7aac510，把状态控制移进两个可展开入口，在首页保留双色插画的桌面版本，窄屏把空间让给题目和复习。第二轮按模拟答错、跨章保存、回读及预约复查调整文案和顺序。
+
+| 位置 | 观察与修改 |
+| --- | --- |
+| 人力第 7 章 | 390 × 844 的原版首屏主要是状态控制。现开场选项上缘约 309 像素、下缘约 463 像素，保留了原节末随堂题。[原版](docs/architecture/screenshots/chapter-before.png) 与 [新版](docs/architecture/screenshots/hr-phone.png) |
+| [首页](docs/architecture/screenshots/home-phone.png) | 新读者先看到一道具体判断和两个入口。已保存时分开显示下一节与上次位置。已测未读单独说明，已约复习时显示实际日期。 |
+| [复习](docs/architecture/screenshots/recall.png) | 逾期时只展开一道题，其余节点仍能手动补记和撤销。想不清楚时优先安排次日加练。 |
+| [速记卡](docs/architecture/screenshots/cards.png) | 卡面先问，打开后再自评。印刷模式保留问题和完整答案。表名索引和短对比方便手机查看，完整表格允许横滚。 |
+
+独立临时 Chrome 在 320 × 760 宽度逐章检查 56 章。全部开场选项下缘最远约 575 像素，未发现整页横向溢出。另用手机、桌面宽度、深色及打印模式检查代表页面。保留长选项与章节名自然换行，表头允许折行。屏幕宽度模拟和合成进度不能衡量真实读者的记忆保持，后续验证按[试读记录](docs/architecture/reading-trial.md)分开统计。

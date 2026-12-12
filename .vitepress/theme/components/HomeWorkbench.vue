@@ -6,16 +6,19 @@ import {
   chapterLink,
   orderedParts,
   partLink,
-  partOf,
+  mergedRecommendedChapters,
   subjects,
   type Chapter,
   type Subject
 } from '../../data/chapters'
+import { lessons } from '../../data/lessons'
+import LearningPrompt from './LearningPrompt.vue'
 import { DEFAULT_EXAM_DATE, REVIEW_LABELS, phases } from '../../data/plan'
 import {
   getProgress,
   state,
   stateVersion,
+  setRevisit,
   toggleReview
 } from '../store'
 import { DEFAULT_STATUS, STATUS_LABEL, bestScoreTotal, emptyProgress, isCompleted } from '../study-state'
@@ -24,6 +27,9 @@ import {
   evaluatePhase,
   evaluatePlanOverall,
   selectNextMissionChapter,
+  validBookmark,
+  nextReviewDate,
+  sectionRevisits,
   type DueReviewItem
 } from '../study'
 import { daysToExam as daysLeft, refreshStudyClock, studyDate as nowDate } from '../study-clock'
@@ -37,6 +43,7 @@ const mounted = ref(false)
 const legalDialogRef = ref<InstanceType<typeof LegalQuickDialog> | null>(null)
 const sessionReviewedKeys = ref(new Set<string>())
 const liveNotice = ref('')
+const takeBreak = ref(false)
 
 const pathTabs = (['hr', 'econ'] as const).map((key) => {
   const partCount = orderedParts(key).length
@@ -53,18 +60,18 @@ const pathTabs = (['hr', 'econ'] as const).map((key) => {
 const activePathSubject = ref<Subject>('hr')
 
 const HR_PART_GUIDE: Record<string, string> = {
-  'hr-2': '先学专业理论搭起知识主干，覆盖组织激励、领导行为与劳动力市场，理解原理后再记法规更省力。',
-  'hr-3': '主攻核心案例高分板块，覆盖战略、甄选、绩效、薪酬与培训实务，是实务科目重要得分来源。',
-  'hr-1': '集中攻克劳动合同、社保体系、仲裁时效与人才政策，配合法条数字速查考前反复巩固。'
+  'hr-2': '从小吴的工单看激励为什么失效，再看看主管怎样带新人、企业怎样留住人。',
+  'hr-3': '跟着一家企业从招人走到考核、发薪和培训。每读一个案例，先找出决定下一步的证据。',
+  'hr-1': '签合同、交社保、发生争议时，谁要在什么时候做什么？把当事人和日期排成一条线。'
 }
 
 const ECON_PART_GUIDE: Record<string, string> = {
-  'econ-1': '供求弹性、市场结构与宏观增长核心原理，夯实全书经济学基础。',
-  'econ-2': '财政收支、税制与预算管理，重点关注 2026 版增值税与财税新规。',
-  'econ-3': '货币供求、央行工具、商业银行与金融监管，概念脉络清晰。',
-  'econ-4': '描述统计、抽样、回归与时间序列，抓住高频指标和核心公式。',
-  'econ-5': '会计要素、借贷记账、三大报表与财务比率分析，重在理解勾稽关系。',
-  'econ-6': '物权、合同与新《公司法》核心数字，考前结合法条速记提分快。'
+  'econ-1': '从咖啡降价画起，区分价格、销量和整条需求曲线的变化。',
+  'econ-2': '一笔税款怎么计算？它又怎样进入预算，变成一项公共支出？',
+  'econ-3': '沿着一笔贷款，区分央行工具、商业银行业务与金融监管。',
+  'econ-4': '先看看九个人的工资。为什么八个人都没拿到平均数？再练抽样和趋势分析。',
+  'econ-5': '从一笔买卖入账开始，追踪它怎样改变资产、利润和现金流。',
+  'econ-6': '签了买卖合同，东西就归买方了吗？先分清合同和物权，再看公司与股东的责任。'
 }
 
 onMounted(() => {
@@ -73,6 +80,8 @@ onMounted(() => {
 
 watch(stateVersion, () => {
   sessionReviewedKeys.value.clear()
+  takeBreak.value = false
+  liveNotice.value = ''
 })
 
 const examDate = computed(() => (mounted.value && state.examDate ? state.examDate : DEFAULT_EXAM_DATE))
@@ -91,18 +100,25 @@ const missionQuiz = computed(() => {
   return state.quiz[missionChapter.value.id]
 })
 
-const missionPartName = computed(() => {
-  if (!missionChapter.value) return ''
-  return partOf(missionChapter.value).name
+const saved = computed(() => missionChapter.value && missionProgress.value.status === 'learning'
+  ? validBookmark(missionChapter.value, missionProgress.value) : undefined)
+const missionHref = computed(() => missionChapter.value
+  ? withBase(chapterLink(missionChapter.value)) : withBase('/03-practice/mistakes/'))
+const nextSection = computed(() => {
+  if (!saved.value || !missionChapter.value) return
+  const seen = missionProgress.value.studied ?? []
+  const remaining = missionChapter.value.sections.map((_, i) => i + 1).filter(n => !seen.includes(n))
+  return remaining.find(n => n > saved.value!.section) ?? remaining[0]
 })
-
-const missionHref = computed(() =>
-  missionChapter.value ? withBase(chapterLink(missionChapter.value)) : withBase('/03-practice/mistakes/')
-)
-
-const missionQuizHref = computed(() =>
-  missionChapter.value ? `${withBase(chapterLink(missionChapter.value))}#自测题` : withBase('/04-cheat-sheets/')
-)
+const continuation = computed(() => missionHref.value + (
+  !saved.value ? '#first-question' : nextSection.value ? '#section-' + nextSection.value : '#自测题'
+))
+const recommended = computed(() => mergedRecommendedChapters().find(c => c.id !== missionChapter.value?.id && !isCompleted(chapterStatus(c))))
+const nextDate = computed(() => mounted.value
+  ? chapters.map(c => nextReviewDate(getProgress(c.id))).filter((d): d is string => !!d).sort()[0]
+  : undefined)
+const extras = computed(() => mounted.value ? sectionRevisits(state.revisit) : [])
+const extra = computed(() => extras.value.find(item => item.date <= nowDate.value))
 
 const totalDoneCount = computed(() => chapters.filter((c) => isCompleted(chapterStatus(c))).length)
 
@@ -121,6 +137,21 @@ const sessionDueItems = computed(() =>
   nowDate.value ? collectDueReviews(nowDate.value, getProgress, sessionReviewedKeys.value) : []
 )
 const pendingDueCount = computed(() => sessionDueItems.value.filter((item) => !isItemReviewed(item)).length)
+
+const due = computed(() => sessionDueItems.value.find(item => !isItemReviewed(item)))
+const task = computed(() => takeBreak.value ? undefined : due.value ?? extra.value)
+const missionLabel = computed(() => missionQuiz.value && !missionProgress.value.firstDate
+  ? '已自测，尚未安排复习' : missionProgress.value.status === 'learning' ? '学习中' : '')
+
+function finishTask() {
+  if (due.value) onToggleDueItem(due.value)
+  else if (extra.value) {
+    const { chapter, section } = extra.value
+    setRevisit(chapter.id, section, false)
+    liveNotice.value = '本节加练已完成。'
+  }
+  takeBreak.value = true
+}
 
 function chapterStatus(c: Chapter) {
   if (!mounted.value) return DEFAULT_STATUS
@@ -173,7 +204,7 @@ const phaseRows = computed(() =>
     const res = evaluatePhase(p, nowDate.value)
     let stateLabel = '待开始'
     if (res.state === 'past') stateLabel = '已结束'
-    else if (res.state === 'current') stateLabel = `进行中 ${res.pct}%`
+    else if (res.state === 'current') stateLabel = `时间已过 ${res.pct}%`
     else if (planOverall.value.status === 'pre-start' && idx === 0) stateLabel = '即将开启'
     return {
       ...p,
@@ -212,57 +243,51 @@ function onOpenLegalQuick(e: Event) {
 
 <template>
   <main class="ehr-home">
-    <!-- 第一屏：非对称今日学习行动舱 -->
-    <section class="ehr-hero-grid" aria-label="今日学习行动舱">
-      <article class="ehr-mission-card" aria-label="下一站学习任务">
+    <section class="ehr-hero-grid" aria-label="今天学什么">
+      <article class="ehr-mission-card" :class="{ 'review-first': task }" aria-label="今天的学习任务">
         <div class="ehr-mission-body">
-          <template v-if="missionChapter">
-            <h1 class="ehr-mission-title">
-              第 {{ missionChapter.no }} 章 {{ missionChapter.title }}
+          <template v-if="task">
+            <h1 class="ehr-mission-section">
+              {{ due ? 'D+' + due.reviewDay + ' 复习' : '预约加练' }} · {{ task.chapter.title }}
             </h1>
-
+            <LearningPrompt
+              :key="task.key + stateVersion" :chapter="task.chapter"
+              :review-index="due?.reviewIndex" :extra-section="due ? undefined : extra?.section"
+              @reviewed="finishTask"
+            />
+            <button type="button" class="ehr-text-action ehr-pause" @click="takeBreak = true">先学新课</button>
+          </template>
+          <template v-else-if="missionChapter">
             <div class="ehr-mission-meta">
-              <span class="ehr-tag">{{ subjects[missionChapter.subject].short }}</span>
-              <span :class="['ehr-status', missionProgress.status]">
-                {{ STATUS_LABEL[missionProgress.status] }}
-              </span>
-              <span
-                class="ehr-stars"
-                role="img"
-                :aria-label="`考频重要度 ${missionChapter.stars} 星，满分 5 星`"
-              >
-                <span aria-hidden="true">{{ '★'.repeat(missionChapter.stars) }}{{ '☆'.repeat(5 - missionChapter.stars) }}</span>
-              </span>
-              <span v-if="missionChapter.majorChange2026" class="ehr-tag warn">2026 重点变动</span>
+              <span>{{ subjects[missionChapter.subject].short }} · 第 {{ missionChapter.no }} 章</span>
+              <span v-if="missionLabel">{{ missionLabel }}</span>
             </div>
-
+            <h1 class="ehr-mission-title">
+              {{ saved ? missionChapter.sections[saved.section - 1] : lessons[missionChapter.id].open.stem }}
+            </h1>
             <p class="ehr-mission-lede">
-              <template v-if="missionProgress.status === 'learning'">
-                正在精读{{ missionPartName }}（共 {{ missionChapter.sections.length }} 节）。继续完成剩余考点，再做随堂自测巩固记忆。
-              </template>
-              <template v-else>
-                下一站进入{{ missionPartName }}（共 {{ missionChapter.sections.length }} 节）。按两科推荐章序交替推进，首次学习后自动安排间隔复习。
-              </template>
+              {{ missionChapter.title }} · {{ saved ? '上次学到第 ' + saved.section + ' 节' : '共 ' + missionChapter.sections.length + ' 节' }}
             </p>
-
-            <div class="ehr-mission-progress">
-              <progress
-                class="ehr-progress-native ehr-mission-progress-bar"
-                :value="totalDoneCount"
-                :max="chapters.length"
-                :aria-label="`两科一轮学习总进度，已完成 ${totalDoneCount} / ${chapters.length} 章`"
-              />
-              <span class="ehr-num">一轮完成 {{ totalDoneCount }} / {{ chapters.length }} 章</span>
+            <div v-if="totalDoneCount || missionQuiz" class="ehr-mission-progress">
+              <progress v-if="totalDoneCount" class="ehr-progress-native ehr-mission-progress-bar"
+                :value="totalDoneCount" :max="chapters.length" aria-label="一轮完成章节数" />
+              <span v-if="totalDoneCount" class="ehr-num">一轮完成 {{ totalDoneCount }} / {{ chapters.length }} 章</span>
               <span v-if="missionQuiz" class="ehr-mission-best ehr-num">
-                本章最佳 {{ missionQuiz.best }}/{{ bestScoreTotal(missionQuiz) }}
+                自测最佳 {{ missionQuiz.best }}/{{ bestScoreTotal(missionQuiz) }}
               </span>
             </div>
-
             <div class="ehr-mission-actions">
-              <a :href="missionHref" class="ehr-btn-primary">
-                {{ missionProgress.status === 'learning' ? '继续阅读本章讲义' : '开始学习本章讲义' }}
+              <a :href="continuation" class="ehr-btn-primary">
+                <template v-if="saved">{{ nextSection ? '继续第 ' + nextSection + ' 节' : '做章末自测' }}</template>
+                <template v-else>{{ missionChapter.id === 'hr-07' ? '先试一道工单题' : '先试一道题' }}</template>
               </a>
-              <a :href="missionQuizHref" class="ehr-btn-outline">去做本章自测</a>
+              <a v-if="saved" :href="missionHref + '#section-' + saved.section" class="ehr-btn-outline">回看第 {{ saved.section }} 节</a>
+              <a v-else :href="missionHref + '#本章导读'" class="ehr-btn-outline">直接读讲义</a>
+            </div>
+            <div v-if="saved" class="ehr-pause ehr-mission-actions">
+              <a v-if="nextSection" class="ehr-text-action" :href="missionHref + '#自测题'">章末自测</a>
+              <a v-if="recommended" class="ehr-text-action"
+                :href="withBase(chapterLink(recommended)) + '#first-question'">按推荐顺序学 · {{ recommended.title }}</a>
             </div>
           </template>
 
@@ -270,12 +295,12 @@ function onOpenLegalQuick(e: Event) {
             <h1 class="ehr-mission-title">两科 56 章一轮学习已全部完成</h1>
 
             <div class="ehr-mission-meta">
-              <span class="ehr-tag ok">一轮通关</span>
+              <span class="ehr-tag ok">一轮完成</span>
               <span class="ehr-tag ghost ehr-num">已巩固 {{ totalSolidCount }} / {{ chapters.length }} 章</span>
             </div>
 
             <p class="ehr-mission-lede">
-              全部 56 章均已标记为「一轮完成」或「已巩固」。现阶段建议通过错题本清零薄弱考点，或结合速查页做考前高频复盘。
+              从一道曾经做错的题开始，试着说清当时漏看了哪个条件。也可以用速查表检验还分不清的概念。
             </p>
 
             <div class="ehr-mission-progress">
@@ -305,7 +330,7 @@ function onOpenLegalQuick(e: Event) {
           </template>
         </div>
 
-        <div class="ehr-mission-art" aria-hidden="true">
+        <div v-if="!task" class="ehr-mission-art" aria-hidden="true">
           <picture class="ehr-hero-pic ehr-hero-pic-light">
             <source :srcset="withBase('/images/hero-equilibrium.webp')" type="image/webp" />
             <img
@@ -336,24 +361,34 @@ function onOpenLegalQuick(e: Event) {
         <div class="ehr-review-head">
           <h2 id="ehr-review-heading">今日到期复习</h2>
           <span
+            v-if="!mounted || pendingDueCount || sessionReviewedKeys.size"
             class="ehr-review-chip ehr-num"
             :class="{ clear: mounted && pendingDueCount === 0 }"
           >
-            {{ !mounted ? '加载中' : pendingDueCount > 0 ? `待复习 ${pendingDueCount} 项` : '今日已清零' }}
+            {{ !mounted ? '加载中' : pendingDueCount > 0 ? `待复习 ${pendingDueCount} 项` : '本次已完成' }}
           </span>
         </div>
 
-        <p class="ehr-sr-only" aria-live="polite">{{ liveNotice }}</p>
+        <p :class="takeBreak ? 'ehr-muted' : 'ehr-sr-only'" aria-live="polite">{{ liveNotice }}</p>
+        <button v-if="takeBreak && (due || extra)" type="button" class="ehr-btn-outline" @click="takeBreak = false">继续复习</button>
+        <details v-if="extras.length" class="ehr-extras">
+          <summary>预约加练 {{ extras.length }} 节 · 最近 {{ extras[0].date }}</summary>
+          <div v-for="item in extras" :key="item.key">
+            <a :href="withBase(chapterLink(item.chapter)) + '#section-' + item.section">
+              {{ item.date }} · {{ item.chapter.sections[item.section - 1] }}
+            </a>
+            <button type="button" class="ehr-link-btn" @click="setRevisit(item.chapter.id, item.section, false)">取消</button>
+          </div>
+        </details>
 
         <div v-if="!mounted" class="ehr-review-empty">
           <p>正在读取本地间隔复习日程（{{ REVIEW_LABELS.join(' / ') }}）。</p>
         </div>
 
         <div v-else-if="sessionDueItems.length === 0" class="ehr-review-empty">
-          <p class="ehr-review-empty-title">今天暂无到期复习任务</p>
-          <p class="ehr-review-empty-desc">
-            进入任意章节讲义并将状态设为「学习中」后，系统会按首学日期自动安排 {{ REVIEW_LABELS.join('、') }} 间隔复习提醒。
-          </p>
+          <p class="ehr-review-empty-title">{{ nextDate ? '下次复习 ' + nextDate : '今天没有到期的章节' }}</p>
+          <p v-if="!nextDate && !totalDoneCount" class="ehr-review-empty-desc">学完一节，点「记到这里，后天复习」。回来时先凭记忆回答，再核对讲义。</p>
+          <p v-else class="ehr-review-empty-desc">第 2 天回想原因，第 7 天换一道题，第 21 天试着解释新情境。</p>
         </div>
 
         <ul v-else class="ehr-due-list" aria-label="到期与逾期复习节点列表">
@@ -410,19 +445,19 @@ function onOpenLegalQuick(e: Event) {
       </section>
     </section>
 
-    <!-- 第二区块：科学通关路径（立于薄雾画布上，无外框套娃） -->
+    <!-- 第二区块：按科目选课（立于薄雾画布上，无外框套娃） -->
     <section class="ehr-section-block" aria-labelledby="ehr-path-heading">
       <div class="ehr-section-top">
         <div>
-          <h2 id="ehr-path-heading">科学通关路径</h2>
-          <p>按推荐备考节奏推进人力实务三站，与经济基础六大板块交替打通 56 章。</p>
+          <h2 id="ehr-path-heading">按科目选课</h2>
+          <p>可以从熟悉的一章开始，也可以按推荐顺序交替学两科。</p>
         </div>
 
         <ManualTabs
           v-model="activePathSubject"
           :tabs="pathTabs"
           class="ehr-path-tabs"
-          label="切换备考科目通关路径"
+          label="切换科目学习顺序"
         />
       </div>
 
@@ -524,7 +559,7 @@ function onOpenLegalQuick(e: Event) {
         <article class="ehr-tool-card">
           <h3>五星高频冲刺</h3>
           <p class="ehr-num">
-            {{ activeSubjectInfo.short }}核心必考 {{ activeStar5Count }} 章，考前冲刺优先覆盖高分值模块。
+            {{ activeSubjectInfo.short }}有 {{ activeStar5Count }} 章标为五星，可对照错题决定先看哪一章。
           </p>
           <div class="ehr-tool-foot">
             <a :href="activeStar5Href" class="ehr-tool-action ehr-num">
@@ -563,9 +598,12 @@ function onOpenLegalQuick(e: Event) {
             <span>目标考试日 {{ examDate }}<template v-if="isEstimatedExamDate">（暂估）</template></span>
             <button type="button" class="ehr-text-action" @click="onOpenExamDate">调整日期</button>
             <a :href="withBase('/docs/study-plan')" class="ehr-text-action">完整计划看板</a>
+            <a :href="withBase('/03-practice/mock-exams/')" class="ehr-text-action">记一次模考</a>
+            <a :href="withBase('/05-logs/')" class="ehr-text-action">本周复盘</a>
           </div>
         </div>
 
+        <p v-if="!isEstimatedExamDate" class="ehr-muted">调整目标日只影响倒计时，下方日期沿用五阶段示例日历。</p>
         <ol class="ehr-phase-list">
           <li
             v-for="p in phaseRows"
@@ -643,11 +681,11 @@ function onOpenLegalQuick(e: Event) {
 .ehr-mission-title {
   margin: 0 0 var(--ehr-s-3);
   font-family: var(--ehr-font-display);
-  font-size: clamp(1.5rem, 1.05rem + 1.1vw, 1.875rem);
+  font-size: clamp(1.375rem, 1.05rem + 0.86vw, 1.75rem);
   font-weight: 700;
-  line-height: 1.3;
+  line-height: 1.52;
   color: var(--ehr-ink);
-  text-wrap: balance;
+  text-wrap: pretty;
   overflow-wrap: break-word;
 }
 
@@ -956,7 +994,7 @@ function onOpenLegalQuick(e: Event) {
   color: var(--ehr-brand-deep);
 }
 
-/* 第二区块：科学通关路径（立于画布上，无外层白框） */
+/* 第二区块：按科目选课（立于画布上，无外层白框） */
 .ehr-section-block {
   margin-bottom: var(--ehr-s-10);
 }
@@ -1451,5 +1489,30 @@ function onOpenLegalQuick(e: Event) {
   .ehr-path-tabs {
     overflow: visible;
   }
+}
+.ehr-mission-card.review-first {
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--ehr-surface);
+}
+.review-first .ehr-mission-body { padding: var(--ehr-s-6); }
+.ehr-mission-section {
+  min-width: 0;
+  overflow-wrap: break-word;
+  font-weight: 700;
+  font-size: var(--ehr-fs-h2);
+  line-height: 1.5;
+  margin-bottom: var(--ehr-s-4);
+}
+.ehr-mission-meta, .ehr-extras {
+  font-size: var(--ehr-fs-sm);
+  color: var(--ehr-ink-2);
+}
+.ehr-mission-meta { font-weight: 600; }
+.ehr-pause { margin-top: var(--ehr-s-4); align-self: flex-start; }
+.ehr-extras summary { cursor: pointer; margin-block: var(--ehr-s-3); }
+.ehr-extras a { color: var(--ehr-brand); }
+@container home-stage (width < 45rem) {
+  .ehr-mission-art { display: none; }
+  .review-first .ehr-mission-body { padding: var(--ehr-s-4); }
 }
 </style>
