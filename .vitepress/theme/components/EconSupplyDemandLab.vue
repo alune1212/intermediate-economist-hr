@@ -209,7 +209,7 @@ const eY = (p: number, maxP: number) => 186 - (p / maxP) * 156
             :aria-pressed="tab === 'shift'"
             @click="tab = 'shift'"
           >
-            1. 点动 / 线动与价格管制
+            曲线与价格管制
           </button>
           <button
             type="button"
@@ -218,7 +218,7 @@ const eY = (p: number, maxP: number) => 186 - (p / maxP) * 156
             :aria-pressed="tab === 'elasticity'"
             @click="tab = 'elasticity'"
           >
-            2. 弧弹性与总销售收入（薄利多销 vs 谷贱伤农）
+            弧弹性与总收入
           </button>
         </div>
 

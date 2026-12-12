@@ -21,7 +21,7 @@ const rows = computed(() =>
     const res = evaluatePhase(p, now.value)
     let stateLabel = '待开始'
     if (res.state === 'past') stateLabel = '已结束'
-    else if (res.state === 'current') stateLabel = `当前阶段（${res.pct}%）`
+    else if (res.state === 'current') stateLabel = `本阶段时间已过 ${res.pct}%`
     else if (overall.value.status === 'pre-start' && idx === 0) stateLabel = '即将开启'
     return { ...p, index: idx + 1, ...res, stateLabel }
   })
@@ -60,6 +60,7 @@ function onOpenExamDate(e: Event) {
         <p class="ehr-muted ehr-num">
           目标考试日期：{{ examDate }}<template v-if="isEstimatedExamDate">（暂估）</template>，距考 {{ daysLeft !== null ? daysLeft : '—' }} 天
         </p>
+        <p class="ehr-muted">五阶段采用固定示例日历。调整目标日只改变倒计时，阶段日期保持不变。</p>
       </div>
       <button type="button" class="ehr-btn-outline ehr-btn-compact" @click="onOpenExamDate">
         调整目标考试日期

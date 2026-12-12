@@ -88,6 +88,7 @@ export default defineConfig({
     'polish-log.md'
   ],
   head: [
+    ['link', { rel: 'icon', href: '/intermediate-economist-hr/images/book.svg', type: 'image/svg+xml' }],
     ['meta', { name: 'color-scheme', content: 'light dark' }],
     ['meta', { name: 'text-scale', content: 'scale' }],
     ['meta', {

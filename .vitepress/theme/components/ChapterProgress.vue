@@ -3,9 +3,12 @@ import { computed, onMounted, ref } from 'vue'
 import { withBase } from 'vitepress'
 import { chapters, partLink, partOf, subjects } from '../../data/chapters'
 import { REVIEW_DAYS } from '../../data/plan'
-import { addDays, today } from '../calendar'
+import { addDays } from '../calendar'
+import { studyDate as now } from '../study-clock'
+import { validBookmark } from '../study'
+import LearningPrompt from './LearningPrompt.vue'
 import { focusReading, toggleFocusReading } from '../reading-focus'
-import { getProgress, setReadingMode, setStatus, state, toggleReview } from '../store'
+import { getProgress, setReadingMode, setStatus, state, stateVersion, toggleReview } from '../store'
 import { DEFAULT_READING_MODE, STATUS_LABEL, STATUSES, bestScoreTotal, emptyProgress, type Status } from '../study-state'
 
 const props = defineProps<{ id: string }>()
@@ -23,7 +26,11 @@ const subjectShort = computed(() => (chapter.value ? subjects[chapter.value.subj
 
 const rec = computed(() => mounted.value ? getProgress(props.id) : emptyProgress())
 const quiz = computed(() => (mounted.value ? state.quiz[props.id] : undefined))
-const now = computed(() => (mounted.value ? today() : ''))
+const saved = computed(() => chapter.value && validBookmark(chapter.value, rec.value))
+const evidence = computed(() => rec.value.evidence?.variant)
+const rated = computed(() => mounted.value ? Object.entries(state.ratings ?? {})
+  .filter(([key, rating]) => key.startsWith(props.id + ':') && rating.level !== 'known')
+  .map(([key]) => Number(key.split(':')[1])) : [])
 const mode = computed(() => (mounted.value ? state.readingMode : DEFAULT_READING_MODE))
 const coreJumpHref = computed(() => {
   if (!mounted.value || typeof document === 'undefined') return '#正文精讲'
@@ -51,6 +58,7 @@ function onToggleFocusReading() {
   <section class="ehr-card ehr-progress" aria-label="本章学习进度与复习控制">
     <p class="ehr-sr-only" aria-live="polite">{{ liveStatus }}</p>
 
+    <LearningPrompt v-if="chapter" :key="id + stateVersion" :chapter="chapter" />
     <div class="ehr-chapter-nav">
       <a :href="catalogHref" class="ehr-chapter-nav-link">
         返回{{ subjectShort }}目录
@@ -63,84 +71,105 @@ function onToggleFocusReading() {
           :aria-pressed="mounted && focusReading"
           @click="onToggleFocusReading"
         >
-          {{ mounted && focusReading ? '退出专注精读' : '专注精读' }}
+          {{ mounted && focusReading ? '恢复侧栏和目录' : '隐藏侧栏和目录' }}
         </button>
-        <a :href="coreJumpHref" class="ehr-chapter-nav-link">进入正文</a>
-        <a href="#自测题" class="ehr-chapter-nav-link accent">去做本章自测</a>
+        <a v-if="saved" :href="'#section-' + saved.section" class="ehr-chapter-nav-link">继续第 {{ saved.section }} 节</a>
+        <a v-else :href="coreJumpHref" class="ehr-chapter-nav-link">进入正文</a>
+        <a href="#自测题" class="ehr-chapter-nav-link accent">章末自测</a>
       </div>
     </div>
 
-    <div class="ehr-progress-row">
-      <span class="ehr-label">学习状态</span>
-      <div class="ehr-seg ehr-status-seg" role="group" aria-label="切换本章学习状态">
-        <button
-          v-for="s in STATUSES"
-          :key="s"
-          type="button"
-          :class="['ehr-seg-btn', s, { active: rec.status === s }]"
-          :aria-pressed="rec.status === s"
-          @click="onSetStatus(s)"
-        >
-          {{ STATUS_LABEL[s] }}
-        </button>
-      </div>
-    </div>
+    <div class="ehr-settings">
+      <details>
+        <summary>阅读模式 · {{ mode === 'guided' ? '沉浸读书' : '备考冲刺' }}</summary>
+        <div class="ehr-progress-row">
+          <span class="ehr-label">阅读模式</span>
+          <div class="ehr-seg" role="group" aria-label="切换阅读模式">
+            <button
+              type="button"
+              class="ehr-seg-btn"
+              :class="{ active: mode === 'guided' }"
+              :aria-pressed="mode === 'guided'"
+              @click="setReadingMode('guided')"
+            >
+              沉浸读书
+            </button>
+            <button
+              type="button"
+              class="ehr-seg-btn"
+              :class="{ active: mode === 'review' }"
+              :aria-pressed="mode === 'review'"
+              @click="setReadingMode('review')"
+            >
+              备考冲刺
+            </button>
+          </div>
+          <span class="ehr-muted">
+            {{ mode === 'guided' ? '展开案例和随堂题，收起考纲' : '展开考纲，收起案例和随堂题' }}
+          </span>
+        </div>
 
-    <div class="ehr-progress-row">
-      <span class="ehr-label">阅读模式</span>
-      <div class="ehr-seg" role="group" aria-label="切换阅读模式">
-        <button
-          type="button"
-          class="ehr-seg-btn"
-          :class="{ active: mode === 'guided' }"
-          :aria-pressed="mode === 'guided'"
-          @click="setReadingMode('guided')"
-        >
-          沉浸读书
-        </button>
-        <button
-          type="button"
-          class="ehr-seg-btn"
-          :class="{ active: mode === 'review' }"
-          :aria-pressed="mode === 'review'"
-          @click="setReadingMode('review')"
-        >
-          备考冲刺
-        </button>
-      </div>
-      <span class="ehr-muted">
-        {{ mode === 'guided' ? '像书一样顺着主线案例与逻辑推演通读，收起考纲干扰' : '展开考纲要求、收起长故事，聚焦考点骨架与速记复盘' }}
-      </span>
-    </div>
+      </details>
+      <details>
+        <summary>进度与复习<template v-if="rec.status !== 'todo'"> · {{ STATUS_LABEL[rec.status] }}</template></summary>
+        <div class="ehr-progress-row">
+          <span class="ehr-label">学习状态</span>
+          <div class="ehr-seg ehr-status-seg" role="group" aria-label="切换本章学习状态">
+            <button
+              v-for="s in STATUSES"
+              :key="s"
+              type="button"
+              :class="['ehr-seg-btn', s, { active: rec.status === s }]"
+              :aria-pressed="rec.status === s"
+              @click="onSetStatus(s)"
+            >
+              {{ STATUS_LABEL[s] }}
+            </button>
+          </div>
+        </div>
 
-    <div class="ehr-progress-row ehr-review-row">
-      <span class="ehr-label">间隔复习</span>
-      <div class="ehr-review-checks">
-        <label
-          v-for="(d, i) in REVIEW_DAYS"
-          :key="d"
-          class="ehr-check"
-          :class="{ checked: rec.reviews[i] }"
-        >
-          <input
-            type="checkbox"
-            :checked="rec.reviews[i]"
-            @change="onToggleReview(i, d)"
-          />
-          <span class="ehr-num">D+{{ d }}</span>
-          <small
-            v-if="rec.firstDate && now"
-            class="ehr-num"
-            :class="{ due: !rec.reviews[i] && addDays(rec.firstDate, d) <= now }"
-          >
-            {{ addDays(rec.firstDate, d) }}
-          </small>
-        </label>
-      </div>
-      <div class="ehr-progress-meta ehr-num">
-        <span v-if="rec.firstDate" class="ehr-muted">首学 {{ rec.firstDate }}</span>
-        <span v-if="quiz" class="ehr-progress-best">自测最佳 {{ quiz.best }}/{{ bestScoreTotal(quiz) }}</span>
-      </div>
+        <div class="ehr-progress-row ehr-review-row">
+          <span class="ehr-label">间隔复习</span>
+          <span v-if="!rec.firstDate" class="ehr-muted">保存一节或标记为学习中，即可开始打卡。</span>
+          <div class="ehr-review-checks">
+            <label
+              v-for="(d, i) in REVIEW_DAYS"
+              :key="d"
+              class="ehr-check"
+              :class="{ checked: rec.reviews[i] }"
+            >
+              <input
+                type="checkbox"
+                :disabled="!rec.firstDate"
+                :checked="rec.reviews[i]"
+                @change="onToggleReview(i, d)"
+              />
+              <span class="ehr-num">D+{{ d }}</span>
+              <small
+                v-if="rec.firstDate && now"
+                class="ehr-num"
+                :class="{ due: !rec.reviews[i] && addDays(rec.firstDate, d) <= now }"
+              >
+                {{ addDays(rec.firstDate, d) }}
+              </small>
+            </label>
+          </div>
+          <div class="ehr-progress-meta ehr-num">
+            <span v-if="rec.firstDate" class="ehr-muted">首学 {{ rec.firstDate }}</span>
+            <span v-if="quiz" class="ehr-progress-best">自测最佳 {{ quiz.best }}/{{ bestScoreTotal(quiz) }}</span>
+          </div>
+        </div>
+        <p v-if="quiz && !rec.firstDate" class="ehr-muted">已自测，尚未安排复习。选择「学习中」开始计时。</p>
+        <p v-if="rec.status === 'todo' && rec.firstDate" class="ehr-muted">改回未开始会保留首学日、书签和复习日程。</p>
+        <p v-if="evidence" class="ehr-muted">
+          {{ evidence.firstAt && rec.firstDate && evidence.firstAt > rec.firstDate ? '隔日变式' : '变式' }}首答{{ evidence.firstCorrect ? '正确' : '有误' }}，最近一次{{ evidence.result === 'correct' ? '答对' : '答错' }}。
+        </p>
+        <p class="ehr-muted">「已巩固」由你自评。手动打卡只记录哪次复习已完成，不计入自测成绩。</p>
+      </details>
+    </div>
+    <div v-if="rated.length" class="ehr-muted">
+      还有 {{ rated.length }} 张速记卡没把握
+      <a v-for="number in rated" :key="number" :href="'#recall-' + number">第 {{ number }} 张</a>
     </div>
   </section>
 </template>
@@ -159,8 +188,8 @@ function onToggleFocusReading() {
   align-items: center;
   justify-content: space-between;
   gap: var(--ehr-s-2);
-  padding-bottom: var(--ehr-s-3);
-  border-bottom: 1px solid var(--ehr-border);
+  padding-top: var(--ehr-s-3);
+  border-top: 1px solid var(--ehr-border);
 }
 
 .ehr-chapter-nav-jumps {
@@ -251,5 +280,20 @@ function onToggleFocusReading() {
 .ehr-progress-best {
   font-weight: 700;
   color: var(--ehr-ok);
+}
+.ehr-settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ehr-s-2) var(--ehr-s-5);
+  color: var(--ehr-ink-2);
+  font-size: var(--ehr-fs-sm);
+}
+.ehr-settings details[open] { width: 100%; }
+.ehr-settings summary { padding-block: var(--ehr-s-2); cursor: pointer; font-weight: 600; }
+.ehr-settings p { margin: var(--ehr-s-2) 0; }
+.ehr-muted a { display: inline-block; margin-inline-start: var(--ehr-s-3); }
+@media (max-width: 520px) {
+  .ehr-progress { padding: var(--ehr-s-4); }
+  .ehr-chapter-nav-link { padding-inline: var(--ehr-s-2); }
 }
 </style>

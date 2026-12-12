@@ -1,4 +1,6 @@
 import type { MarkdownRenderer } from 'vitepress'
+import { chapters } from './data/chapters.ts'
+import { recallPrompts } from './data/recall.ts'
 
 type MarkdownState = Parameters<Parameters<MarkdownRenderer['core']['ruler']['push']>[1]>[0]
 type MarkdownToken = MarkdownState['tokens'][number]
@@ -130,9 +132,16 @@ function registerHeadingAnchors(md: MarkdownRenderer) {
   }
 }
 
+function lessonChapter(state: MarkdownState) {
+  const id = state.env?.frontmatter?.id ?? state.src.match(/<ChapterProgress\s+id="((?:hr|econ)-\d\d)"/)?.[1]
+  return chapters.find(c => c.id === id)
+}
+
 function registerFlashcardChecklist(md: MarkdownRenderer) {
   // 将每章顶层 `## 速记卡` 下顶层无序列表项首段的未转义 `- [ ] ` / `- [x] ` 编译为原生可勾选复选条，保留后续加粗与代码令牌。
   md.core.ruler.push('ehr_flashcard_checklist', (state) => {
+    const chapter = lessonChapter(state)
+    let number = 0
     let inFlashcardSection = false
     let topBulletOpenIdx = -1
     let topBulletHasChecklist = false
@@ -223,6 +232,14 @@ function registerFlashcardChecklist(md: MarkdownRenderer) {
         const closeHtml = new state.Token('html_inline', '', 0)
         closeHtml.content = '</span></label>'
 
+        if (chapter) {
+          number++
+          const prompt = recallPrompts[chapter.id]?.[number - 1]
+          if (!prompt) throw new Error(`${chapter.id} 缺少第 ${number} 张速记卡的问题`)
+          openHtml.content = `<RecallCard id="${chapter.id}" :number="${number}" prompt="${md.utils.escapeHtml(prompt)}">` + openHtml.content
+          closeHtml.content += '</RecallCard>'
+        }
+
         children.unshift(openHtml)
         children.push(closeHtml)
 
@@ -240,6 +257,9 @@ function registerTableWrap(md: MarkdownRenderer) {
     const out: typeof state.tokens = []
     let lastHeading = ''
     let inThead = false
+    const comparisonPage = state.src.includes('<ComparisonGuide />')
+    let comparisonId = ''
+    let row = 0
     const labelCounts = new Map<string, number>()
 
     for (let i = 0; i < state.tokens.length; i++) {
@@ -248,6 +268,7 @@ function registerTableWrap(md: MarkdownRenderer) {
       if (tok.type === 'heading_open' && tok.level === 0) {
         const text = headingText(state.tokens[i + 1])
         if (text) lastHeading = text
+        if (comparisonPage) comparisonId = text.match(/^表\s*(\d+)：/)?.[1] ?? ''
       }
 
       if (tok.type === 'thead_open') inThead = true
@@ -256,7 +277,11 @@ function registerTableWrap(md: MarkdownRenderer) {
         tok.attrSet('scope', 'col')
       }
 
+      if (comparisonId && !inThead && tok.type === 'tr_open') {
+        tok.attrSet('id', `compare-${comparisonId}-row-${++row}`)
+      }
       if (tok.type === 'table_open') {
+        row = 0
         const baseLabel = lastHeading ? `${lastHeading}数据表` : '数据对照表'
         const seen = (labelCounts.get(baseLabel) ?? 0) + 1
         labelCounts.set(baseLabel, seen)
@@ -278,6 +303,7 @@ function registerTableWrap(md: MarkdownRenderer) {
       }
 
       if (tok.type === 'table_close') {
+        comparisonId = ''
         out.push(tok)
         const wrapClose = new state.Token('ehr_table_wrap_close', 'div', -1)
         out.push(wrapClose)
@@ -291,8 +317,57 @@ function registerTableWrap(md: MarkdownRenderer) {
   })
 }
 
+// 新锚点独立于教材标题。旧的中文链接、目录和全文检索仍指向原来的标题。
+function registerLessonSections(md: MarkdownRenderer) {
+  md.core.ruler.push('ehr_lesson_sections', (state) => {
+    const chapter = lessonChapter(state)
+    if (!chapter) return
+    const out: MarkdownToken[] = []
+    let block = ''
+    let section = 0
+    const insert = (html: string) => {
+      const token = new state.Token('html_block', '', 0)
+      token.content = html + '\n'
+      out.push(token)
+    }
+    const finish = () => {
+      if (section) insert(`<SectionFinish id="${chapter.id}" :section="${section}" />`)
+    }
+    for (let i = 0; i < state.tokens.length; i++) {
+      const tok = state.tokens[i]
+      if (tok.type !== 'heading_open' || tok.level !== 0 || !['h2', 'h3'].includes(tok.tag)) {
+        out.push(tok)
+        continue
+      }
+      const title = headingText(state.tokens[i + 1])
+      const isSection = tok.tag === 'h3' && block === '正文精讲' && /^第[一二三四五六七八九十\d]+节/.test(title)
+      if (tok.tag === 'h2') {
+        if (block === '核心脉络') insert('</details>')
+        if (block === '正文精讲') finish()
+        block = title
+      } else if (isSection) {
+        finish()
+        section++
+        insert(`<span id="section-${section}" class="ehr-section-anchor" tabindex="-1"></span>`)
+      }
+      out.push(tok, state.tokens[++i], state.tokens[++i])
+      if (tok.tag === 'h2' && block === '核心脉络') {
+        const links = chapter.sections.map((s, n) =>
+          `<a href="#section-${n + 1}">${n + 1}. ${md.utils.escapeHtml(s)}</a>`)
+        insert(`<nav class="ehr-section-links" aria-label="按节阅读">${links.join('')}</nav>`)
+        insert('<details class="ehr-outline"><summary>展开本章知识提纲</summary>')
+      }
+      if (isSection && section === 1 && ['hr-07', 'hr-05', 'econ-02', 'econ-24'].includes(chapter.id)) {
+        insert(`<SubjectLab id="${chapter.id}" />`)
+      }
+    }
+    state.tokens = out
+  })
+}
+
 export function configureStudyMarkdown(md: MarkdownRenderer) {
   registerHeadingAnchors(md)
   registerFlashcardChecklist(md)
   registerTableWrap(md)
+  registerLessonSections(md)
 }

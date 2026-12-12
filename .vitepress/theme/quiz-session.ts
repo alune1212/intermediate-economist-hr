@@ -84,6 +84,7 @@ function recordMistake(
       addedAt: existing?.addedAt ?? dateStr,
       wrong: (existing?.wrong ?? 0) + 1,
       streak: 0,
+      ...(existing?.reason && { reason: existing.reason }),
       lastMode: round.mode
     }
     return false

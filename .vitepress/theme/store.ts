@@ -1,11 +1,16 @@
-// 浏览器本地存储的学习状态（进度、复习打卡、错题、自测成绩、考试日期、阅读与做题模式）
+// 学习记录与偏好保存在当前浏览器，同源标签页共享一份存档。
 import { effectScope, reactive, readonly, ref, watch } from 'vue'
 import { DEFAULT_EXAM_DATE } from '../data/plan.ts'
-import { isCalendarDate, today } from './calendar.ts'
+import { addDays, isCalendarDate, today } from './calendar.ts'
+import { isValidMock, isValidWeek } from './journal-data.ts'
 import { gradeSingleUnit, submitPaperRound, type QuizRoundState } from './quiz-session.ts'
-import { APP_ID, decodeState, mergeState, same } from './store-data.ts'
 import {
-  DEFAULT_STATUS, emptyProgress, emptyState,
+  APP_ID, decodeState, mergeState, recordEvidence, same,
+  validChapter, validReason, validSection, validStudyKey
+} from './store-data.ts'
+import {
+  CARD_LEVELS, DEFAULT_STATUS, EVIDENCE_KEYS, EVIDENCE_RESULTS, emptyProgress, emptyState,
+  type CardRating, type EvidenceKey, type EvidenceRec, type MockRecord, type WeeklyRecord,
   type ProgressRec, type QuizDisplayMode, type ReadingMode, type State, type Status
 } from './study-state.ts'
 
@@ -158,6 +163,63 @@ export function setStatus(id: string, status: Status) {
   const rec = { ...progressRecord(id), status }
   if (status !== DEFAULT_STATUS && !rec.firstDate) rec.firstDate = today()
   current.progress[id] = rec
+}
+
+export function saveSection(id: string, section: number) {
+  if (!validSection(id, section)) return
+  const rec = progressRecord(id)
+  const studied = new Set(rec.studied)
+  studied.add(section)
+  current.progress[id] = {
+    ...rec,
+    status: rec.status === DEFAULT_STATUS ? 'learning' : rec.status,
+    firstDate: rec.firstDate ?? today(),
+    bookmark: { section, at: Date.now() },
+    studied: [...studied].sort((a, b) => a - b)
+  }
+}
+
+export function addEvidence(id: string, key: EvidenceKey, result: EvidenceRec['result']) {
+  if (!validChapter(id) || !EVIDENCE_KEYS.includes(key) || !EVIDENCE_RESULTS.includes(result)) return
+  const rec = progressRecord(id)
+  const entry = recordEvidence(rec.evidence?.[key], { at: today(), result })
+  current.progress[id] = { ...rec, evidence: { ...rec.evidence, [key]: entry } }
+}
+
+export function rateCard(key: string, level: CardRating['level']) {
+  if (!validStudyKey(key) || !CARD_LEVELS.includes(level)) return
+  current.ratings ??= {}
+  current.ratings[key] = { at: today(), level }
+}
+
+export function setRevisit(id: string, section: number, enabled: boolean) {
+  const key = `${id}:${section}`
+  if (enabled && !validSection(id, section)) return
+  current.revisit ??= {}
+  if (enabled) current.revisit[key] = addDays(today(), 1)
+  else delete current.revisit[key]
+}
+
+export function setMistakeReason(key: string, reason: string) {
+  if (!Object.hasOwn(current.mistakes, key)) return
+  if (reason === '') delete current.mistakes[key].reason
+  else if (validReason(reason)) current.mistakes[key].reason = reason
+}
+
+export function setMock(id: string, entry: MockRecord | undefined): boolean {
+  if (entry !== undefined && !isValidMock(id, entry)) return false
+  current.mocks ??= {}
+  if (entry === undefined) delete current.mocks[id]
+  else current.mocks[id] = { ...entry }
+  return true
+}
+
+export function setWeek(week: string, entry: WeeklyRecord | undefined): boolean {
+  if (entry !== undefined && !isValidWeek(week, entry)) return false
+  current.weeks ??= {}
+  if (entry === undefined) delete current.weeks[week]
+  else current.weeks[week] = { ...entry }
+  return true
 }
 
 export function toggleReview(id: string, i: number) {

@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, useId, watch } from 'vue'
 import { withBase } from 'vitepress'
-import { chapters, partLink, partOf, subjects } from '../../data/chapters'
+import { chapterLink, chapters, mergedRecommendedChapters, partLink, partOf, subjects } from '../../data/chapters'
+import { nextReviewDate, selectNextMissionChapter, validBookmark } from '../study'
+import { studyDate } from '../study-clock'
 import { loadQuiz } from '../quiz'
-import { flatten, fullScore, ORIGIN_LABEL, PARTIAL_OPTION_SCORE, type Unit } from '../quiz-core'
+import { flatten, fullScore, ORIGIN_LABEL, PARTIAL_OPTION_SCORE, type QuizFile, type Unit } from '../quiz-core'
 import {
   createQuizRound,
   getRoundEarnedScore,
@@ -12,8 +14,8 @@ import {
   type GradedResult,
   type QuizRoundState
 } from '../quiz-session'
-import { gradeQuizUnit, setQuizMode, state, stateVersion, submitQuizPaper } from '../store'
-import { DEFAULT_QUIZ_ROUND_MODE, type QuizRoundMode } from '../study-state'
+import { getProgress, gradeQuizUnit, setQuizMode, setStatus, state, stateVersion, submitQuizPaper } from '../store'
+import { DEFAULT_QUIZ_ROUND_MODE, isCompleted, STATUS_LABEL, type QuizRoundMode } from '../study-state'
 import ManualTabs from './ManualTabs.vue'
 import QuizExplanation from './QuizExplanation.vue'
 import QuizOptions from './QuizOptions.vue'
@@ -36,6 +38,8 @@ const viewMode = computed<ViewMode>({
   set: (mode) => setQuizMode(mode === 'paper' ? 'exam' : 'instant')
 })
 const currentIndex = ref(0)
+const reading = shallowRef<{ index: number; anchor: HTMLElement } | null>(null)
+const decision = ref<'diagnostic' | 'scheduled' | null>(null)
 const liveMessage = ref('')
 const stepMaterialRef = ref<HTMLElement | null>(null)
 const stepQuestionRef = ref<HTMLElement | null>(null)
@@ -60,7 +64,27 @@ const round = reactive<QuizRoundState>(createQuizRound([], props.mode, props.id)
 function resetRoundWith(units: Unit[]) {
   Object.assign(round, createQuizRound(units, props.mode, props.id))
   currentIndex.value = 0
+  reading.value = null
+  decision.value = null
   liveMessage.value = ''
+}
+
+// 每章采用固定的单选题顺序，避免不同章节开头反复出现同一答案规律。
+// 仅交换单选题的位置，保留题号、选项下标、其他题型及案例小题顺序。
+function chapterUnits(file: QuizFile) {
+  const units = flatten(file)
+  const singles = units.filter((u) => u.kind === 'single')
+  let seed = 0
+  for (const char of file.id) seed = Math.imul(seed, 31) + char.charCodeAt(0)
+  for (let i = singles.length - 1; i > 0; i--) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    const j = Math.floor((seed / 2 ** 32) * (i + 1))
+    const temp = singles[i]
+    singles[i] = singles[j]
+    singles[j] = temp
+  }
+  let index = 0
+  return units.map((u) => u.kind === 'single' ? singles[index++] : u)
 }
 
 async function init(cache: RequestCache = 'default') {
@@ -74,7 +98,7 @@ async function init(cache: RequestCache = 'default') {
     if (!props.units && props.id) {
       const file = await loadQuiz(props.id, cache, controller.signal)
       if (controller.signal.aborted) return
-      list = file ? flatten(file) : []
+      list = file ? chapterUnits(file) : []
     }
     resetRoundWith(list)
     loadFailed.value = false
@@ -100,9 +124,21 @@ const subjectShort = computed(() =>
   chapterMeta.value ? subjects[chapterMeta.value.subject].short : '科目'
 )
 
+const progress = computed(() => chapterMeta.value && getProgress(chapterMeta.value.id))
+const reviewDate = computed(() => progress.value && nextReviewDate(progress.value))
+
+const nextChapter = computed(() => {
+  const chapter = selectNextMissionChapter(getProgress, mergedRecommendedChapters().filter((c) => c.id !== props.id))
+  if (!chapter) return null
+  const rec = getProgress(chapter.id)
+  const mark = rec.status === 'learning' && validBookmark(chapter, rec)
+  const href = withBase(chapterLink(chapter)) + (mark ? `#section-${mark.section}` : '#first-question')
+  return { chapter, href }
+})
+
 const totalScore = computed(() => getRoundTotalScore(round))
 const earnedScore = computed(() => getRoundEarnedScore(round))
-const accuracyPct = computed(() =>
+const scorePct = computed(() =>
   totalScore.value > 0 ? Math.round((earnedScore.value / totalScore.value) * 100) : 0
 )
 
@@ -129,6 +165,13 @@ const currentUnit = computed<Unit | null>(() => round.units[currentIndex.value] 
 const currentGrade = computed<GradedResult | null>(() =>
   currentUnit.value ? round.graded[currentUnit.value.key] ?? null : null
 )
+
+const missed = computed(() => round.units.flatMap((unit, index) => {
+  const grade = round.graded[unit.key]
+  return grade && grade.status !== 'correct' ? [{ unit, index }] : []
+}))
+
+const nextMissed = computed(() => missed.value.find(({ index }) => index > currentIndex.value))
 
 const nextUngradedIndex = computed(() => {
   for (let i = currentIndex.value + 1; i < round.units.length; i++) {
@@ -204,7 +247,7 @@ function onCheckCurrent() {
   const blankNote = pickedLen === 0 ? '（未选择选项）' : ''
   const removedNote = res.removedFromMistakes ? ' 已连续 2 次答对，已从错题本移出。' : ''
   const doneNote = round.roundCompleted
-    ? ` 本轮全部题目已完成，总分 ${earnedScore.value} / ${totalScore.value}（${accuracyPct.value}%）。`
+    ? ` 本轮全部题目已完成，总分 ${earnedScore.value} / ${totalScore.value}（得分率 ${scorePct.value}%）。`
     : ''
   liveMessage.value = `第 ${currentIndex.value + 1} 题判分结果${blankNote}：${gradeVerdict(res)}，标准答案 ${formatAnswer(u)}。${removedNote}${doneNote}`
   nextTick(() => stepExplanationRef.value?.focus())
@@ -216,6 +259,7 @@ function revealStepQuestion() {
 }
 
 function goToStep(index: number) {
+  reading.value = null
   currentIndex.value = index
   nextTick(revealStepQuestion)
 }
@@ -235,6 +279,7 @@ function onPrevStep() {
 }
 
 function onJumpSegment(idx: number) {
+  reading.value = null
   currentIndex.value = idx
   if (viewMode.value === 'paper') {
     revealQuizTarget(document.getElementById(`ehr-paper-q-${uid}-${idx}`), 'start')
@@ -243,11 +288,28 @@ function onJumpSegment(idx: number) {
   }
 }
 
+function readSection(index: number, section: number) {
+  const target = document.getElementById(`section-${section}`)
+  if (!target) {
+    liveMessage.value = '找不到对应小节，请从正文精讲查阅。'
+    return
+  }
+  reading.value = { index, anchor: target }
+  revealQuizTarget(target, 'start')
+}
+
+function planReview(status: 'learning' | 'done' | 'diagnostic') {
+  if (!chapterMeta.value || !progress.value || isCompleted(progress.value.status)) return
+  decision.value = status === 'diagnostic' ? 'diagnostic' : 'scheduled'
+  if (status !== 'diagnostic') setStatus(chapterMeta.value.id, status)
+  nextTick(() => revealQuizTarget(summaryCardRef.value))
+}
+
 function onSubmitPaper() {
   const wasCompleted = round.roundCompleted
   const res = submitQuizPaper(round)
   if (!wasCompleted) {
-    liveMessage.value = `整卷提交完成，本次判分 ${res.newlyGradedCount} 题，本轮总分 ${res.earned} / ${res.total}（正确率 ${accuracyPct.value}%）。`
+    liveMessage.value = `整卷提交完成，本次判分 ${res.newlyGradedCount} 题，本轮总分 ${res.earned} / ${res.total}（得分率 ${scorePct.value}%）。`
   }
   nextTick(() => revealQuizTarget(summaryCardRef.value))
 }
@@ -255,6 +317,7 @@ function onSubmitPaper() {
 function onRestart() {
   resetRoundWith(round.units)
   liveMessage.value = '已重置，开始新一轮自测。'
+  nextTick(() => onJumpSegment(0))
 }
 </script>
 
@@ -273,6 +336,12 @@ function onRestart() {
     </p>
 
     <template v-else>
+      <!-- 回读时，键盘焦点从小节锚点按一次 Tab 即可回到题目。 -->
+      <Teleport v-if="reading" :to="reading.anchor">
+        <button type="button" class="ehr-btn-primary ehr-return-question" @click="onJumpSegment(reading.index)">
+          回到第 {{ reading.index + 1 }} 题
+        </button>
+      </Teleport>
       <!-- 顶部控制栏：模式切换 + 实时状态汇总 + 返回讲义/目录 -->
       <div class="ehr-quiz-header">
         <ManualTabs v-model="viewMode" :tabs="modeTabs" label="切换自测作答模式" />
@@ -287,7 +356,7 @@ function onRestart() {
 
         <div v-if="mode === 'chapter'" class="ehr-quiz-nav">
           <a href="#正文精讲" class="ehr-text-action">返回本章正文</a>
-          <a :href="catalogHref" class="ehr-text-action">返回{{ subjectShort }}目录</a>
+          <a :href="catalogHref" target="_blank" rel="noopener" class="ehr-text-action">查看{{ subjectShort }}目录<span class="ehr-sr-only">（新标签页）</span></a>
         </div>
       </div>
 
@@ -335,6 +404,7 @@ function onRestart() {
               <span class="ehr-q-badges">
                 <span class="ehr-q-no ehr-num">第 {{ currentIndex + 1 }} / {{ round.units.length }} 题</span>
                 <span class="ehr-tag small">{{ kindLabel(currentUnit) }}</span>
+                <span v-if="currentUnit.revision" class="ehr-tag small ghost">选项已更新</span>
                 <span class="ehr-q-points ehr-num">{{ kindScoreTip(currentUnit) }}</span>
                 <span v-if="currentUnit.origin && !currentGrade" class="ehr-tag small" :class="currentUnit.origin === 'past-exam-adapted' ? 'exam-origin' : 'ghost'">
                   {{ ORIGIN_LABEL[currentUnit.origin] }}
@@ -358,12 +428,15 @@ function onRestart() {
           <!-- 本题解析与得分反馈 -->
           <QuizExplanation
             v-if="currentGrade"
+            :key="currentUnit.key"
             ref="stepExplanationRef"
             :unit="currentUnit"
             :grade="currentGrade"
+            :same-chapter="mode === 'chapter' && currentUnit.chapter === id"
             role="region"
             :aria-label="`第 ${currentIndex + 1} 题判分与解析`"
             tabindex="-1"
+            @review="readSection(currentIndex, $event)"
           />
 
           <!-- 逐题闯关操作栏 -->
@@ -410,6 +483,22 @@ function onRestart() {
             >
               先跳过本题
             </button>
+            <button
+              v-if="round.roundCompleted && nextMissed"
+              type="button"
+              class="ehr-text-action"
+              @click="onJumpSegment(nextMissed.index)"
+            >
+              下一道失分题
+            </button>
+            <button
+              v-if="round.roundCompleted && currentIndex < round.units.length - 1"
+              type="button"
+              class="ehr-text-action"
+              @click="revealQuizTarget(summaryCardRef)"
+            >
+              查看本轮总结
+            </button>
           </div>
         </div>
       </div>
@@ -440,6 +529,7 @@ function onRestart() {
                 <span class="ehr-q-badges">
                   <span class="ehr-q-no ehr-num">第 {{ idx + 1 }} 题</span>
                   <span class="ehr-tag small">{{ kindLabel(u) }}</span>
+                  <span v-if="u.revision" class="ehr-tag small ghost">选项已更新</span>
                   <span class="ehr-q-points ehr-num">{{ kindScoreTip(u) }}</span>
                   <span v-if="u.origin && !round.graded[u.key]" class="ehr-tag small" :class="u.origin === 'past-exam-adapted' ? 'exam-origin' : 'ghost'">
                     {{ ORIGIN_LABEL[u.origin] }}
@@ -464,7 +554,13 @@ function onRestart() {
               />
             </fieldset>
 
-            <QuizExplanation v-if="round.graded[u.key]" :unit="u" :grade="round.graded[u.key]" />
+            <QuizExplanation
+              v-if="round.graded[u.key]"
+              :unit="u"
+              :grade="round.graded[u.key]"
+              :same-chapter="mode === 'chapter' && u.chapter === id"
+              @review="readSection(idx, $event)"
+            />
           </div>
         </div>
 
@@ -488,19 +584,17 @@ function onRestart() {
       >
         <div class="ehr-summary-head">
           <div>
-            <h3>本轮自测已完成</h3>
+            <h3>{{ missed.length ? `有 ${missed.length} 题值得再看` : '这一轮全对了' }}</h3>
             <p class="ehr-muted">
-              <template v-if="mode === 'chapter'">
-                本轮成绩已更新至本章最近得分与历史最佳分，未满分的题目已自动收录进错题本。
-              </template>
-              <template v-else>
-                本轮错题重做已完成。连续 2 次满分的题目已自动移出错题本，本轮所有解析仍可随时回看。
-              </template>
+              <template v-if="earnedScore < totalScore / 2">先挑一道失分题，回读讲义，再用自己的话说出判断依据。</template>
+              <template v-else-if="missed.length && !statusCounts.wrong">这次只在少选上丢了分。对照漏选项，找出忽略的条件。</template>
+              <template v-else-if="missed.length">逐题对照解析，看看哪个条件让你改了主意。</template>
+              <template v-else>合上解析，试着说出最难那题的判断依据。</template>
             </p>
           </div>
           <div class="ehr-summary-score ehr-num">
             <strong>{{ earnedScore }}</strong>
-            <span>/ {{ totalScore }} 分（{{ accuracyPct }}%）</span>
+            <span>/ {{ totalScore }} 分（得分率 {{ scorePct }}%）</span>
           </div>
         </div>
 
@@ -510,17 +604,61 @@ function onRestart() {
           <span class="ehr-tag bad">错误 {{ statusCounts.wrong }} 题</span>
         </div>
 
-        <div v-if="mode === 'chapter'" class="ehr-summary-actions">
-          <button type="button" class="ehr-btn-primary ehr-btn-compact" @click="onRestart">
-            重新作答本轮
+        <div v-if="missed.length" class="ehr-summary-actions">
+          <button type="button" class="ehr-btn-primary ehr-btn-compact ehr-check-loss" @click="onJumpSegment(missed[0].index)">
+            回看第 {{ missed[0].index + 1 }} 题<span v-if="missed[0].unit.point"> · {{ missed[0].unit.point }}</span>
           </button>
-          <a href="#正文精讲" class="ehr-btn-outline ehr-btn-compact">
-            返回本章正文
-          </a>
-          <a :href="catalogHref" class="ehr-btn-outline ehr-btn-compact">
-            返回{{ subjectShort }}目录
+          <a
+            v-if="chapterMeta"
+            :href="withBase(`/03-practice/mistakes/?chapter=${chapterMeta.id}`)"
+            class="ehr-text-action"
+            target="_blank" rel="noopener"
+          >
+            重做本章错题<span class="ehr-sr-only">（新标签页）</span>
           </a>
         </div>
+
+        <template v-if="mode === 'chapter'">
+          <div v-if="chapterMeta && progress" class="ehr-summary-plan">
+            <p role="status">
+              <template v-if="decision === 'diagnostic'">本轮仅作摸底，保留成绩和错题，学习进度不变。</template>
+              <template v-else>
+                <template v-if="progress.status !== 'todo'">本章{{ STATUS_LABEL[progress.status] }}。</template>
+                <template v-if="reviewDate">{{ reviewDate <= studyDate ? '待复习' : '下次复习' }} {{ reviewDate }}。</template>
+                <template v-else-if="progress.firstDate">本章间隔复习已全部完成。</template>
+                <template v-else-if="progress.status === 'todo'">加入复习后，首页会在到期当天提醒你。</template>
+              </template>
+            </p>
+            <div v-if="!isCompleted(progress.status)" class="ehr-summary-actions">
+              <button
+                v-if="progress.status === 'todo'"
+                type="button"
+                class="ehr-btn-outline ehr-btn-compact"
+                @click="planReview('learning')"
+              >
+                加入复习
+              </button>
+              <button
+                type="button"
+                class="ehr-btn-compact"
+                :class="missed.length ? 'ehr-btn-outline' : 'ehr-btn-primary'"
+                @click="planReview('done')"
+              >
+                {{ progress.firstDate ? '标记一轮完成' : '标记一轮完成并安排复习' }}
+              </button>
+              <button v-if="!decision" type="button" class="ehr-text-action" @click="planReview('diagnostic')">
+                仅作摸底
+              </button>
+            </div>
+          </div>
+          <div class="ehr-summary-actions">
+            <button type="button" class="ehr-text-action" @click="onRestart">重新作答本轮</button>
+            <a v-if="chapterMeta && nextChapter" :href="nextChapter.href" class="ehr-text-action ehr-next-chapter" target="_blank" rel="noopener">
+              下一章 · {{ subjects[nextChapter.chapter.subject].short }} 第 {{ nextChapter.chapter.no }} 章 {{ nextChapter.chapter.title }}<span class="ehr-sr-only">（新标签页）</span>
+            </a>
+            <a v-else :href="catalogHref" class="ehr-text-action" target="_blank" rel="noopener">查看{{ subjectShort }}目录<span class="ehr-sr-only">（新标签页）</span></a>
+          </div>
+        </template>
         <div v-else-if="$slots['summary-actions']" class="ehr-summary-actions">
           <slot name="summary-actions" />
         </div>
@@ -547,6 +685,13 @@ function onRestart() {
   background-color: var(--ehr-surface);
   border: 1px solid var(--ehr-border);
   border-radius: var(--ehr-r-md);
+}
+
+.ehr-return-question {
+  position: fixed;
+  z-index: 10;
+  inset-inline-end: var(--ehr-s-5);
+  inset-block-end: calc(var(--ehr-s-5) + env(safe-area-inset-bottom));
 }
 
 .ehr-quiz-stats {
@@ -824,6 +969,27 @@ function onRestart() {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ehr-s-3);
+}
+
+.ehr-summary-plan {
+  border-top: 1px solid var(--ehr-border-mission);
+  padding-top: var(--ehr-s-3);
+}
+
+.ehr-summary-plan p {
+  margin: 0 0 var(--ehr-s-2) !important;
+  font-size: var(--ehr-fs-body-sm);
+}
+
+.ehr-summary-actions :is(.ehr-check-loss, .ehr-next-chapter, .ehr-btn-compact) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ehr-check-loss {
+  display: inline-block;
+  text-align: start;
+  line-height: 1.5;
 }
 
 @media (max-width: 640px) {

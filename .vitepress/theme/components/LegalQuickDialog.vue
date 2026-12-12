@@ -310,7 +310,7 @@ defineExpose({ open, close })
   }
 }
 
-.ehr-legal-table-wrap thead th {
+.ehr-legal-table-wrap thead {
   position: sticky;
   inset-block-start: 0;
   z-index: 3;
@@ -318,6 +318,8 @@ defineExpose({ open, close })
 }
 
 .ehr-legal-table-wrap thead th:first-child {
+  position: sticky;
+  background-color: var(--ehr-surface-subtle);
   inset-inline-start: 0;
   z-index: 4;
   border-inline-end: 1px solid var(--ehr-border);

@@ -240,6 +240,54 @@ test('ProgressIO 导入缺失 reviews 数组的旧版备份时自动规范化且
   mounted.unmount()
 })
 
+test('ProgressIO 校验后先预览待恢复的记录，取消或备份损坏时保留现有进度', async () => {
+  const { doc } = setupDomGlobals()
+  await seedAllSixStateDomains()
+  const version = storeMod.stateVersion.value
+  const mounted = mountTestComponent(ProgressIO)
+  const dialog = mounted.root.find(n => n.tag === 'dialog')
+  const input = mounted.root.find(n => n.tag === 'input')
+  const button = title => mounted.root.find(n => n.tag === 'button' && n.textContent().trim() === title)
+  const preview = async text => {
+    button('导入 JSON').click()
+    input.files = [{ text: async () => text }]
+    await input.props.onChange({ target: input })
+    await mounted.nextTick()
+  }
+  const backup = JSON.stringify({
+    progress: {}, mistakes: {}, quiz: {},
+    ratings: { 'hr-07:1': { at: '2026-12-07', level: 'again' } },
+    revisit: { 'hr-07:2': '2026-12-08' },
+    weeks: { '2026-12-07': { week: '2026-12-07', hours: 2, summary: '回忆概念', difficulty: '', next: '' } }
+  })
+  await preview('{"app":')
+  assert.equal(dialog.open, false)
+  assert.match(mounted.root.textContent(), /当前记录没有改动/)
+  await preview(backup)
+  assert.equal(dialog.open, true)
+  assert.equal(doc.activeElement, button('取消'))
+  assert.match(dialog.textContent(), /速记卡自评 1 张，待练小节 1 节/)
+  assert.match(dialog.textContent(), /模考 0 次，周复盘 1 篇/)
+  assert.equal(storeMod.state.progress['hr-01'].status, 'done')
+  dialog.close()
+  await flushMacrotask()
+  assert.equal(doc.activeElement, button('导入 JSON'))
+  assert.equal(storeMod.stateVersion.value, version)
+  await preview(backup)
+  button('确认替换').click()
+  await flushMacrotask()
+  assert.equal(storeMod.stateVersion.value, version + 1)
+  assert.equal(storeMod.state.progress['hr-01'], undefined)
+  assert.equal(storeMod.state.weeks['2026-12-07'].hours, 2)
+  button('清空本地数据').click()
+  await mounted.nextTick()
+  assert.match(dialog.textContent(), /模考 0 次，周复盘 1 篇/)
+  button('确认清空').click()
+  await flushMacrotask()
+  assert.deepEqual(storeMod.state.weeks, {})
+  mounted.unmount()
+})
+
 test('LegalQuickDialog 开窗重测纵向溢出，窗口缩放后更新停靠点，卸载时清理监听', async (t) => {
   setupDomGlobals()
   const add = t.mock.method(window, 'addEventListener')

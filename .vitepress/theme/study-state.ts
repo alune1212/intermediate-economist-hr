@@ -25,10 +25,30 @@ export const DEFAULT_READING_MODE = READING_MODES[0]
 export const DEFAULT_QUIZ_DISPLAY_MODE = QUIZ_DISPLAY_MODES[0]
 export const DEFAULT_QUIZ_ROUND_MODE = QUIZ_ROUND_MODES[0]
 
+export const EVIDENCE_KEYS = ['open', 'variant', 'transfer', 'recall'] as const
+export const EVIDENCE_RESULTS = ['correct', 'wrong', 'recalled', 'unsure'] as const
+export const CARD_LEVELS = ['known', 'unsure', 'again'] as const
+export type EvidenceKey = typeof EVIDENCE_KEYS[number]
+
+export interface EvidenceRec {
+  at: string
+  result: typeof EVIDENCE_RESULTS[number]
+  firstCorrect?: boolean // 重答更新最近结果，保留独立首答的对错
+  firstAt?: string
+}
+
+export interface CardRating {
+  at: string
+  level: typeof CARD_LEVELS[number]
+}
+
 export interface ProgressRec {
   status: Status
   firstDate?: string // 首次开始学习的日期 YYYY-MM-DD
   reviews: readonly boolean[] // 与 REVIEW_DAYS 对应
+  bookmark?: { section: number; at: number }
+  studied?: readonly number[] // 已确认学过的节号，从 1 开始
+  evidence?: Record<string, EvidenceRec>
 }
 
 export interface MistakeRec {
@@ -37,6 +57,7 @@ export interface MistakeRec {
   wrong: number
   streak: number // 自测与重做共享连续满分次数
   lastMode?: QuizRoundMode
+  reason?: string
 }
 
 export interface QuizRec {
@@ -47,10 +68,33 @@ export interface QuizRec {
   at: string
 }
 
+export interface MockRecord {
+  date: string
+  subject: 'econ' | 'hr'
+  title: string
+  single: number
+  multi: number
+  cases: number
+  minutes: number
+  notes: string
+}
+
+export interface WeeklyRecord {
+  week: string
+  hours: number
+  summary: string
+  difficulty: string
+  next: string
+}
+
 export interface State {
   progress: Record<string, ProgressRec>
   mistakes: Record<string, MistakeRec>
   quiz: Record<string, QuizRec>
+  ratings?: Record<string, CardRating>
+  revisit?: Record<string, string> // 章号:节号 → 下次练习的本地日期
+  mocks?: Record<string, MockRecord>
+  weeks?: Record<string, WeeklyRecord>
   examDate?: string
   readingMode: ReadingMode
   quizMode: QuizDisplayMode
@@ -65,7 +109,10 @@ export function emptyProgress(): ProgressRec {
 }
 
 export function emptyState(): State {
-  return { progress: {}, mistakes: {}, quiz: {}, readingMode: DEFAULT_READING_MODE, quizMode: DEFAULT_QUIZ_DISPLAY_MODE }
+  return {
+    progress: {}, mistakes: {}, quiz: {}, ratings: {}, revisit: {}, mocks: {}, weeks: {},
+    readingMode: DEFAULT_READING_MODE, quizMode: DEFAULT_QUIZ_DISPLAY_MODE
+  }
 }
 
 export function bestScoreTotal(quiz: QuizRec): number {

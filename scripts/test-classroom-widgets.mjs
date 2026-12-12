@@ -206,8 +206,8 @@ for (const [name, component, props] of [
     if (component === HomeWorkbench) {
       assert.match(tabs[0].textContent(), /人力实务（3 站 19 章）/)
       assert.match(tabs[1].textContent(), /经济基础（6 板块 37 章）/)
-      const mission = mounted.root.find((n) => n.tag === 'a' && n.textContent() === '开始学习本章讲义')
-      assert.equal(mission.props.href, '/intermediate-economist-hr/02-hr-management/02-theory/ch07-motivation')
+      const mission = mounted.root.find((n) => n.tag === 'a' && n.textContent() === '先试一道工单题')
+      assert.equal(mission.props.href, '/intermediate-economist-hr/02-hr-management/02-theory/ch07-motivation#first-question')
       const changed = mounted.root.find((n) => n.tag === 'a' && n.props.href?.endsWith('?filter=changed'))
       assert.equal(changed.props.href, '/intermediate-economist-hr/02-hr-management/?filter=changed')
       assert.match(changed.textContent(), /筛选 8 章变动/)

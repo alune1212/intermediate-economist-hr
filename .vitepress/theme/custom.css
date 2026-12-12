@@ -1670,3 +1670,43 @@ progress.ehr-progress-native::-moz-progress-bar {
     box-shadow: none !important;
   }
 }
+
+/* 教材标题保留中文锚点，节号用于从错题、复习和书签返回。 */
+.ehr-section-anchor {
+  display: block;
+  scroll-margin-top: var(--ehr-sticky-offset);
+}
+.ehr-section-links {
+  display: grid;
+  margin: var(--ehr-s-3) 0;
+}
+.ehr-section-links a {
+  padding-block: var(--ehr-s-2);
+}
+.ehr-outline summary {
+  color: var(--ehr-ink-2);
+  font-weight: 600;
+  padding-block: var(--ehr-s-2);
+  cursor: pointer;
+}
+@media print {
+  .ehr-section-links, .ehr-stop, .ehr-prompt, .ehr-settings { display: none; }
+  .ehr-outline::details-content { content-visibility: visible; }
+}
+
+/* 从解析直达表内某一行时，保留横向滚动并高亮整行。 */
+.vp-doc .ehr-table-wrap tr[id^="compare-"]:target > td {
+  background-color: var(--ehr-brand-soft);
+  border-block-color: var(--ehr-brand);
+  color: var(--ehr-ink);
+}
+
+@media screen {
+  .vp-doc .ehr-table-wrap table:has(tr[id^="compare-"]) th {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .vp-doc .ehr-table-wrap tr[id^="compare-"] > td:not(:first-child) {
+    min-inline-size: clamp(7.5rem, 17cqi, 9rem);
+  }
+}
