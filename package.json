@@ -18,10 +18,10 @@
     "check": "npm run validate && npm run typecheck && npm test && npm run build && npm run verify:build"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
-    "typescript": "^6.0.3",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2",
     "vitepress": "2.0.0-alpha.21",
-    "vue": "^3.5.13",
-    "vue-tsc": "^3.3.14"
+    "vue": "^3.5.47",
+    "vue-tsc": "^3.4.1"
   }
 }
